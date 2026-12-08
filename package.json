@@ -2,8 +2,8 @@
   "name": "geopolitic-autopilot",
   "type": "module",
   "dependencies": {
-    "@google/genai": "^0.1.2",
-    "@supabase/supabase-js": "^2.45.0",
-    "rss-parser": "^3.13.0"
+    "@google/genai": "latest",
+    "@supabase/supabase-js": "latest",
+    "rss-parser": "latest"
   }
 }
