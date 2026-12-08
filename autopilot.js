@@ -5,6 +5,7 @@ import Parser from "rss-parser";
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
 const parser = new Parser({
+  timeout: 10000,
   headers: { "User-Agent": "Mozilla/5.0 (compatible; GeopoliticBot/1.0)" },
   customFields: { item: [["media:thumbnail", "mediaThumb"], ["media:content", "mediaContent"]] }
 });
