@@ -16,24 +16,32 @@ import {
   Map,
   Bookmark,
   GraduationCap,
+  Zap,
   Info,
   Mail,
   FileText,
+  Scale,
+  BookOpen,
   Award,
   ChevronRight,
   Search,
   Radio,
-  X
+  User,
+  X,
+  Radar,
+  Brain,
+  History
 } from "lucide-react";
+import { getCountrySlug, getCountryProfile } from "../lib/countries";
 
 const REGION_OPTIONS = [
-  { id: "BRICS", label: "BRICS Bloc" },
-  { id: "MIDDLE EAST", label: "Middle East" },
   { id: "Indo-Pacific", label: "Indo-Pacific" },
+  { id: "Middle East", label: "Middle East" },
   { id: "Europe", label: "Europe" },
   { id: "Americas", label: "Americas" },
   { id: "Eurasia", label: "Eurasia" },
-  { id: "Africa", label: "Africa" }
+  { id: "Africa", label: "Africa" },
+  { id: "BRICS", label: "BRICS Bloc" }
 ];
 
 const ICON_PROPS = {
@@ -54,10 +62,12 @@ export default function IntelligenceDrawer({
   savedCount,
   lastUpdatedLabel,
   isPro,
+  user,
   onNavigate,
   onSelectCountry,
   onSelectRegion,
-  onOpenModal
+  onOpenModal,
+  onAuthAction
 }) {
   const [countryPanelOpen, setCountryPanelOpen] = useState(false);
   const [regionPanelOpen, setRegionPanelOpen] = useState(false);
@@ -109,6 +119,42 @@ export default function IntelligenceDrawer({
 
   const exploreItems = [
     {
+      id: "daily-briefing",
+      label: "Daily Intelligence Briefing",
+      Icon: FileText,
+      href: "/intelligence?tab=briefing"
+    },
+    {
+      id: "risk-monitor",
+      label: "Geopolitical Risk Monitor",
+      Icon: Radar,
+      href: "/intelligence?tab=risk"
+    },
+    {
+      id: "compare-countries",
+      label: "Compare Countries",
+      Icon: Scale,
+      href: "/intelligence?tab=compare"
+    },
+    {
+      id: "geopolitical-timeline",
+      label: "Geopolitical Timeline",
+      Icon: History,
+      href: "/intelligence?tab=timeline"
+    },
+    {
+      id: "my-wire",
+      label: "My Personalized Feed",
+      Icon: Bookmark,
+      href: "/intelligence?tab=my-feed"
+    },
+    {
+      id: "daily-quiz",
+      label: "Daily Knowledge Quiz",
+      Icon: Brain,
+      href: "/intelligence?tab=quiz"
+    },
+    {
       id: "all-countries",
       label: "All Countries",
       Icon: LayoutGrid,
@@ -122,6 +168,15 @@ export default function IntelligenceDrawer({
       badge: selectedRegion !== "ALL" ? selectedRegion : null
     },
     { id: "interactive-world-map", label: "Interactive World Map", Icon: Map },
+    {
+      id: "brief-scroll",
+      label: "Brief Scroll",
+      Icon: Zap,
+      href:
+        selectedCountry !== "ALL"
+          ? `/brief-scroll?country=${encodeURIComponent(selectedCountry)}`
+          : "/brief-scroll"
+    },
     {
       id: "exam-essentials",
       label: "Govt Exam Essentials",
@@ -137,12 +192,14 @@ export default function IntelligenceDrawer({
   ];
 
   const platformItems = [
-    { id: "about", label: "About Geopolitica", Icon: Info },
-    { id: "contact", label: "Contact", Icon: Mail },
+    { id: "about", label: "About Geopolitic.in", Icon: Info },
+    { id: "contact", label: "Contact Editorial Desk", Icon: Mail },
+    { id: "editorial", label: "Editorial Policy", Icon: BookOpen },
     { id: "privacy", label: "Privacy Policy", Icon: FileText },
+    { id: "terms", label: "Terms & Conditions", Icon: Scale },
     {
       id: "pro",
-      label: isPro ? "PRO Membership (Active)" : "PRO Membership",
+      label: isPro ? "Intelligence Plan (Active)" : "Free / Pro / Elite Plans",
       Icon: Award
     }
   ];
@@ -173,10 +230,10 @@ export default function IntelligenceDrawer({
   };
 
   const getRowClasses = (isActive) =>
-    `group relative w-full min-h-[42px] px-3 py-2 flex items-center justify-between gap-2.5 rounded-md text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-sky-400/60 ${
+    `group relative w-full min-h-[42px] px-3 py-2 flex items-center justify-between gap-2.5 rounded-md text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E6BD72]/60 ${
       isActive
-        ? "bg-white/[0.07] text-zinc-50 border border-white/[0.1]"
-        : "text-zinc-300 hover:text-zinc-50 hover:bg-white/[0.04] border border-transparent"
+        ? "bg-[#192B40] text-[#F1F0EB] border border-[#E6BD72]/45 shadow-sm"
+        : "text-[#B2BDCA] hover:text-[#F1F0EB] hover:bg-[#132238] border border-transparent"
     }`;
 
   return (
@@ -184,27 +241,27 @@ export default function IntelligenceDrawer({
       id="geopolitic-nav-drawer"
       role="dialog"
       aria-modal="true"
-      aria-label="Geopolitica navigation menu"
+      aria-label="Geopolitic.in navigation menu"
       aria-hidden={!isOpen}
       className={`fixed inset-0 z-50 transition-opacity duration-200 ${
         isOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
       }`}
     >
-      {/* Dimmed Backdrop */}
+      {/* Dimmed Midnight Backdrop */}
       <div
         onClick={onClose}
-        className="absolute inset-0 bg-black/55 backdrop-blur-[2px]"
+        className="absolute inset-0 bg-[#060D17]/70 backdrop-blur-[3px]"
         aria-hidden="true"
       />
 
-      {/* Deep Graphite Slide-Out Drawer */}
+      {/* Deep Midnight Navy Slide-Out Drawer */}
       <aside
-        className={`relative h-[100dvh] w-[85vw] max-w-[316px] overflow-x-hidden flex flex-col bg-[#111318]/[0.97] backdrop-blur-md text-zinc-100 border-r border-white/[0.08] shadow-2xl transition-transform duration-200 ease-out ${
+        className={`relative h-[100dvh] w-[86vw] max-w-[330px] overflow-x-hidden flex flex-col bg-[#0B1524]/[0.98] backdrop-blur-md text-[#F1F0EB] border-r border-[#293B50] shadow-editorial transition-transform duration-200 ease-out ${
           isOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
         {/* TOP: Brand & Feed Status */}
-        <div className="px-5 pt-5 pb-4 border-b border-white/[0.08] shrink-0">
+        <div className="px-5 pt-5 pb-4 bg-[#132238]/60 border-b border-[#293B50] shrink-0">
           <div className="flex items-start justify-between gap-3">
             <button
               type="button"
@@ -214,11 +271,11 @@ export default function IntelligenceDrawer({
               }}
               className="text-left focus-visible:outline-none"
             >
-              <div className="text-[17px] font-black tracking-[0.08em] text-zinc-50 leading-none">
-                GEOPOLITICA
+              <div className="text-[17px] font-black tracking-[0.06em] text-[#F1F0EB] leading-none">
+                GEOPOLITIC<span className="text-[#E6BD72]">.IN</span>
               </div>
-              <p className="mt-1.5 font-mono text-[10px] tracking-[0.18em] text-zinc-400 uppercase">
-                THE WORLD, DECODED
+              <p className="mt-1.5 font-mono text-[9px] tracking-[0.14em] text-[#B2BDCA] uppercase leading-snug">
+                BEYOND THE HEADLINES. INTO THE INTELLIGENCE.
               </p>
             </button>
 
@@ -226,26 +283,26 @@ export default function IntelligenceDrawer({
               type="button"
               onClick={onClose}
               aria-label="Close navigation menu"
-              className="w-8 h-8 -mt-1 -mr-1 rounded-md flex items-center justify-center text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] border border-white/[0.08] transition-colors"
+              className="w-8 h-8 -mt-1 -mr-1 rounded-md flex items-center justify-center text-[#B2BDCA] hover:text-[#F1F0EB] hover:bg-[#192B40] border border-[#293B50] transition-colors"
             >
               <X size={15} strokeWidth={1.75} aria-hidden="true" />
             </button>
           </div>
 
           {/* Quiet Live Feed Metadata */}
-          <div className="mt-4 pt-3 border-t border-white/[0.06] flex items-center justify-between gap-2 font-mono text-[10px]">
-            <span className="inline-flex items-center gap-1.5 text-sky-300/90 tracking-[0.1em] uppercase">
+          <div className="mt-4 pt-3 border-t border-[#293B50]/70 flex items-center justify-between gap-2 font-mono text-[10px]">
+            <span className="inline-flex items-center gap-1.5 text-[#E6BD72] tracking-[0.1em] uppercase">
               <Radio size={12} strokeWidth={1.75} aria-hidden="true" />
-              Live Wire
+              5-Min Live Wire
             </span>
-            <span className="text-zinc-400 tabular-nums">
+            <span className="text-[#B2BDCA] tabular-nums">
               {totalArticles} dispatches
             </span>
           </div>
 
           {lastUpdatedLabel && (
-            <p className="mt-1 font-mono text-[10px] text-zinc-500 tabular-nums truncate">
-              Updated {lastUpdatedLabel}
+            <p className="mt-1 font-mono text-[10px] text-[#779AB8] tabular-nums truncate">
+              Refreshed {lastUpdatedLabel}
             </p>
           )}
         </div>
@@ -255,10 +312,10 @@ export default function IntelligenceDrawer({
           aria-label="Primary navigation"
           className="flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-3.5 py-4 space-y-5"
         >
-          {/* INTELLIGENCE */}
+          {/* INTELLIGENCE DESKS */}
           <div>
-            <p className="px-3 mb-2 font-mono text-[10px] tracking-[0.16em] text-zinc-500 uppercase">
-              Intelligence
+            <p className="px-3 mb-2 font-mono text-[10px] tracking-[0.16em] text-[#779AB8] uppercase">
+              Intelligence Desks
             </p>
 
             <div className="space-y-0.5">
@@ -277,14 +334,15 @@ export default function IntelligenceDrawer({
                       aria-expanded={
                         item.expandable === "country" ? countryPanelOpen : undefined
                       }
+                      aria-current={isActive ? "page" : undefined}
                       className={getRowClasses(isActive)}
                     >
                       <span className="flex items-center gap-3 min-w-0">
                         <span
                           className={`w-5 flex items-center justify-center shrink-0 transition-colors ${
                             isActive
-                              ? "text-sky-300"
-                              : "text-zinc-400 group-hover:text-zinc-200"
+                              ? "text-[#E6BD72]"
+                              : "text-[#779AB8] group-hover:text-[#F1F0EB]"
                           }`}
                         >
                           <Icon {...ICON_PROPS} />
@@ -296,7 +354,7 @@ export default function IntelligenceDrawer({
 
                       <span className="flex items-center gap-1.5 shrink-0">
                         {item.badge && (
-                          <span className="font-mono text-[10px] text-sky-300/90">
+                          <span className="font-mono text-[10px] text-[#E6BD72]">
                             {item.badge}
                           </span>
                         )}
@@ -305,8 +363,8 @@ export default function IntelligenceDrawer({
                             size={14}
                             strokeWidth={1.75}
                             aria-hidden="true"
-                            className={`text-zinc-500 transition-transform duration-150 ${
-                              countryPanelOpen ? "rotate-90 text-sky-300" : ""
+                            className={`text-[#779AB8] transition-transform duration-150 ${
+                              countryPanelOpen ? "rotate-90 text-[#E6BD72]" : ""
                             }`}
                           />
                         )}
@@ -315,13 +373,13 @@ export default function IntelligenceDrawer({
 
                     {/* INLINE COUNTRY INTELLIGENCE SELECTOR */}
                     {item.expandable === "country" && countryPanelOpen && (
-                      <div className="mt-1.5 mb-2 ml-3 pl-3 pr-1 py-2 border-l border-white/[0.1] space-y-2">
+                      <div className="mt-1.5 mb-2 ml-3 pl-3 pr-1 py-2 border-l border-[#293B50] space-y-2">
                         <div className="relative">
                           <Search
                             size={13}
                             strokeWidth={1.75}
                             aria-hidden="true"
-                            className="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none"
+                            className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#779AB8] pointer-events-none"
                           />
                           <input
                             type="text"
@@ -329,25 +387,25 @@ export default function IntelligenceDrawer({
                             onChange={(e) => setCountrySearch(e.target.value)}
                             placeholder="Search countries..."
                             aria-label="Search countries"
-                            className="w-full pl-8 pr-2.5 py-1.5 rounded-md bg-white/[0.04] border border-white/[0.1] focus:border-sky-400/50 focus:outline-none font-mono text-[11px] text-zinc-100 placeholder:text-zinc-500"
+                            className="w-full pl-8 pr-2.5 py-1.5 rounded-md bg-[#132238] border border-[#293B50] focus:border-[#E6BD72]/60 focus:outline-none font-mono text-[11px] text-[#F1F0EB] placeholder:text-[#779AB8]"
                           />
                         </div>
 
-                        <div className="grid grid-cols-2 gap-1 max-h-56 overflow-y-auto pr-0.5">
+                        <div className="space-y-1 max-h-60 overflow-y-auto pr-0.5">
                           <button
                             type="button"
                             onClick={() => {
                               onSelectCountry("ALL");
                               onClose();
                             }}
-                            className={`col-span-2 min-h-[36px] px-2.5 py-1.5 rounded-md font-mono text-[11px] flex items-center justify-between border transition-colors ${
+                            className={`w-full min-h-[34px] px-2.5 py-1.5 rounded-md font-mono text-[11px] flex items-center justify-between border transition-colors ${
                               selectedCountry === "ALL"
-                                ? "bg-white/[0.09] text-zinc-50 border-sky-400/40 font-medium"
-                                : "bg-white/[0.02] text-zinc-300 border-white/[0.07] hover:bg-white/[0.05] hover:text-zinc-50"
+                                ? "bg-[#192B40] text-[#F1F0EB] border-[#E6BD72]/50 font-medium"
+                                : "bg-[#132238]/60 text-[#B2BDCA] border-[#293B50]/70 hover:bg-[#192B40] hover:text-[#F1F0EB]"
                             }`}
                           >
                             <span>All Countries</span>
-                            <span className="tabular-nums text-[10px] text-zinc-400">
+                            <span className="tabular-nums text-[10px] text-[#779AB8]">
                               {totalArticles}
                             </span>
                           </button>
@@ -355,25 +413,56 @@ export default function IntelligenceDrawer({
                           {filteredCountries.map((country) => {
                             const count = countryCounts[country] || 0;
                             const isSelected = selectedCountry === country;
+                            const profile = getCountryProfile(country);
+                            const slug = profile?.slug || getCountrySlug(country);
+
                             return (
-                              <button
+                              <div
                                 key={country}
-                                type="button"
-                                onClick={() => {
-                                  onSelectCountry(country);
-                                  onClose();
-                                }}
-                                className={`min-h-[36px] px-2.5 py-1.5 rounded-md font-mono text-[11px] flex items-center justify-between gap-1 border transition-colors text-left ${
+                                className={`flex items-center gap-1 rounded-md border transition-colors ${
                                   isSelected
-                                    ? "bg-white/[0.09] text-sky-200 border-sky-400/40 font-medium"
-                                    : "bg-white/[0.02] text-zinc-300 border-white/[0.07] hover:bg-white/[0.05] hover:text-zinc-50"
+                                    ? "bg-[#192B40] border-[#E6BD72]/50"
+                                    : "bg-[#132238]/60 border-[#293B50]/70 hover:bg-[#192B40]"
                                 }`}
                               >
-                                <span className="truncate">{country}</span>
-                                <span className="tabular-nums text-[10px] text-zinc-500 shrink-0">
-                                  {count}
-                                </span>
-                              </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    onSelectCountry(country);
+                                    onClose();
+                                  }}
+                                  className="flex-1 min-w-0 min-h-[34px] px-2 py-1.5 font-mono text-[11px] flex items-center justify-between gap-1 text-left"
+                                >
+                                  <span className="flex items-center gap-1.5 min-w-0">
+                                    {profile?.flag && (
+                                      <span className="text-xs leading-none shrink-0">
+                                        {profile.flag}
+                                      </span>
+                                    )}
+                                    <span
+                                      className={`truncate ${
+                                        isSelected
+                                          ? "text-[#E6BD72] font-medium"
+                                          : "text-[#F1F0EB]"
+                                      }`}
+                                    >
+                                      {country}
+                                    </span>
+                                  </span>
+                                  <span className="tabular-nums text-[10px] text-[#779AB8] shrink-0">
+                                    {count}
+                                  </span>
+                                </button>
+
+                                <Link
+                                  href={`/country/${slug}`}
+                                  onClick={onClose}
+                                  title={`Open ${country} Intelligence Hub`}
+                                  className="px-2 py-1.5 font-mono text-[10px] text-[#E6BD72] hover:text-[#F1D293] border-l border-[#293B50] shrink-0 whitespace-nowrap"
+                                >
+                                  Hub ↗
+                                </Link>
+                              </div>
                             );
                           })}
                         </div>
@@ -385,12 +474,12 @@ export default function IntelligenceDrawer({
             </div>
           </div>
 
-          <div className="border-t border-white/[0.07]" />
+          <div className="border-t border-[#293B50]/70" />
 
           {/* EXPLORE */}
           <div>
-            <p className="px-3 mb-2 font-mono text-[10px] tracking-[0.16em] text-zinc-500 uppercase">
-              Explore
+            <p className="px-3 mb-2 font-mono text-[10px] tracking-[0.16em] text-[#779AB8] uppercase">
+              Explore &amp; Tools
             </p>
 
             <div className="space-y-0.5">
@@ -398,7 +487,7 @@ export default function IntelligenceDrawer({
                 const { Icon } = item;
                 const isActive =
                   item.id === "regions"
-                    ? selectedRegion !== "ALL"
+                    ? activeNavId === "regions" || selectedRegion !== "ALL"
                     : activeNavId === item.id;
 
                 return (
@@ -410,7 +499,7 @@ export default function IntelligenceDrawer({
                         className={getRowClasses(isActive)}
                       >
                         <span className="flex items-center gap-3 min-w-0">
-                          <span className="w-5 flex items-center justify-center shrink-0 text-zinc-400 group-hover:text-zinc-200 transition-colors">
+                          <span className="w-5 flex items-center justify-center shrink-0 text-[#779AB8] group-hover:text-[#E6BD72] transition-colors">
                             <Icon {...ICON_PROPS} />
                           </span>
                           <span className="text-[13px] font-medium tracking-[0.005em] truncate">
@@ -421,61 +510,62 @@ export default function IntelligenceDrawer({
                           size={14}
                           strokeWidth={1.75}
                           aria-hidden="true"
-                          className="text-zinc-500 shrink-0"
+                          className="text-[#779AB8] group-hover:text-[#E6BD72] shrink-0 transition-colors"
                         />
                       </Link>
                     ) : (
-                    <button
-                      type="button"
-                      onClick={() => handleExploreItemClick(item)}
-                      aria-expanded={
-                        item.expandable === "region" ? regionPanelOpen : undefined
-                      }
-                      className={getRowClasses(isActive)}
-                    >
-                      <span className="flex items-center gap-3 min-w-0">
-                        <span
-                          className={`w-5 flex items-center justify-center shrink-0 transition-colors ${
-                            isActive
-                              ? "text-sky-300"
-                              : "text-zinc-400 group-hover:text-zinc-200"
-                          }`}
-                        >
-                          <Icon {...ICON_PROPS} />
-                        </span>
-                        <span className="text-[13px] font-medium tracking-[0.005em] truncate">
-                          {item.label}
-                        </span>
-                      </span>
-
-                      <span className="flex items-center gap-1.5 shrink-0">
-                        {item.badge && (
-                          <span className="font-mono text-[10px] text-sky-300/90">
-                            {item.badge}
-                          </span>
-                        )}
-                        {item.meta && (
-                          <span className="font-mono text-[10px] tabular-nums text-zinc-500">
-                            {item.meta}
-                          </span>
-                        )}
-                        {item.expandable === "region" && (
-                          <ChevronRight
-                            size={14}
-                            strokeWidth={1.75}
-                            aria-hidden="true"
-                            className={`text-zinc-500 transition-transform duration-150 ${
-                              regionPanelOpen ? "rotate-90 text-sky-300" : ""
+                      <button
+                        type="button"
+                        onClick={() => handleExploreItemClick(item)}
+                        aria-expanded={
+                          item.expandable === "region" ? regionPanelOpen : undefined
+                        }
+                        aria-current={isActive ? "page" : undefined}
+                        className={getRowClasses(isActive)}
+                      >
+                        <span className="flex items-center gap-3 min-w-0">
+                          <span
+                            className={`w-5 flex items-center justify-center shrink-0 transition-colors ${
+                              isActive
+                                ? "text-[#E6BD72]"
+                                : "text-[#779AB8] group-hover:text-[#F1F0EB]"
                             }`}
-                          />
-                        )}
-                      </span>
-                    </button>
+                          >
+                            <Icon {...ICON_PROPS} />
+                          </span>
+                          <span className="text-[13px] font-medium tracking-[0.005em] truncate">
+                            {item.label}
+                          </span>
+                        </span>
+
+                        <span className="flex items-center gap-1.5 shrink-0">
+                          {item.badge && (
+                            <span className="font-mono text-[10px] text-[#E6BD72]">
+                              {item.badge}
+                            </span>
+                          )}
+                          {item.meta && (
+                            <span className="font-mono text-[10px] tabular-nums text-[#779AB8]">
+                              {item.meta}
+                            </span>
+                          )}
+                          {item.expandable === "region" && (
+                            <ChevronRight
+                              size={14}
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                              className={`text-[#779AB8] transition-transform duration-150 ${
+                                regionPanelOpen ? "rotate-90 text-[#E6BD72]" : ""
+                              }`}
+                            />
+                          )}
+                        </span>
+                      </button>
                     )}
 
                     {/* INLINE REGION SELECTOR */}
                     {item.expandable === "region" && regionPanelOpen && (
-                      <div className="mt-1.5 mb-2 ml-3 pl-3 pr-1 py-2 border-l border-white/[0.1] grid grid-cols-2 gap-1">
+                      <div className="mt-1.5 mb-2 ml-3 pl-3 pr-1 py-2 border-l border-[#293B50] grid grid-cols-2 gap-1">
                         {REGION_OPTIONS.map((region) => {
                           const isSelected = selectedRegion === region.id;
                           return (
@@ -488,8 +578,8 @@ export default function IntelligenceDrawer({
                               }}
                               className={`min-h-[36px] px-2.5 py-1.5 rounded-md font-mono text-[11px] text-left border transition-colors truncate ${
                                 isSelected
-                                  ? "bg-white/[0.09] text-sky-200 border-sky-400/40 font-medium"
-                                  : "bg-white/[0.02] text-zinc-300 border-white/[0.07] hover:bg-white/[0.05] hover:text-zinc-50"
+                                  ? "bg-[#192B40] text-[#E6BD72] border-[#E6BD72]/50 font-medium"
+                                  : "bg-[#132238]/60 text-[#B2BDCA] border-[#293B50]/70 hover:bg-[#192B40] hover:text-[#F1F0EB]"
                               }`}
                             >
                               {region.label}
@@ -504,17 +594,38 @@ export default function IntelligenceDrawer({
             </div>
           </div>
 
-          <div className="border-t border-white/[0.07]" />
+          <div className="border-t border-[#293B50]/70" />
 
           {/* PLATFORM */}
           <div className="pb-4">
-            <p className="px-3 mb-2 font-mono text-[10px] tracking-[0.16em] text-zinc-500 uppercase">
-              Platform
+            <p className="px-3 mb-2 font-mono text-[10px] tracking-[0.16em] text-[#779AB8] uppercase">
+              Platform &amp; Account
             </p>
 
             <div className="space-y-0.5">
+              {onAuthAction && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onAuthAction();
+                  }}
+                  className={getRowClasses(false)}
+                >
+                  <span className="flex items-center gap-3 min-w-0">
+                    <span className="w-5 flex items-center justify-center shrink-0 text-[#779AB8] group-hover:text-[#E6BD72] transition-colors">
+                      <User {...ICON_PROPS} />
+                    </span>
+                    <span className="text-[13px] font-medium tracking-[0.005em] truncate">
+                      {user ? `Sign Out (${user.email})` : "Sign In / Register"}
+                    </span>
+                  </span>
+                </button>
+              )}
+
               {platformItems.map((item) => {
                 const { Icon } = item;
+                const isPlan = item.id === "pro";
                 return (
                   <button
                     key={item.id}
@@ -523,10 +634,20 @@ export default function IntelligenceDrawer({
                     className={getRowClasses(false)}
                   >
                     <span className="flex items-center gap-3 min-w-0">
-                      <span className="w-5 flex items-center justify-center shrink-0 text-zinc-400 group-hover:text-zinc-200 transition-colors">
+                      <span
+                        className={`w-5 flex items-center justify-center shrink-0 transition-colors ${
+                          isPlan
+                            ? "text-[#E6BD72]"
+                            : "text-[#779AB8] group-hover:text-[#F1F0EB]"
+                        }`}
+                      >
                         <Icon {...ICON_PROPS} />
                       </span>
-                      <span className="text-[13px] font-medium tracking-[0.005em] truncate">
+                      <span
+                        className={`text-[13px] font-medium tracking-[0.005em] truncate ${
+                          isPlan ? "text-[#E6BD72]" : ""
+                        }`}
+                      >
                         {item.label}
                       </span>
                     </span>

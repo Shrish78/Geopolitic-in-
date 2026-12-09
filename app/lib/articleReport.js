@@ -1,4 +1,4 @@
-import { GoogleGenAI, Type, ThinkingLevel } from "@google/genai";
+import { GoogleGenAI, Type } from "@google/genai";
 import { getArticleCountries, getCountryProfile } from "./countries.js";
 import {
   generateArticleSlug,
@@ -6,8 +6,21 @@ import {
   getSafeExternalUrl
 } from "./articles.js";
 
-const REPORT_CACHE_TTL_MS = 15 * 60 * 1000;
-const reportCache = new Map();
+const REPORT_CACHE_TTL_MS = 30 * 60 * 1000;
+const REPORT_TIMEOUT_MS = 12000;
+const FAST_REPORT_MODEL = "gemini-3.1-flash-lite";
+const reportCache = globalThis.__geopoliticArticleReportCache || new Map();
+const reportInFlight = globalThis.__geopoliticArticleReportInFlight || new Map();
+globalThis.__geopoliticArticleReportCache = reportCache;
+globalThis.__geopoliticArticleReportInFlight = reportInFlight;
+
+function withTimeout(promise, ms, label) {
+  let timerId;
+  const timeoutPromise = new Promise((_, reject) => {
+    timerId = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
+  });
+  return Promise.race([promise, timeoutPromise]).finally(() => clearTimeout(timerId));
+}
 
 let cachedAiClient = null;
 let cachedApiKey = null;
@@ -292,6 +305,9 @@ export async function generateArticleEditorialReport(
       return cached.result;
     }
   }
+  if (!forceRefresh && reportInFlight.has(cacheKey)) {
+    return reportInFlight.get(cacheKey);
+  }
 
   const sourceInputs = [
     {
@@ -326,92 +342,100 @@ NON-NEGOTIABLE EDITORIAL & COPYRIGHT RULES:
 Verified Reporting Input:
 ${JSON.stringify(sourceInputs)}`;
 
-  try {
-    const response = await ai.models.generateContent({
-      model: "gemini-4-hydrogen",
-      contents: prompt,
-      config: {
-        systemInstruction:
-          "You are the senior geopolitical desk editor for GEOPOLITIC.IN. Produce rigorous, neutral, strictly source-grounded original journalism and strategic analysis without ever fabricating facts, quotes, or statistics.",
-        responseMimeType: "application/json",
-        responseSchema: ARTICLE_REPORT_SCHEMA,
-        thinkingConfig: {
-          thinkingLevel: ThinkingLevel.LOW
-        }
-      }
-    });
-
-    const parsed = JSON.parse((response.text || "").trim());
-
-    const mergedOrgs = Array.from(
-      new Set([
-        ...(baseline.organizationsInvolved || []),
-        ...(Array.isArray(parsed.organizationsInvolved)
-          ? parsed.organizationsInvolved.map((o) => String(o || "").trim()).filter(Boolean)
-          : [])
-      ])
-    ).slice(0, 10);
-
-    const report = {
-      mode: "ai-synthesized",
-      subheadline: String(parsed.subheadline || baseline.subheadline).trim(),
-      introduction: String(parsed.introduction || baseline.introduction).trim(),
-      whatHappened:
-        Array.isArray(parsed.whatHappened) && parsed.whatHappened.length > 0
-          ? parsed.whatHappened.map((p) => String(p || "").trim()).filter(Boolean)
-          : baseline.whatHappened,
-      backgroundContext: String(parsed.backgroundContext || baseline.backgroundContext).trim(),
-      timeline:
-        Array.isArray(parsed.timeline) && parsed.timeline.length > 0
-          ? parsed.timeline.slice(0, 5).map((item) => ({
-              stage: String(item?.stage || "Development").trim(),
-              detail: String(item?.detail || "").trim()
-            }))
-          : baseline.timeline,
-      geopoliticalSignificance: String(
-        parsed.geopoliticalSignificance || baseline.geopoliticalSignificance || ""
-      ).trim(),
-      impactIndiaAndWorld: parsed.impactIndiaAndWorld
-        ? {
-            indiaImpact: String(parsed.impactIndiaAndWorld.indiaImpact || "").trim(),
-            globalImpact: String(parsed.impactIndiaAndWorld.globalImpact || "").trim()
+  const workPromise = (async () => {
+    try {
+      const response = await withTimeout(
+        ai.models.generateContent({
+          model: FAST_REPORT_MODEL,
+          contents: prompt,
+          config: {
+            systemInstruction:
+              "You are the senior geopolitical desk editor for GEOPOLITIC.IN. Produce rigorous, neutral, strictly source-grounded original journalism and strategic analysis without ever fabricating facts, quotes, or statistics.",
+            responseMimeType: "application/json",
+            responseSchema: ARTICLE_REPORT_SCHEMA
           }
-        : null,
-      futureImplications: Array.isArray(parsed.futureImplications)
-        ? parsed.futureImplications.map((f) => String(f || "").trim()).filter(Boolean).slice(0, 4)
-        : [],
-      keyTakeaways:
-        Array.isArray(parsed.keyTakeaways) && parsed.keyTakeaways.length > 0
-          ? parsed.keyTakeaways.map((k) => String(k || "").trim()).filter(Boolean).slice(0, 5)
-          : baseline.keyTakeaways,
-      organizationsInvolved: mergedOrgs,
-      countriesInvolved: baseline.countriesInvolved,
-      sources: baseline.sources
-    };
+        }),
+        REPORT_TIMEOUT_MS,
+        `ArticleReport(${slug})`
+      );
 
-    const result = {
-      status: "ready",
-      report,
-      model: "gemini-4-hydrogen",
-      generatedAt: new Date().toISOString(),
-      error: null
-    };
+      const parsed = JSON.parse((response.text || "").trim());
 
-    reportCache.set(cacheKey, { cachedAt: Date.now(), result });
-    return result;
-  } catch (err) {
-    const msg = String(err?.message || err || "");
-    const friendlyError = /API_KEY_INVALID|API key not valid|PERMISSION_DENIED/i.test(msg)
-      ? "Deep AI geopolitical analysis is currently unavailable because GEMINI_API_KEY is not valid in Settings > Secrets. Verified reporting and source references remain fully available."
-      : "Deep AI geopolitical analysis is temporarily unavailable. Verified reporting and source references remain fully available.";
+      const mergedOrgs = Array.from(
+        new Set([
+          ...(baseline.organizationsInvolved || []),
+          ...(Array.isArray(parsed.organizationsInvolved)
+            ? parsed.organizationsInvolved.map((o) => String(o || "").trim()).filter(Boolean)
+            : [])
+        ])
+      ).slice(0, 10);
 
-    console.warn(`[ArticleReport] Gemini synthesis unavailable for ${slug}:`, msg);
-    return {
-      status: "unavailable",
-      report: baseline,
-      model: null,
-      generatedAt: null,
-      error: friendlyError
-    };
-  }
+      const report = {
+        mode: "ai-synthesized",
+        subheadline: String(parsed.subheadline || baseline.subheadline).trim(),
+        introduction: String(parsed.introduction || baseline.introduction).trim(),
+        whatHappened:
+          Array.isArray(parsed.whatHappened) && parsed.whatHappened.length > 0
+            ? parsed.whatHappened.map((p) => String(p || "").trim()).filter(Boolean)
+            : baseline.whatHappened,
+        backgroundContext: String(parsed.backgroundContext || baseline.backgroundContext).trim(),
+        timeline:
+          Array.isArray(parsed.timeline) && parsed.timeline.length > 0
+            ? parsed.timeline.slice(0, 5).map((item) => ({
+                stage: String(item?.stage || "Development").trim(),
+                detail: String(item?.detail || "").trim()
+              }))
+            : baseline.timeline,
+        geopoliticalSignificance: String(
+          parsed.geopoliticalSignificance || baseline.geopoliticalSignificance || ""
+        ).trim(),
+        impactIndiaAndWorld: parsed.impactIndiaAndWorld
+          ? {
+              indiaImpact: String(parsed.impactIndiaAndWorld.indiaImpact || "").trim(),
+              globalImpact: String(parsed.impactIndiaAndWorld.globalImpact || "").trim()
+            }
+          : null,
+        futureImplications: Array.isArray(parsed.futureImplications)
+          ? parsed.futureImplications.map((f) => String(f || "").trim()).filter(Boolean).slice(0, 4)
+          : [],
+        keyTakeaways:
+          Array.isArray(parsed.keyTakeaways) && parsed.keyTakeaways.length > 0
+            ? parsed.keyTakeaways.map((k) => String(k || "").trim()).filter(Boolean).slice(0, 5)
+            : baseline.keyTakeaways,
+        organizationsInvolved: mergedOrgs,
+        countriesInvolved: baseline.countriesInvolved,
+        sources: baseline.sources
+      };
+
+      const result = {
+        status: "ready",
+        report,
+        model: FAST_REPORT_MODEL,
+        generatedAt: new Date().toISOString(),
+        error: null
+      };
+
+      reportCache.set(cacheKey, { cachedAt: Date.now(), result });
+      return result;
+    } catch (err) {
+      const msg = String(err?.message || err || "");
+      const friendlyError = /API_KEY_INVALID|API key not valid|PERMISSION_DENIED/i.test(msg)
+        ? "Deep AI geopolitical analysis is currently unavailable because GEMINI_API_KEY is not valid in Settings > Secrets. Verified reporting and source references remain fully available."
+        : "Deep AI geopolitical analysis is temporarily unavailable. Verified reporting and source references remain fully available.";
+
+      console.warn(`[ArticleReport] Gemini synthesis unavailable for ${slug}:`, msg);
+      return {
+        status: "unavailable",
+        report: baseline,
+        model: null,
+        generatedAt: null,
+        error: friendlyError
+      };
+    } finally {
+      reportInFlight.delete(cacheKey);
+    }
+  })();
+
+  reportInFlight.set(cacheKey, workPromise);
+  return workPromise;
 }

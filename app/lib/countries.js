@@ -35,7 +35,7 @@ export const COUNTRY_CATALOG = [
     name: "India",
     region: "Indo-Pacific",
     theater: "INDIA",
-    direct: [/\bIndia\b/i, /\bIndian(s)?\b/i],
+    direct: [/\bIndia\b/i, /\bIndian(s)?\b/i, /\bBharat\b/i],
     entities: [
       /\bNew Delhi\b/i,
       /\bNarendra Modi\b/i,
@@ -44,8 +44,14 @@ export const COUNTRY_CATALOG = [
       /\bDRDO\b/,
       /\bISRO\b/,
       /\bLok Sabha\b/i,
+      /\bRajya Sabha\b/i,
+      /\bMumbai\b/i,
+      /\bBengaluru\b/i,
+      /\bReserve Bank of India\b/i,
+      /\bRBI\b/,
       /\bIndian Navy\b/i,
       /\bIndian Army\b/i,
+      /\bIndian Air Force\b/i,
       /\bIndian Armed Forces\b/i
     ]
   },
@@ -270,8 +276,24 @@ export const COUNTRY_CATALOG = [
     name: "Bangladesh",
     region: "Indo-Pacific",
     theater: "INDIA",
-    direct: [/\bBangladesh\b/i, /\bBangladeshi\b/i],
-    entities: [/\bDhaka\b/i]
+    direct: [/\bBangladesh\b/i, /\bBangladeshi(s)?\b/i],
+    entities: [/\bDhaka\b/i, /\bChittagong\b/i, /\bMuhammad Yunus\b/i]
+  },
+  {
+    code: "NPL",
+    name: "Nepal",
+    region: "Indo-Pacific",
+    theater: "INDIA",
+    direct: [/\bNepal\b/i, /\bNepali(s)?\b/i, /\bNepalese\b/i],
+    entities: [/\bKathmandu\b/i, /\bPokhara\b/i, /\bLumbini\b/i, /\bHimalayan republic\b/i]
+  },
+  {
+    code: "LKA",
+    name: "Sri Lanka",
+    region: "Indo-Pacific",
+    theater: "INDIA",
+    direct: [/\bSri Lanka\b/i, /\bSri Lankan(s)?\b/i],
+    entities: [/\bColombo\b/i, /\bHambantota\b/i, /\bJaffna\b/i, /\bKandy\b/i, /\bTrincomalee\b/i]
   },
   {
     code: "MMR",
@@ -428,26 +450,34 @@ export const COUNTRY_CATALOG = [
 ];
 
 export const FEATURED_COUNTRIES = [
-  "USA",
   "India",
+  "USA",
+  "United Kingdom",
   "China",
   "Russia",
-  "Iran",
-  "Israel",
-  "Ukraine",
   "Pakistan",
-  "Taiwan",
-  "United Kingdom",
+  "Israel",
+  "Iran",
+  "Ukraine",
   "France",
   "Germany",
   "Japan",
-  "Saudi Arabia",
-  "Turkey",
-  "Syria",
-  "Palestine",
+  "South Korea",
   "North Korea",
+  "Saudi Arabia",
+  "UAE",
+  "Turkey",
+  "Afghanistan",
+  "Bangladesh",
+  "Nepal",
+  "Sri Lanka",
+  "Australia",
+  "Canada",
   "Brazil",
-  "South Africa"
+  "South Africa",
+  "Taiwan",
+  "Palestine",
+  "Syria"
 ];
 
 const NORMALIZE_MAP = new Map();
@@ -495,6 +525,17 @@ const EXTRA_SYNONYMS = {
   gaza: "Palestine",
   "palestinian territories": "Palestine",
   "united arab emirates": "UAE",
+  dubai: "UAE",
+  "abu dhabi": "UAE",
+  kabul: "Afghanistan",
+  dhaka: "Bangladesh",
+  kathmandu: "Nepal",
+  colombo: "Sri Lanka",
+  canberra: "Australia",
+  sydney: "Australia",
+  ottawa: "Canada",
+  brasilia: "Brazil",
+  pretoria: "South Africa",
   brussels: "Belgium",
   geneva: "Switzerland"
 };
@@ -642,7 +683,9 @@ export const INTEL_CATEGORIES = [
   "Defence",
   "Economy",
   "Diplomacy",
-  "Security"
+  "Security",
+  "Technology",
+  "Society"
 ];
 
 export function getCountrySlug(countryName) {
@@ -760,8 +803,14 @@ export function mapArticleToIntelCategories(article) {
   if (/\b(diplomat|diplomacy|summit|treaty|embassy|foreign minister|bilateral|un|united nations|peace talks|negotiations|alliance|brics|g7|g20|envoy|visit|accord|ceasefire talks)\b/i.test(text)) {
     cats.add("Diplomacy");
   }
-  if (/\b(war|conflict|security|strike|airstrike|attack|ceasefire|border|terror|cyber|espionage|intelligence|maritime|strait|chokepoint|insurgent|houthi|hamas|hezbollah|clash|shelling|hostage|crisis)\b/i.test(text)) {
+  if (/\b(war|conflict|security|strike|airstrike|attack|ceasefire|border|terror|espionage|intelligence|maritime|strait|chokepoint|insurgent|houthi|hamas|hezbollah|clash|shelling|hostage|crisis)\b/i.test(text)) {
     cats.add("Security");
+  }
+  if (/\b(technology|tech|ai|artificial intelligence|semiconductor|chip|chips|space|isro|nasa|satellite|cyber|cyberattack|telecom|5g|digital|software|startup|quantum|robotics|electric vehicle|ev)\b/i.test(text)) {
+    cats.add("Technology");
+  }
+  if (/\b(society|education|health|climate|environment|migration|refugee|humanitarian|rights|court|supreme court|public|infrastructure|transport|aviation|weather|flood|earthquake|disaster|population|culture)\b/i.test(text)) {
+    cats.add("Society");
   }
 
   if (cats.size === 0) {

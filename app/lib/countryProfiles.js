@@ -224,7 +224,8 @@ export const COUNTRY_PROFILES = {
     subregion: "Western Asia",
     blocs: ["BRICS", "GCC", "OPEC", "Arab League"],
     strategicDomains: ["Persian Gulf Trade & Aviation Hub", "Maritime Logistics", "Energy & Sovereign Capital"],
-    overview: "Gulf trade, finance, and logistics center linking Middle Eastern energy markets with South Asian, African, and global capital flows."
+    overview: "Gulf trade, finance, and logistics center linking Middle Eastern energy markets with South Asian, African, and global capital flows.",
+    mapPos: { x: 62, y: 52 }
   },
   Iraq: {
     iso2: "IQ",
@@ -242,7 +243,8 @@ export const COUNTRY_PROFILES = {
     subregion: "South-Central Asia",
     blocs: ["SAARC", "OIC"],
     strategicDomains: ["Central-South Asia Transit", "Counter-Terrorism & Border Security", "Humanitarian Diplomacy"],
-    overview: "Landlocked hub connecting Central Asia, South Asia, and Iran, with major implications for regional border security and diplomatic engagement."
+    overview: "Landlocked hub connecting Central Asia, South Asia, and Iran, with major implications for regional border security and diplomatic engagement.",
+    mapPos: { x: 64, y: 45 }
   },
   Bangladesh: {
     iso2: "BD",
@@ -251,7 +253,28 @@ export const COUNTRY_PROFILES = {
     subregion: "South Asia",
     blocs: ["BIMSTEC", "SAARC", "Commonwealth", "OIC"],
     strategicDomains: ["Bay of Bengal", "South Asian Trade Corridors", "Climate & Delta Resilience"],
-    overview: "Key Bay of Bengal economy shaping South Asian connectivity, regional manufacturing supply chains, and maritime cooperation."
+    overview: "Key Bay of Bengal economy shaping South Asian connectivity, regional manufacturing supply chains, and maritime cooperation.",
+    mapPos: { x: 72, y: 53 }
+  },
+  Nepal: {
+    iso2: "NP",
+    officialName: "Federal Democratic Republic of Nepal",
+    capital: "Kathmandu",
+    subregion: "South Asia",
+    blocs: ["SAARC", "BIMSTEC", "UN Member State"],
+    strategicDomains: ["Himalayan Transit Corridor", "Hydropower & Energy Diplomacy", "India-China Regional Balance"],
+    overview: "Himalayan republic situated between India and China, central to South Asian hydropower connectivity, cross-border trade, and regional diplomacy.",
+    mapPos: { x: 70, y: 49 }
+  },
+  "Sri Lanka": {
+    iso2: "LK",
+    officialName: "Democratic Socialist Republic of Sri Lanka",
+    capital: "Sri Jayawardenepura Kotte / Colombo",
+    subregion: "South Asia",
+    blocs: ["BIMSTEC", "SAARC", "IORA", "Commonwealth"],
+    strategicDomains: ["Indian Ocean Shipping Lanes", "Strategic Ports & Maritime Logistics", "Economic Recovery & Sovereign Debt Diplomacy"],
+    overview: "Indian Ocean island nation positioned along primary East-West maritime shipping routes, shaping regional port diplomacy and Indian Ocean security.",
+    mapPos: { x: 69, y: 59 }
   },
   Myanmar: {
     iso2: "MM",

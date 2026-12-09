@@ -4,8 +4,8 @@ import { getSupabaseClient, saveIngestedArticles } from "./supabase.js";
 
 export const INGESTION_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
 const MAX_ARTICLE_AGE_MS = 14 * 24 * 60 * 60 * 1000; // Ignore stale items older than 14 days
-const MAX_ITEMS_PER_SOURCE = 6;
-const MAX_NEW_ARTICLES_PER_RUN = 90;
+const MAX_ITEMS_PER_SOURCE = 10;
+const MAX_NEW_ARTICLES_PER_RUN = 180;
 const FEED_FETCH_TIMEOUT_MS = 8500;
 const MIN_CRON_COOLDOWN_MS = 45 * 1000; // Prevent back-to-back overlapping cron triggers
 const RATE_LIMIT_COOLDOWN_MS = 20 * 60 * 1000; // 20-minute polite backoff when an upstream host returns HTTP 429
@@ -18,6 +18,54 @@ export const NEWS_SOURCES = [
     id: "bbc-world",
     name: "BBC News",
     url: "https://feeds.bbci.co.uk/news/world/rss.xml",
+    aggregator: false
+  },
+  {
+    id: "bbc-asia",
+    name: "BBC Asia",
+    url: "https://feeds.bbci.co.uk/news/world/asia/rss.xml",
+    aggregator: false
+  },
+  {
+    id: "bbc-middle-east",
+    name: "BBC Middle East",
+    url: "https://feeds.bbci.co.uk/news/world/middle_east/rss.xml",
+    aggregator: false
+  },
+  {
+    id: "bbc-europe",
+    name: "BBC Europe",
+    url: "https://feeds.bbci.co.uk/news/world/europe/rss.xml",
+    aggregator: false
+  },
+  {
+    id: "bbc-us-canada",
+    name: "BBC US & Canada",
+    url: "https://feeds.bbci.co.uk/news/world/us_and_canada/rss.xml",
+    aggregator: false
+  },
+  {
+    id: "bbc-uk",
+    name: "BBC UK",
+    url: "https://feeds.bbci.co.uk/news/uk/rss.xml",
+    aggregator: false
+  },
+  {
+    id: "bbc-africa",
+    name: "BBC Africa",
+    url: "https://feeds.bbci.co.uk/news/world/africa/rss.xml",
+    aggregator: false
+  },
+  {
+    id: "bbc-business",
+    name: "BBC Business",
+    url: "https://feeds.bbci.co.uk/news/business/rss.xml",
+    aggregator: false
+  },
+  {
+    id: "bbc-tech",
+    name: "BBC Technology",
+    url: "https://feeds.bbci.co.uk/news/technology/rss.xml",
     aggregator: false
   },
   {
@@ -48,6 +96,12 @@ export const NEWS_SOURCES = [
     id: "the-hindu-world",
     name: "The Hindu",
     url: "https://www.thehindu.com/news/international/feeder/default.rss",
+    aggregator: false
+  },
+  {
+    id: "the-hindu-national",
+    name: "The Hindu India",
+    url: "https://www.thehindu.com/news/national/feeder/default.rss",
     aggregator: false
   },
   {
@@ -96,6 +150,54 @@ export const NEWS_SOURCES = [
     id: "cnn-world",
     name: "CNN World",
     url: "http://rss.cnn.com/rss/edition_world.rss",
+    aggregator: false
+  },
+  {
+    id: "nhk-world",
+    name: "NHK World",
+    url: "https://www3.nhk.or.jp/rss/news/cat0.xml",
+    aggregator: false
+  },
+  {
+    id: "dawn-pakistan",
+    name: "Dawn",
+    url: "https://www.dawn.com/feeds/home",
+    aggregator: false
+  },
+  {
+    id: "arab-news",
+    name: "Arab News",
+    url: "https://www.arabnews.com/rss.xml",
+    aggregator: false
+  },
+  {
+    id: "sbs-australia",
+    name: "SBS News",
+    url: "https://www.sbs.com.au/news/topic/world/feed",
+    aggregator: false
+  },
+  {
+    id: "korea-herald",
+    name: "The Korea Herald",
+    url: "https://www.koreaherald.com/common/rss_xml.php?ct=102",
+    aggregator: false
+  },
+  {
+    id: "daily-sabah",
+    name: "Daily Sabah",
+    url: "https://www.dailysabah.com/rssFeed/politics",
+    aggregator: false
+  },
+  {
+    id: "kathmandu-post",
+    name: "The Kathmandu Post",
+    url: "https://kathmandupost.com/rss",
+    aggregator: false
+  },
+  {
+    id: "daily-mirror-lk",
+    name: "Daily Mirror Sri Lanka",
+    url: "https://www.dailymirror.lk/RSS_Feeds/breaking-news",
     aggregator: false
   },
   {
@@ -169,6 +271,39 @@ export function normalizeHeadlineFingerprint(title = "") {
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 90);
+}
+
+const HEADLINE_STOPWORDS = new Set([
+  "that", "this", "with", "from", "have", "been", "will", "into", "over",
+  "after", "amid", "says", "said", "what", "when", "where", "which", "about",
+  "their", "there", "more", "than", "also", "could", "would", "should"
+]);
+
+export function tokenizeHeadline(title = "") {
+  return new Set(
+    String(title || "")
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, " ")
+      .split(/\s+/)
+      .filter((w) => w.length >= 4 && !HEADLINE_STOPWORDS.has(w))
+  );
+}
+
+export function isNearDuplicateHeadline(title, existingTokenSets) {
+  const tokens = tokenizeHeadline(title);
+  if (tokens.size < 3) return false;
+  for (const prev of existingTokenSets) {
+    if (prev.size < 3) continue;
+    let overlap = 0;
+    for (const t of tokens) {
+      if (prev.has(t)) overlap++;
+    }
+    const union = tokens.size + prev.size - overlap;
+    if (union > 0 && overlap / union >= 0.72) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function extractImageUrl(item) {
@@ -247,7 +382,7 @@ function parseValidPublishedAt(item) {
   return date.toISOString();
 }
 
-function createRssParser() {
+export function createRssParser() {
   return new Parser({
     timeout: 9000,
     headers: {
@@ -437,12 +572,13 @@ export async function runNewsIngestion({
       const existingCanonical = new Set();
       const existingSourceUrls = new Set();
       const existingFingerprints = new Set();
+      const existingTokenSets = [];
 
       const { data: recentRows, error: recentErr } = await supabase
         .from("articles")
         .select("canonical_url, source_url, title")
         .order("created_at", { ascending: false })
-        .limit(300);
+        .limit(450);
 
       if (!recentErr && Array.isArray(recentRows)) {
         for (const r of recentRows) {
@@ -452,7 +588,10 @@ export async function runNewsIngestion({
             const c = canonicalizeUrl(r.source_url);
             if (c) existingCanonical.add(c);
           }
-          if (r.title) existingFingerprints.add(normalizeHeadlineFingerprint(r.title));
+          if (r.title) {
+            existingFingerprints.add(normalizeHeadlineFingerprint(r.title));
+            existingTokenSets.push(tokenizeHeadline(r.title));
+          }
         }
       } else if (recentErr) {
         // Fallback query if canonical_url column doesn't exist yet on user's Supabase table
@@ -460,14 +599,17 @@ export async function runNewsIngestion({
           .from("articles")
           .select("source_url, title")
           .order("created_at", { ascending: false })
-          .limit(300);
+          .limit(450);
         for (const r of fallbackRows || []) {
           if (r.source_url) {
             existingSourceUrls.add(r.source_url);
             const c = canonicalizeUrl(r.source_url);
             if (c) existingCanonical.add(c);
           }
-          if (r.title) existingFingerprints.add(normalizeHeadlineFingerprint(r.title));
+          if (r.title) {
+            existingFingerprints.add(normalizeHeadlineFingerprint(r.title));
+            existingTokenSets.push(tokenizeHeadline(r.title));
+          }
         }
       }
 
@@ -590,7 +732,8 @@ export async function runNewsIngestion({
           if (
             existingCanonical.has(canonicalUrl) ||
             existingSourceUrls.has(item.link) ||
-            existingFingerprints.has(fp)
+            existingFingerprints.has(fp) ||
+            isNearDuplicateHeadline(title, existingTokenSets)
           ) {
             duplicatesSkipped++;
             stats.duplicatesSkipped++;
@@ -600,6 +743,7 @@ export async function runNewsIngestion({
           existingCanonical.add(canonicalUrl);
           existingSourceUrls.add(item.link);
           existingFingerprints.add(fp);
+          existingTokenSets.push(tokenizeHeadline(title));
 
           candidates.push({
             title,
@@ -755,4 +899,57 @@ export function startNewsScheduler() {
 
   state.timerId = timer;
   return state;
+}
+
+/**
+ * Self-healing freshness guard: ensures the site never serves stale news (> 5 minutes old)
+ * even in serverless environments or if an external cron trigger was missed.
+ * Respects cooldown & single-flight locks so repeated user clicks never spam upstream feeds.
+ */
+export async function ensureFreshNews({
+  latestRecordTs = null,
+  force = false,
+  trigger = "auto-freshness-check"
+} = {}) {
+  const state = getIngestionState();
+
+  if (state.isRunning && state.activePromise) {
+    if (force) {
+      try {
+        await state.activePromise;
+      } catch {
+        // handled inside runNewsIngestion
+      }
+    }
+    return { triggered: false, reason: "already-running" };
+  }
+
+  const now = Date.now();
+  const lastSuccessMs = state.lastSuccessAt ? new Date(state.lastSuccessAt).getTime() : 0;
+  const latestRecordMs = latestRecordTs ? new Date(latestRecordTs).getTime() : 0;
+  const effectiveLatestMs = Math.max(
+    Number.isFinite(lastSuccessMs) ? lastSuccessMs : 0,
+    Number.isFinite(latestRecordMs) ? latestRecordMs : 0
+  );
+  const ageMs = effectiveLatestMs > 0 ? now - effectiveLatestMs : Infinity;
+
+  if (force) {
+    const elapsedSinceRun = lastSuccessMs > 0 ? now - lastSuccessMs : Infinity;
+    if (elapsedSinceRun < MIN_CRON_COOLDOWN_MS) {
+      return {
+        triggered: false,
+        reason: "cooldown-active",
+        cooldownRemainingSeconds: Math.ceil((MIN_CRON_COOLDOWN_MS - elapsedSinceRun) / 1000)
+      };
+    }
+    const summary = await runNewsIngestion({ trigger, skipIfRunning: true, force: false });
+    return { triggered: true, summary };
+  }
+
+  if (ageMs >= INGESTION_INTERVAL_MS) {
+    const summary = await runNewsIngestion({ trigger, skipIfRunning: true, force: false });
+    return { triggered: true, summary };
+  }
+
+  return { triggered: false, reason: "fresh" };
 }

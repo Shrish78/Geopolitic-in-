@@ -169,8 +169,8 @@ function createFallbackSupabaseClient() {
               new Date(b.published_at || b.created_at || 0).getTime() -
               new Date(a.published_at || a.created_at || 0).getTime()
           );
-          if (store.articles.length > 300) {
-            store.articles.length = 300;
+          if (store.articles.length > 800) {
+            store.articles.length = 800;
           }
         }
         const resultPromise = Promise.resolve({ data: inserted, error: null });
@@ -219,8 +219,8 @@ function createFallbackSupabaseClient() {
               new Date(b.published_at || b.created_at || 0).getTime() -
               new Date(a.published_at || a.created_at || 0).getTime()
           );
-          if (store.articles.length > 300) {
-            store.articles.length = 300;
+          if (store.articles.length > 800) {
+            store.articles.length = 800;
           }
         }
         const resultPromise = Promise.resolve({ data: saved, error: null });
@@ -293,16 +293,17 @@ export function getSupabaseClient({ serviceRole = false } = {}) {
  * Fetches latest articles ordered by publication timestamp first (falling back
  * cleanly if `published_at` does not yet exist on an unmigrated Supabase table).
  */
-export async function fetchLatestArticles({ limit = 80, country = null } = {}) {
+export async function fetchLatestArticles({ limit = 120, country = null } = {}) {
   const supabase = getSupabaseClient();
-  const safeLimit = Math.min(Math.max(Number(limit) || 80, 1), 150);
+  const safeLimit = Math.min(Math.max(Number(limit) || 120, 1), 300);
+  const queryLimit = country ? Math.min(Math.max(safeLimit * 4, 400), 500) : safeLimit;
 
   let query = supabase
     .from("articles")
     .select("*")
     .order("published_at", { ascending: false })
     .order("created_at", { ascending: false })
-    .limit(country ? Math.min(safeLimit * 2, 200) : safeLimit);
+    .limit(queryLimit);
 
   let { data, error } = await query;
 
@@ -312,7 +313,7 @@ export async function fetchLatestArticles({ limit = 80, country = null } = {}) {
       .from("articles")
       .select("*")
       .order("created_at", { ascending: false })
-      .limit(country ? Math.min(safeLimit * 2, 200) : safeLimit);
+      .limit(queryLimit);
     data = fallback.data;
     error = fallback.error;
   }
@@ -364,36 +365,50 @@ export async function saveIngestedArticles(supabase, rows) {
     return { inserted: 0, errors: [error.message] };
   }
 
+  const sourceUrls = rows.map((r) => r.source_url).filter(Boolean);
+  const existingUrlSet = new Set();
+  if (sourceUrls.length > 0) {
+    const { data: existingRows } = await supabase
+      .from("articles")
+      .select("source_url")
+      .in("source_url", sourceUrls);
+    for (const r of existingRows || []) {
+      if (r?.source_url) existingUrlSet.add(r.source_url);
+    }
+  }
+
+  const newRows = rows.filter((r) => !r.source_url || !existingUrlSet.has(r.source_url));
+  if (newRows.length === 0) {
+    return { inserted: 0, errors: [] };
+  }
+
+  // Try batch insert of core legacy columns in a single DB round-trip first
+  const legacyBatch = newRows.map((row) => ({
+    title: row.title,
+    summary: row.summary,
+    takeaways: row.takeaways || [],
+    category: row.category,
+    theater: row.theater,
+    is_exclusive: Boolean(row.is_exclusive),
+    image_url: row.image_url,
+    source_name: row.source_name,
+    source_url: row.source_url
+  }));
+
+  const batchRes = await supabase.from("articles").insert(legacyBatch).select("id");
+  if (!batchRes.error) {
+    return {
+      inserted: Array.isArray(batchRes.data) ? batchRes.data.length : legacyBatch.length,
+      errors: []
+    };
+  }
+
+  // Per-row fallback if any single row hits a unique constraint or validation error
   let inserted = 0;
   const errors = [];
 
-  for (const row of rows) {
-    const { data: existing } = await supabase
-      .from("articles")
-      .select("id")
-      .eq("source_url", row.source_url)
-      .maybeSingle();
-
-    if (existing) continue;
-
-    // Try full row insert first (handles missing unique index even when columns exist)
-    let res = await supabase.from("articles").insert(row);
-    if (res.error && /column|PGRST204/i.test(res.error.message || "")) {
-      // Fallback to original table columns
-      const legacyRow = {
-        title: row.title,
-        summary: row.summary,
-        takeaways: row.takeaways || [],
-        category: row.category,
-        theater: row.theater,
-        is_exclusive: Boolean(row.is_exclusive),
-        image_url: row.image_url,
-        source_name: row.source_name,
-        source_url: row.source_url
-      };
-      res = await supabase.from("articles").insert(legacyRow);
-    }
-
+  for (const legacyRow of legacyBatch) {
+    const res = await supabase.from("articles").insert(legacyRow);
     if (!res.error) {
       inserted++;
     } else if (!/duplicate|unique/i.test(res.error.message || "")) {

@@ -2,7 +2,7 @@ import { GoogleGenAI, Type } from "@google/genai";
 import { detectArticleCountries, normalizeCountryName, getCountryMeta } from "./countries.js";
 
 const GEOPOLITICS_POSITIVE_RE =
-  /\b(war|wars|conflict|military|defense|defence|army|navy|air force|missile|drone|strike|strikes|troops|nato|brics|quad|aukus|un security council|united nations|diplomat|diplomacy|embassy|summit|treaty|ceasefire|sanction|sanctions|tariff|tariffs|trade war|geopolitic|foreign policy|foreign minister|prime minister|president|parliament|knesset|congress|kremlin|pentagon|white house|nuclear|uranium|enrichment|border|strait|chokepoint|maritime|submarine|carrier|election|elections|governor|coalition|coup|protest|insurgent|houthi|hezbollah|hamas|taliban|cyberattack|cyber|espionage|intelligence|refugee|humanitarian|central bank|imf|world bank|opec|oil|lng|energy security|semiconductor|export control|sovereignty|annexation|airspace|blockade|peace talks|negotiations|alliance|g7|g20|eu|european union|indo-pacific|red sea|south china sea|taiwan strait|middle east|gaza|ukraine|donbas|crimea)\b/i;
+  /\b(war|wars|conflict|military|defense|defence|army|navy|air force|missile|drone|strike|strikes|troops|nato|brics|quad|aukus|un security council|united nations|diplomat|diplomacy|embassy|summit|treaty|ceasefire|sanction|sanctions|tariff|tariffs|trade war|geopolitic|foreign policy|foreign minister|prime minister|president|parliament|knesset|congress|kremlin|pentagon|white house|nuclear|uranium|enrichment|border|strait|chokepoint|maritime|submarine|carrier|election|elections|governor|coalition|coup|protest|insurgent|houthi|hezbollah|hamas|taliban|cyberattack|cyber|espionage|intelligence|refugee|humanitarian|central bank|imf|world bank|opec|oil|lng|energy security|semiconductor|export control|sovereignty|annexation|airspace|blockade|peace talks|negotiations|alliance|g7|g20|eu|european union|indo-pacific|red sea|south china sea|taiwan strait|middle east|gaza|ukraine|donbas|crimea|economy|economic|inflation|gdp|budget|trade|export|import|business|market|stock|tech|technology|artificial intelligence|ai|space|satellite|climate|infrastructure|supreme court|legislation|government|cabinet|minister|police|security)\b/i;
 
 const NON_GEOPOLITICS_NEGATIVE_RE =
   /\b(football|soccer|premier league|champions league|nba|nfl|mlb|cricket|ipl|tennis|wimbledon|formula 1|f1|olympics|box office|oscar|oscars|grammy|grammys|celebrity|kardashian|taylor swift|movie review|film review|tv show|netflix series|recipe|cooking|matcha|hojicha|green tea|flavour of the year|flavor of the year|fashion week|horoscope|crossword|sudoku|lifestyle|dating app|gardening|pet care|weather forecast)\b/i;
@@ -14,6 +14,8 @@ const VALID_CATEGORIES = new Set([
   "Conflict",
   "Elections",
   "Sanctions",
+  "Technology",
+  "Society",
   "Geopolitics"
 ]);
 
@@ -37,6 +39,12 @@ function inferCategory(text) {
   }
   if (/\b(summit|diplomat|diplomacy|treaty|embassy|foreign minister|peace talks|bilateral|un|united nations|alliance|brics|g7|g20)\b/i.test(text)) {
     return "Diplomacy";
+  }
+  if (/\b(artificial intelligence|\bai\b|semiconductor|chipmaker|tech|technology|satellite|spacecraft|isro|nasa|telecom|5g|software|cyber|quantum|robotics|startup)\b/i.test(text)) {
+    return "Technology";
+  }
+  if (/\b(climate|health|education|migration|refugee|humanitarian|supreme court|civil rights|infrastructure|transport|aviation|disaster|earthquake|flood)\b/i.test(text)) {
+    return "Society";
   }
   return "Geopolitics";
 }
@@ -114,7 +122,12 @@ export function classifyDeterministic(item) {
   const countryInfo = detectArticleCountries(title, snippet);
 
   const isGeopolitics =
-    !isNegative && (hasGeoSignal || (countryInfo.countries.length > 0 && /\b(government|minister|state|policy|border|security|court|law|crisis|aid|talks|deal|official|officials|protest|rights|strike|attack|police|economy|energy|gas|oil|bank)\b/i.test(combined)));
+    !isNegative &&
+    (hasGeoSignal ||
+      (countryInfo.countries.length > 0 &&
+        /\b(government|minister|state|policy|border|security|court|law|crisis|aid|talks|deal|official|officials|protest|rights|strike|attack|police|economy|energy|gas|oil|bank|parliament|budget|trade|tech|health|climate|infrastructure|rail|port|airport|election|party|leader)\b/i.test(
+          combined
+        )));
 
   const category = inferCategory(combined);
   const priority = inferPriority(combined, category);
@@ -216,7 +229,8 @@ export async function classifyArticlesBatch(items) {
     return baselines;
   }
 
-  // Only send items that pass initial non-sports filter or look potentially geopolitical
+  // Cap Gemini classification per run to avoid excessive API usage; remaining items keep high-precision deterministic classification
+  const MAX_GEMINI_ITEMS_PER_RUN = 20;
   const candidates = items
     .map((item, index) => ({
       index,
@@ -224,7 +238,8 @@ export async function classifyArticlesBatch(items) {
       publisher: item.source_name,
       snippet: cleanSnippet(item.rawSummary || item.contentSnippet || "", item.title)
     }))
-    .filter((c) => !NON_GEOPOLITICS_NEGATIVE_RE.test(c.title));
+    .filter((c) => !NON_GEOPOLITICS_NEGATIVE_RE.test(c.title))
+    .slice(0, MAX_GEMINI_ITEMS_PER_RUN);
 
   if (candidates.length === 0) {
     return baselines;

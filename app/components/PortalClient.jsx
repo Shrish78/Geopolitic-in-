@@ -4,37 +4,138 @@ import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import Link from "next/link";
 import { getSupabaseClient } from "../lib/supabase";
 import {
+  COUNTRY_CATALOG,
   FEATURED_COUNTRIES,
   getArticleCountries,
   articleMatchesCountry,
   normalizeCountryName,
   getCountryProfile,
   getCountrySlug,
-  getMapCountryPins
+  getMapCountryPins,
+  mapArticleToIntelCategories
 } from "../lib/countries";
-import { Search, Sun, Moon, X } from "lucide-react";
-import { generateArticleSlug } from "../lib/articles";
+import {
+  Search,
+  Sun,
+  Moon,
+  X,
+  RefreshCw,
+  ChevronDown,
+  User,
+  Bookmark,
+  Zap,
+  Award,
+  LogOut,
+  LogIn,
+  Globe,
+  Clock,
+  ArrowUpRight,
+  Radar,
+  Scale,
+  History,
+  Brain,
+  FileText,
+  GraduationCap,
+  Crown,
+  MapPin,
+  Sparkles,
+  ShieldAlert
+} from "lucide-react";
+import { generateArticleSlug, estimateReadingMinutes } from "../lib/articles";
 import IntelligenceDrawer from "./IntelligenceDrawer";
 import CountryActionPopup from "./CountryActionPopup";
 import CountryProfileModal from "./CountryProfileModal";
+import SubscriptionModal from "./SubscriptionModal";
+
+function parseSubscriptionTier(planCode) {
+  const raw = String(planCode || "").trim().toUpperCase();
+  if (raw.startsWith("ELITE")) return { tier: "ELITE", cycle: raw.includes("ANNUAL") ? "annual" : "monthly" };
+  if (raw.startsWith("PRO")) return { tier: "PRO", cycle: raw.includes("ANNUAL") ? "annual" : "monthly" };
+  return { tier: "FREE", cycle: null };
+}
 
 const supabase = getSupabaseClient();
+const PAGE_SIZE = 18;
+const AUTO_REFRESH_SECONDS = 300; // 5 minutes
 
-const THEATER_TO_COUNTRY = {
-  INDIA: "India",
-  "UNITED STATES": "USA",
-  CHINA: "China",
-  RUSSIA: "Russia"
-};
+const TOP_THEATERS = [
+  { id: "ALL", label: "ALL", kind: "reset" },
+  { id: "BRICS", label: "BRICS", kind: "region" },
+  { id: "India", label: "INDIA", kind: "country" },
+  { id: "United States", label: "UNITED STATES", kind: "country" },
+  { id: "China", label: "CHINA", kind: "country" },
+  { id: "Russia", label: "RUSSIA", kind: "country" },
+  { id: "Middle East", label: "MIDDLE EAST", kind: "region" },
+  { id: "Indo-Pacific", label: "INDO-PACIFIC", kind: "region" },
+  { id: "Europe", label: "EUROPE", kind: "region" },
+  { id: "MY_WIRE", label: "★ MY WIRE", kind: "mywire" }
+];
 
-const THEATER_ALIASES = {
+const REGION_ALIASES = {
   BRICS: ["BRICS", "BRAZIL", "RUSSIA", "INDIA", "CHINA", "SOUTH AFRICA", "DEDOLLARIZATION"],
-  "UNITED STATES": ["UNITED STATES", "USA", "US ", "WASHINGTON", "PENTAGON", "WHITE HOUSE"],
-  CHINA: ["CHINA", "BEIJING", "XI JINPING", "TAIWAN", "PLA", "SOUTH CHINA SEA"],
-  RUSSIA: ["RUSSIA", "MOSCOW", "PUTIN", "KREMLIN", "UKRAINE"],
-  INDIA: ["INDIA", "NEW DELHI", "MODI", "INDIAN OCEAN", "QUAD", "ISRO", "DRDO"],
-  "MIDDLE EAST": ["MIDDLE EAST", "ISRAEL", "GAZA", "PALESTINE", "IRAN", "SAUDI", "RED SEA", "HOUTHI", "SYRIA", "LEBANON", "YEMEN"]
+  "MIDDLE EAST": [
+    "MIDDLE EAST",
+    "ISRAEL",
+    "GAZA",
+    "PALESTINE",
+    "IRAN",
+    "SAUDI",
+    "UAE",
+    "RED SEA",
+    "HOUTHI",
+    "SYRIA",
+    "LEBANON",
+    "YEMEN",
+    "IRAQ",
+    "TURKEY"
+  ],
+  "INDO-PACIFIC": [
+    "INDO-PACIFIC",
+    "INDIA",
+    "CHINA",
+    "JAPAN",
+    "TAIWAN",
+    "SOUTH KOREA",
+    "NORTH KOREA",
+    "AUSTRALIA",
+    "PAKISTAN",
+    "BANGLADESH",
+    "NEPAL",
+    "SRI LANKA",
+    "PHILIPPINES",
+    "SOUTH CHINA SEA"
+  ],
+  EUROPE: [
+    "EUROPE",
+    "EUROPEAN UNION",
+    "NATO",
+    "UKRAINE",
+    "UNITED KINGDOM",
+    "BRITAIN",
+    "FRANCE",
+    "GERMANY",
+    "POLAND",
+    "ITALY",
+    "SPAIN",
+    "BRUSSELS"
+  ],
+  AMERICAS: ["AMERICAS", "UNITED STATES", "USA", "WASHINGTON", "CANADA", "BRAZIL", "MEXICO", "VENEZUELA"],
+  EURASIA: ["EURASIA", "RUSSIA", "MOSCOW", "KREMLIN", "BELARUS", "CENTRAL ASIA", "KAZAKHSTAN"],
+  AFRICA: ["AFRICA", "SOUTH AFRICA", "SUDAN", "ETHIOPIA", "SOMALIA", "NIGERIA", "EGYPT", "SAHEL"]
 };
+
+const WIRE_CATEGORIES = [
+  { id: "ALL", label: "All Wire" },
+  { id: "CONFLICT", label: "Conflict" },
+  { id: "DEFENSE", label: "Defence & Security" },
+  { id: "ECONOMY", label: "Economy" },
+  { id: "DIPLOMACY", label: "Diplomacy & Politics" },
+  { id: "ELECTIONS", label: "Elections" },
+  { id: "TECHNOLOGY", label: "Technology" },
+  { id: "SOCIETY", label: "Society" },
+  { id: "GEOPOLITICS", label: "Analysis" },
+  { id: "SAVED", label: "Saved" }
+];
 
 const HOTSPOTS = [
   {
@@ -45,7 +146,8 @@ const HOTSPOTS = [
     type: "Chokepoints",
     x: 79,
     y: 53,
-    importance: "Controls 48% of global container traffic and 90% of critical advanced semiconductor fabrication.",
+    importance:
+      "Controls 48% of global container traffic and 90% of critical advanced semiconductor fabrication.",
     parties: [
       { label: "Taiwan", country: "Taiwan" },
       { label: "China (PLA Navy)", country: "China" },
@@ -61,13 +163,15 @@ const HOTSPOTS = [
     type: "Frontlines",
     x: 71,
     y: 49,
-    importance: "High-altitude deterrence perimeter and primary Indian Ocean energy corridor.",
+    importance:
+      "High-altitude deterrence perimeter and primary Indian Ocean energy corridor.",
     parties: [
       { label: "India (Armed Forces)", country: "India" },
       { label: "China (PLA Western Theater)", country: "China" },
       { label: "Pakistan (Northern Sector)", country: "Pakistan" }
     ],
-    incident: "Continuous ISR satellite overflights and forward logistics airfield expansion."
+    incident:
+      "Continuous ISR satellite overflights and forward logistics airfield expansion."
   },
   {
     id: "hormuz",
@@ -77,13 +181,15 @@ const HOTSPOTS = [
     type: "Chokepoints",
     x: 61,
     y: 52,
-    importance: "Primary energy artery carrying 21% of global petroleum consumption.",
+    importance:
+      "Primary energy artery carrying 21% of global petroleum consumption.",
     parties: [
       { label: "Iran (IRGC Naval Forces)", country: "Iran" },
       { label: "United States (5th Fleet)", country: "USA" },
       { label: "Saudi Arabia", country: "Saudi Arabia" }
     ],
-    incident: "Heightened fast-attack craft shadowing along commercial tanker lanes."
+    incident:
+      "Heightened fast-attack craft shadowing along commercial tanker lanes."
   },
   {
     id: "redsea",
@@ -99,7 +205,8 @@ const HOTSPOTS = [
       { label: "Israel", country: "Israel" },
       { label: "United States (Coalition Task Force)", country: "USA" }
     ],
-    incident: "Multi-layered naval air-defense interception along southern corridor."
+    incident:
+      "Multi-layered naval air-defense interception along southern corridor."
   }
 ];
 
@@ -111,19 +218,6 @@ const BUREAUS = [
   { city: "TAIPEI", country: "Taiwan", desc: "Taiwan · Semiconductors & Cross-Strait Risk" },
   { city: "GENEVA", country: "Switzerland", desc: "Switzerland · Monetary Systems & Disarmament" }
 ];
-
-function getSafeExternalUrl(rawUrl) {
-  if (!rawUrl || typeof rawUrl !== "string") return null;
-  try {
-    const parsed = new URL(rawUrl);
-    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
-      return parsed.toString();
-    }
-  } catch {
-    return null;
-  }
-  return null;
-}
 
 function formatPublishedTimestamp(isoString) {
   if (!isoString) return "";
@@ -154,11 +248,138 @@ function formatPublishedTimestamp(isoString) {
   return relative ? `${relative} · ${formatted}` : formatted;
 }
 
+function getRecencyTier(isoString) {
+  if (!isoString) return null;
+  const ts = new Date(isoString).getTime();
+  if (!Number.isFinite(ts)) return null;
+  const ageMs = Date.now() - ts;
+  if (ageMs >= 0 && ageMs < 2 * 60 * 60 * 1000) {
+    return { label: "Breaking", tone: "text-[#9E762A] dark:text-[#E6BD72] font-semibold" };
+  }
+  if (ageMs >= 0 && ageMs < 8 * 60 * 60 * 1000) {
+    return { label: "Developing", tone: "text-[#3B6282] dark:text-[#779AB8] font-semibold" };
+  }
+  return { label: "Dispatch", tone: "text-[#5C6E85] dark:text-[#B2BDCA]" };
+}
+
+function articleMatchesCategory(article, categoryKey, savedIds) {
+  if (!categoryKey || categoryKey === "ALL") return true;
+  if (categoryKey === "SAVED") return savedIds.includes(article.id);
+
+  const stored = String(article.category || "").toUpperCase();
+  const intelCats = mapArticleToIntelCategories(article);
+  const text = `${article.title || ""} ${article.summary || ""}`;
+
+  switch (categoryKey) {
+    case "CONFLICT":
+      return (
+        stored === "CONFLICT" ||
+        /\b(war|air\s*strike|airstrike|missile|bombing|shelling|ceasefire|frontline|drone\s*strike|houthi|hamas|hezbollah|killed in|clash|clashes|offensive|troops|hostage)\b/i.test(
+          text
+        )
+      );
+    case "DEFENSE":
+      return (
+        stored === "DEFENSE" ||
+        stored === "CONFLICT" ||
+        intelCats.includes("Defence") ||
+        intelCats.includes("Security")
+      );
+    case "ECONOMY":
+      return (
+        stored === "ECONOMY" ||
+        stored === "SANCTIONS" ||
+        intelCats.includes("Economy")
+      );
+    case "SANCTIONS":
+      return (
+        stored === "SANCTIONS" ||
+        /\b(sanction|sanctions|tariff|tariffs|embargo|export control|asset freeze|trade war)\b/i.test(
+          text
+        )
+      );
+    case "DIPLOMACY":
+      return (
+        stored === "DIPLOMACY" ||
+        stored === "ELECTIONS" ||
+        intelCats.includes("Diplomacy") ||
+        intelCats.includes("Politics")
+      );
+    case "ELECTIONS":
+      return (
+        stored === "ELECTIONS" ||
+        /\b(election|elections|vote|voting|ballot|referendum|polling|parliament|coalition|prime minister|president|campaign)\b/i.test(
+          text
+        )
+      );
+    case "TECHNOLOGY":
+      return stored === "TECHNOLOGY" || intelCats.includes("Technology");
+    case "SOCIETY":
+      return stored === "SOCIETY" || intelCats.includes("Society");
+    case "GEOPOLITICS":
+      return (
+        stored === "GEOPOLITICS" ||
+        stored === "DIPLOMACY" ||
+        getArticleCountries(article).length >= 2
+      );
+    default:
+      return stored === categoryKey;
+  }
+}
+
+function deriveInitialNavId(country, category, region, view) {
+  if (country && country !== "ALL") return "country-intelligence";
+  if (region && region !== "ALL") return "regions";
+  if (view === "latest") return "latest-intelligence";
+  switch (category) {
+    case "CONFLICT":
+      return "conflict-tracker";
+    case "DEFENSE":
+      return "defence-security";
+    case "ECONOMY":
+    case "SANCTIONS":
+      return "world-economy";
+    case "DIPLOMACY":
+    case "ELECTIONS":
+      return "diplomacy-politics";
+    case "GEOPOLITICS":
+      return "geopolitical-analysis";
+    case "SAVED":
+      return "saved-articles";
+    default:
+      return "global-overview";
+  }
+}
+
+function getCategoryDisplayTitle(category) {
+  const found = WIRE_CATEGORIES.find((c) => c.id === category);
+  return found ? found.label : category;
+}
+
+function mergeArticleLists(incoming, existing) {
+  const map = new Map();
+  for (const item of [...(incoming || []), ...(existing || [])]) {
+    if (!item) continue;
+    const key = item.canonical_url || item.source_url || item.id;
+    if (!key) continue;
+    if (!map.has(key)) {
+      map.set(key, item);
+    }
+  }
+  return Array.from(map.values()).sort(
+    (a, b) =>
+      new Date(b.published_at || b.created_at || 0).getTime() -
+      new Date(a.published_at || a.created_at || 0).getTime()
+  );
+}
+
 export default function PortalClient({
   articles,
   initialCountry = "ALL",
   initialCategory = "ALL",
   initialRegion = "ALL",
+  initialView = "",
+  initialLatestPublishedAt = null,
   initialLastUpdated = null,
   initialNextUpdate = null,
   paymentsEnabled = false
@@ -167,255 +388,426 @@ export default function PortalClient({
   const countriesBarRef = useRef(null);
   const latestWireRef = useRef(null);
   const mapSectionRef = useRef(null);
-  const defenseSectionRef = useRef(null);
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [intelHubOpen, setIntelHubOpen] = useState(false);
+  const [countryDirectoryOpen, setCountryDirectoryOpen] = useState(false);
+  const [countryDirectorySearch, setCountryDirectorySearch] = useState("");
   const [countryPopup, setCountryPopup] = useState(null);
   const [profileModalCountry, setProfileModalCountry] = useState(null);
-  const [activeNavId, setActiveNavId] = useState(
-    initialCountry && initialCountry !== "ALL"
-      ? "country-intelligence"
-      : initialCategory === "DEFENSE"
-      ? "defence-security"
-      : initialCategory === "ECONOMY"
-      ? "world-economy"
-      : "global-overview"
-  );
+
+  const [selectedCountry, setSelectedCountry] = useState(initialCountry || "ALL");
+  const [selectedCategory, setSelectedCategory] = useState(initialCategory || "ALL");
   const [selectedRegion, setSelectedRegion] = useState(initialRegion || "ALL");
-  const [infoModal, setInfoModal] = useState(null);
-  const [contactName, setContactName] = useState("");
-  const [contactEmail, setContactEmail] = useState("");
-  const [contactMessage, setContactMessage] = useState("");
-  const [contactSubmitted, setContactSubmitted] = useState(false);
+  const [myWireOnly, setMyWireOnly] = useState(false);
+  const [followedCountries, setFollowedCountries] = useState(["India", "United States", "China"]);
+  const [followedTopics, setFollowedTopics] = useState(["Defence", "Diplomacy", "Economy"]);
+  const [activeNavId, setActiveNavId] = useState(
+    deriveInitialNavId(initialCountry, initialCategory, initialRegion, initialView)
+  );
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showSearch, setShowSearch] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
   const [liveArticles, setLiveArticles] = useState(articles || []);
+  const [latestPublishedAt, setLatestPublishedAt] = useState(initialLatestPublishedAt);
   const [lastUpdated, setLastUpdated] = useState(initialLastUpdated);
   const [nextScheduledUpdate, setNextScheduledUpdate] = useState(initialNextUpdate);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [countryLoading, setCountryLoading] = useState("");
+  const [refreshBanner, setRefreshBanner] = useState(null); // { tone: "info" | "warn", text: string }
   const [clock, setClock] = useState("");
-  const [countdown, setCountdown] = useState(300);
+  const [countdown, setCountdown] = useState(AUTO_REFRESH_SECONDS);
   const isRefreshingRef = useRef(false);
   const lastClientSyncRef = useRef(Date.now());
-  const [darkMode, setDarkMode] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [showSearch, setShowSearch] = useState(false);
-  const [selectedTheater, setSelectedTheater] = useState("ALL");
-  const [selectedCountry, setSelectedCountry] = useState(initialCountry || "ALL");
-  const [selectedCategory, setSelectedCategory] = useState(initialCategory || "ALL");
+
+  const [darkMode, setDarkMode] = useState(true);
+  const [scrollProgress, setScrollProgress] = useState(0);
+  const [failedImages, setFailedImages] = useState({});
   const [hotspotFilter, setHotspotFilter] = useState("All");
   const [activeSpot, setActiveSpot] = useState(HOTSPOTS[0]);
   const [savedIds, setSavedIds] = useState([]);
   const [expandedId, setExpandedId] = useState(null);
   const [subscribed, setSubscribed] = useState(false);
+
   const [user, setUser] = useState(null);
   const [isPro, setIsPro] = useState(false);
+  const [subscriptionTier, setSubscriptionTier] = useState("FREE");
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showProModal, setShowProModal] = useState(false);
-  const [paymentLoading, setPaymentLoading] = useState(false);
-  const [paymentMsg, setPaymentMsg] = useState("");
+  const [infoModal, setInfoModal] = useState(null);
+  const [contactName, setContactName] = useState("");
+  const [contactEmail, setContactEmail] = useState("");
+  const [contactMessage, setContactMessage] = useState("");
+  const [contactSubmitted, setContactSubmitted] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [authMsg, setAuthMsg] = useState("");
 
-  // Sync articles when server props are refreshed.
+  const markImageFailed = useCallback((id) => {
+    setFailedImages((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setDarkMode((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("geopolitic_theme_v2", next ? "dark" : "light");
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
+
   useEffect(() => {
-    setLiveArticles(articles || []);
+    setLiveArticles((prev) => mergeArticleLists(articles || [], prev));
   }, [articles]);
 
-  // Fetch latest server-ingested articles from /api/articles without reloading the page.
-  const refreshArticles = useCallback(async () => {
-    if (isRefreshingRef.current) return;
-    isRefreshingRef.current = true;
-    setIsRefreshing(true);
+  // Keep URL query params synced with active filter so Back navigation restores exact state
+  const syncUrlParams = useCallback(({ country, category, region, view } = {}) => {
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("country");
+    url.searchParams.delete("category");
+    url.searchParams.delete("region");
+    url.searchParams.delete("view");
 
+    if (country && country !== "ALL") url.searchParams.set("country", country);
+    if (category && category !== "ALL") url.searchParams.set("category", category);
+    if (region && region !== "ALL") url.searchParams.set("region", region);
+    if (view) url.searchParams.set("view", view);
+
+    window.history.replaceState({}, "", url.toString());
+  }, []);
+
+  // Refresh live global wire (optionally forcing backend ingestion check on manual click)
+  const refreshArticles = useCallback(
+    async ({ force = false, silent = false } = {}) => {
+      if (isRefreshingRef.current) return;
+      isRefreshingRef.current = true;
+      setIsRefreshing(true);
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 20000);
+
+      try {
+        const params = new URLSearchParams({ limit: "200" });
+        if (force) params.set("refresh", "1");
+        if (selectedCountry !== "ALL") params.set("country", selectedCountry);
+
+        const res = await fetch(`/api/articles?${params.toString()}`, {
+          cache: "no-store",
+          signal: controller.signal
+        });
+
+        if (!res.ok) {
+          if (!silent) {
+            setRefreshBanner({
+              tone: "warn",
+              text: "Live feed temporarily unreachable. Showing latest verified dispatches."
+            });
+          }
+          return;
+        }
+
+        const payload = await res.json();
+        const incoming = Array.isArray(payload.articles) ? payload.articles : [];
+
+        if (incoming.length > 0) {
+          setLiveArticles((prev) => {
+            const prevKeys = new Set(
+              prev.map((a) => a.canonical_url || a.source_url || a.id)
+            );
+            const brandNewCount = incoming.filter(
+              (a) => !prevKeys.has(a.canonical_url || a.source_url || a.id)
+            ).length;
+
+            if (brandNewCount > 0) {
+              setRefreshBanner({
+                tone: "info",
+                text: `${brandNewCount} new ${
+                  brandNewCount === 1 ? "dispatch" : "dispatches"
+                } added to the live wire.`
+              });
+            } else if (force) {
+              setRefreshBanner({
+                tone: "info",
+                text: "Feed checked — you are viewing the latest available dispatches."
+              });
+            }
+            return mergeArticleLists(incoming, prev);
+          });
+        } else if (force) {
+          setRefreshBanner({
+            tone: "info",
+            text: "Feed checked — no newer dispatches published yet."
+          });
+        }
+
+        if (payload.latestPublishedAt) setLatestPublishedAt(payload.latestPublishedAt);
+        if (payload.lastUpdated) setLastUpdated(payload.lastUpdated);
+        if (payload.nextScheduledUpdate) {
+          setNextScheduledUpdate(payload.nextScheduledUpdate);
+        }
+        lastClientSyncRef.current = Date.now();
+      } catch (err) {
+        if (err?.name !== "AbortError" && !silent) {
+          setRefreshBanner({
+            tone: "warn",
+            text: "Network error during refresh. Previous dispatches remain available."
+          });
+        }
+      } finally {
+        clearTimeout(timeoutId);
+        isRefreshingRef.current = false;
+        setIsRefreshing(false);
+        setCountdown(AUTO_REFRESH_SECONDS);
+      }
+    },
+    [selectedCountry]
+  );
+
+  // Auto-dismiss transient refresh banner after 6 seconds
+  useEffect(() => {
+    if (!refreshBanner) return;
+    const t = setTimeout(() => setRefreshBanner(null), 6000);
+    return () => clearTimeout(t);
+  }, [refreshBanner]);
+
+  // Fetch dedicated country coverage on demand when switching countries
+  const enrichCountryFeed = useCallback(async (countryName) => {
+    if (!countryName || countryName === "ALL") return;
+    setCountryLoading(countryName);
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 15000);
+    const timeoutId = setTimeout(() => controller.abort(), 16000);
 
     try {
-      const res = await fetch("/api/articles?limit=100", {
+      const params = new URLSearchParams({
+        country: countryName,
+        limit: "120"
+      });
+      const res = await fetch(`/api/articles?${params.toString()}`, {
         cache: "no-store",
         signal: controller.signal
       });
       if (!res.ok) return;
       const payload = await res.json();
       if (Array.isArray(payload.articles) && payload.articles.length > 0) {
-        setLiveArticles(payload.articles);
+        setLiveArticles((prev) => mergeArticleLists(payload.articles, prev));
       }
-      if (payload.lastUpdated) {
-        setLastUpdated(payload.lastUpdated);
-      }
-      if (payload.nextScheduledUpdate) {
-        setNextScheduledUpdate(payload.nextScheduledUpdate);
-      }
-      lastClientSyncRef.current = Date.now();
-    } catch (err) {
-      if (err?.name !== "AbortError") {
-        console.warn("Article refresh skipped due to transient network error:", err?.message || err);
-      }
+      if (payload.lastUpdated) setLastUpdated(payload.lastUpdated);
+    } catch {
+      // keep existing articles silently on transient error
     } finally {
       clearTimeout(timeoutId);
-      isRefreshingRef.current = false;
-      setIsRefreshing(false);
-      setCountdown(300);
+      setCountryLoading((curr) => (curr === countryName ? "" : curr));
     }
   }, []);
 
-  // Select any country without reloading the website; updates URL query cleanly.
-  const handleSelectCountry = useCallback((rawCountry, { scrollToFeed = false } = {}) => {
-    const normalized =
-      !rawCountry || rawCountry === "ALL" ? "ALL" : normalizeCountryName(rawCountry) || rawCountry;
+  // Clean country switcher: resets conflicting region/category/search filters and enriches coverage
+  const handleSelectCountry = useCallback(
+    (rawCountry, { scrollToFeed = false } = {}) => {
+      const normalized =
+        !rawCountry || rawCountry === "ALL"
+          ? "ALL"
+          : normalizeCountryName(rawCountry) || rawCountry;
 
-    setSelectedCountry(normalized);
-    if (normalized !== "ALL") {
-      setSelectedTheater("ALL");
+      setSelectedCountry(normalized);
       setSelectedRegion("ALL");
-      setActiveNavId("country-intelligence");
-    }
+      setSelectedCategory("ALL");
+      setMyWireOnly(false);
+      setSearchQuery("");
+      setVisibleCount(PAGE_SIZE);
+      setCountryDirectoryOpen(false);
 
-    if (typeof window !== "undefined") {
-      const url = new URL(window.location.href);
       if (normalized === "ALL") {
-        url.searchParams.delete("country");
-      } else {
-        url.searchParams.set("country", normalized);
-      }
-      window.history.replaceState({}, "", url.toString());
-    }
-
-    if (scrollToFeed && feedTopRef.current) {
-      feedTopRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-  }, []);
-
-  // Open the compact Country Action Popup when any country name or map node is clicked.
-  const openCountryPopup = useCallback((rawCountry, event) => {
-    const profile = getCountryProfile(rawCountry);
-    if (!profile) {
-      handleSelectCountry(rawCountry, { scrollToFeed: true });
-      return;
-    }
-    const anchorRect = event?.currentTarget?.getBoundingClientRect
-      ? event.currentTarget.getBoundingClientRect()
-      : null;
-    setCountryPopup({ profile, anchorRect });
-  }, [handleSelectCountry]);
-
-  const mapCountryPins = useMemo(() => getMapCountryPins(), []);
-
-  const handleSelectTheater = useCallback(
-    (theater) => {
-      if (theater === "ALL") {
-        setSelectedTheater("ALL");
-        setSelectedRegion("ALL");
         setActiveNavId("global-overview");
-        handleSelectCountry("ALL");
-        return;
+        syncUrlParams({});
+      } else {
+        setActiveNavId("country-intelligence");
+        syncUrlParams({ country: normalized });
+        enrichCountryFeed(normalized);
       }
-      if (THEATER_TO_COUNTRY[theater]) {
-        setSelectedTheater(theater);
-        setSelectedRegion("ALL");
-        handleSelectCountry(THEATER_TO_COUNTRY[theater]);
-        return;
+
+      if (scrollToFeed && feedTopRef.current) {
+        feedTopRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
       }
-      setSelectedTheater(theater);
-      setSelectedRegion(theater);
-      setActiveNavId("regions");
-      handleSelectCountry("ALL");
     },
-    [handleSelectCountry]
+    [syncUrlParams, enrichCountryFeed]
   );
 
+  // Clean region switcher: resets conflicting country/category/search filters
   const handleSelectRegion = useCallback(
     (region) => {
+      setMyWireOnly(false);
       if (!region || region === "ALL") {
         setSelectedRegion("ALL");
-        setSelectedTheater("ALL");
         setActiveNavId("global-overview");
+        syncUrlParams({});
         return;
       }
-      handleSelectCountry("ALL");
+      setSelectedCountry("ALL");
       setSelectedCategory("ALL");
+      setSearchQuery("");
       setSelectedRegion(region);
-      if (region === "BRICS" || region === "MIDDLE EAST") {
-        setSelectedTheater(region);
-      } else {
-        setSelectedTheater("ALL");
-      }
       setActiveNavId("regions");
+      setVisibleCount(PAGE_SIZE);
+      syncUrlParams({ region });
+
       if (feedTopRef.current) {
         feedTopRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
       }
     },
-    [handleSelectCountry]
+    [syncUrlParams]
   );
 
+  // Clean category switcher (keeps country if triggered from wire tabs, resets conflicting filters if global desk)
+  const handleSelectCategory = useCallback(
+    (category, { resetCountry = false, scrollToFeed = false } = {}) => {
+      const nextCountry = resetCountry ? "ALL" : selectedCountry;
+      if (resetCountry) {
+        setSelectedCountry("ALL");
+        setSelectedRegion("ALL");
+        setSearchQuery("");
+      }
+      setSelectedCategory(category);
+      setVisibleCount(PAGE_SIZE);
+
+      const nextNav = deriveInitialNavId(
+        nextCountry,
+        category,
+        resetCountry ? "ALL" : selectedRegion,
+        ""
+      );
+      setActiveNavId(nextNav);
+      syncUrlParams({
+        country: nextCountry,
+        category,
+        region: resetCountry ? "ALL" : selectedRegion
+      });
+
+      if (scrollToFeed && feedTopRef.current) {
+        feedTopRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    },
+    [selectedCountry, selectedRegion, syncUrlParams]
+  );
+
+  // Fix EVERY hamburger menu option so each shows its own exact, uncontaminated content
   const handleDrawerNavigate = useCallback(
     (navId) => {
-      setActiveNavId(navId);
+      setVisibleCount(PAGE_SIZE);
+      setMyWireOnly(false);
 
       switch (navId) {
         case "global-overview":
-          setSelectedTheater("ALL");
+          setSelectedCountry("ALL");
           setSelectedRegion("ALL");
           setSelectedCategory("ALL");
           setSearchQuery("");
-          handleSelectCountry("ALL");
+          setActiveNavId("global-overview");
+          syncUrlParams({});
           if (typeof window !== "undefined") {
             window.scrollTo({ top: 0, behavior: "smooth" });
           }
           break;
         case "latest-intelligence":
-          setSelectedTheater("ALL");
+          setSelectedCountry("ALL");
           setSelectedRegion("ALL");
           setSelectedCategory("ALL");
-          handleSelectCountry("ALL");
+          setSearchQuery("");
+          setActiveNavId("latest-intelligence");
+          syncUrlParams({ view: "latest" });
           latestWireRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
           break;
         case "conflict-tracker":
+          setSelectedCountry("ALL");
           setSelectedRegion("ALL");
+          setSearchQuery("");
           setSelectedCategory("CONFLICT");
+          setActiveNavId("conflict-tracker");
+          syncUrlParams({ category: "CONFLICT" });
           feedTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
           break;
         case "defence-security":
+          setSelectedCountry("ALL");
           setSelectedRegion("ALL");
+          setSearchQuery("");
           setSelectedCategory("DEFENSE");
+          setActiveNavId("defence-security");
+          syncUrlParams({ category: "DEFENSE" });
           feedTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
           break;
         case "world-economy":
+          setSelectedCountry("ALL");
           setSelectedRegion("ALL");
+          setSearchQuery("");
           setSelectedCategory("ECONOMY");
+          setActiveNavId("world-economy");
+          syncUrlParams({ category: "ECONOMY" });
           feedTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
           break;
         case "diplomacy-politics":
+          setSelectedCountry("ALL");
           setSelectedRegion("ALL");
+          setSearchQuery("");
           setSelectedCategory("DIPLOMACY");
+          setActiveNavId("diplomacy-politics");
+          syncUrlParams({ category: "DIPLOMACY" });
           feedTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
           break;
         case "geopolitical-analysis":
+          setSelectedCountry("ALL");
           setSelectedRegion("ALL");
+          setSearchQuery("");
           setSelectedCategory("GEOPOLITICS");
+          setActiveNavId("geopolitical-analysis");
+          syncUrlParams({ category: "GEOPOLITICS" });
           feedTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
           break;
         case "all-countries":
-          setSelectedTheater("ALL");
+          setSelectedCountry("ALL");
           setSelectedRegion("ALL");
           setSelectedCategory("ALL");
-          handleSelectCountry("ALL");
+          setSearchQuery("");
+          setActiveNavId("all-countries");
+          syncUrlParams({});
+          setCountryDirectoryOpen(true);
           countriesBarRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
           break;
         case "interactive-world-map":
+          setActiveNavId("interactive-world-map");
           mapSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
           break;
         case "saved-articles":
-          setSelectedTheater("ALL");
+          setSelectedCountry("ALL");
           setSelectedRegion("ALL");
-          handleSelectCountry("ALL");
+          setSearchQuery("");
           setSelectedCategory("SAVED");
-          latestWireRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+          setActiveNavId("saved-articles");
+          syncUrlParams({ category: "SAVED" });
+          feedTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
           break;
         default:
           break;
       }
+    },
+    [syncUrlParams]
+  );
+
+  const openCountryPopup = useCallback(
+    (rawCountry, event) => {
+      const profile = getCountryProfile(rawCountry);
+      if (!profile) {
+        handleSelectCountry(rawCountry, { scrollToFeed: true });
+        return;
+      }
+      const anchorRect = event?.currentTarget?.getBoundingClientRect
+        ? event.currentTarget.getBoundingClientRect()
+        : null;
+      setCountryPopup({ profile, anchorRect });
     },
     [handleSelectCountry]
   );
@@ -429,42 +821,49 @@ export default function PortalClient({
     setInfoModal(modalId);
   }, []);
 
-  // Check logged-in user and subscription.
+  const handleAuthToggle = useCallback(() => {
+    if (user) {
+      supabase.auth.signOut().then(() => {
+        setUser(null);
+        setIsPro(false);
+        setSubscriptionTier("FREE");
+      });
+    } else {
+      setShowAuthModal(true);
+    }
+  }, [user]);
+
+  // Check logged-in user and subscription tier (FREE / PRO / ELITE)
   useEffect(() => {
     let mounted = true;
-
     const checkUser = async () => {
       const { data } = await supabase.auth.getUser();
-
       if (data?.user && mounted) {
         setUser(data.user);
-
         const { data: sub } = await supabase
           .from("subscriptions")
-          .select("active")
+          .select("active, plan")
           .eq("user_email", data.user.email)
           .maybeSingle();
-
         if (mounted && sub?.active) {
           setIsPro(true);
+          const parsed = parseSubscriptionTier(sub.plan || "PRO_MONTHLY");
+          setSubscriptionTier(parsed.tier === "FREE" ? "PRO" : parsed.tier);
         }
       }
     };
-
     checkUser();
-
     return () => {
       mounted = false;
     };
   }, []);
 
-  // Clock and automatic 5-minute client feed refresh (reads latest server-ingested news without manual reload).
+  // Clock + silent 5-minute background refresh without interrupting reading
   useEffect(() => {
-    const AUTO_REFRESH_MS = 5 * 60 * 1000;
+    const AUTO_REFRESH_MS = AUTO_REFRESH_SECONDS * 1000;
 
     const updateClock = () => {
       const now = new Date();
-
       setClock(
         now.toLocaleTimeString("en-IN", {
           timeZone: "Asia/Kolkata",
@@ -484,15 +883,13 @@ export default function PortalClient({
     };
 
     updateClock();
-
     const clockTimer = setInterval(updateClock, 1000);
-
     const countdownTimer = setInterval(() => {
-      setCountdown((prev) => (prev <= 1 ? 300 : prev - 1));
+      setCountdown((prev) => (prev <= 1 ? AUTO_REFRESH_SECONDS : prev - 1));
     }, 1000);
 
     const articleTimer = setInterval(() => {
-      refreshArticles();
+      refreshArticles({ force: false, silent: true });
     }, AUTO_REFRESH_MS);
 
     const handleVisibilityChange = () => {
@@ -500,7 +897,7 @@ export default function PortalClient({
         document.visibilityState === "visible" &&
         Date.now() - lastClientSyncRef.current >= AUTO_REFRESH_MS
       ) {
-        refreshArticles();
+        refreshArticles({ force: false, silent: true });
       }
     };
 
@@ -514,142 +911,38 @@ export default function PortalClient({
     };
   }, [refreshArticles]);
 
-  const handleAuth = async (mode) => {
-    setAuthMsg("Processing...");
-
-    const fn =
-      mode === "signup"
-        ? supabase.auth.signUp({ email, password })
-        : supabase.auth.signInWithPassword({ email, password });
-
-    const { data, error } = await fn;
-
-    if (error) {
-      setAuthMsg(error.message);
-      return;
-    }
-
-    if (data?.user) {
-      setUser(data.user);
-      setShowAuthModal(false);
-
-      const { data: sub } = await supabase
-        .from("subscriptions")
-        .select("active")
-        .eq("user_email", data.user.email)
-        .maybeSingle();
-
-      if (sub?.active) {
-        setIsPro(true);
-      }
-    }
-  };
-
-  const startRazorpay = async () => {
-    if (!paymentsEnabled) {
-      setPaymentMsg(
-        "PRO checkout is currently disabled until a site owner configures Razorpay Key ID and Secret."
-      );
-      return;
-    }
-
-    if (!user) {
-      setShowProModal(false);
-      setShowAuthModal(true);
-      return;
-    }
-
-    setPaymentLoading(true);
-    setPaymentMsg("");
-
-    try {
-      const orderRes = await fetch("/api/create-order", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: user.email })
-      });
-
-      const orderData = await orderRes.json();
-      if (!orderRes.ok || !orderData.order_id || !orderData.key_id) {
-        setPaymentMsg(orderData.error || "Unable to start checkout right now.");
-        setPaymentLoading(false);
-        return;
-      }
-
-      const loadScript = () =>
-        new Promise((resolve, reject) => {
-          if (typeof window !== "undefined" && window.Razorpay) {
-            resolve();
-            return;
-          }
-          const s = document.createElement("script");
-          s.src = "https://checkout.razorpay.com/v1/checkout.js";
-          s.onload = () => resolve();
-          s.onerror = () => reject(new Error("Unable to load Razorpay checkout script."));
-          document.body.appendChild(s);
-        });
-
-      await loadScript();
-
-      const razorpay = new window.Razorpay({
-        key: orderData.key_id,
-        order_id: orderData.order_id,
-        amount: orderData.amount,
-        currency: orderData.currency || "INR",
-        name: "GEOPOLITIC.IN PRO",
-        description: "Exclusive Geopolitical Dossiers (Monthly)",
-        prefill: { email: user.email },
-        handler: async (resp) => {
-          try {
-            const response = await fetch("/api/verify-payment", {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json"
-              },
-              body: JSON.stringify({
-                email: user.email,
-                order_id: resp.razorpay_order_id,
-                payment_id: resp.razorpay_payment_id,
-                signature: resp.razorpay_signature
-              })
-            });
-
-            const result = await response.json();
-
-            if (!response.ok || !result.success) {
-              setPaymentMsg(result.error || "Payment verification failed. Please contact support.");
-              return;
-            }
-
-            setIsPro(true);
-            setPaymentMsg("");
-            setShowProModal(false);
-          } catch (error) {
-            console.error("Payment verification error:", error);
-            setPaymentMsg("Unable to verify payment. Please contact support.");
-          }
-        }
-      });
-
-      razorpay.open();
-    } catch (error) {
-      console.error("Razorpay checkout error:", error);
-      setPaymentMsg("Unable to initialize payment checkout.");
-    } finally {
-      setPaymentLoading(false);
-    }
-  };
-
   useEffect(() => {
     try {
+      const savedTheme = localStorage.getItem("geopolitic_theme_v2");
+      if (savedTheme === "light") setDarkMode(false);
+      else if (savedTheme === "dark") setDarkMode(true);
+
       const saved = JSON.parse(localStorage.getItem("geopolitic_saved") || "[]");
       if (Array.isArray(saved)) setSavedIds(saved);
+
+      const fc = JSON.parse(localStorage.getItem("geopolitic_followed_countries") || "null");
+      if (Array.isArray(fc) && fc.length > 0) setFollowedCountries(fc);
+
+      const ft = JSON.parse(localStorage.getItem("geopolitic_followed_topics") || "null");
+      if (Array.isArray(ft) && ft.length > 0) setFollowedTopics(ft);
     } catch {
-      // ignore storage access issues
+      // ignore
     }
+
+    const onScroll = () => {
+      const doc = document.documentElement;
+      const maxScroll = doc.scrollHeight - window.innerHeight;
+      if (maxScroll <= 0) {
+        setScrollProgress(0);
+        return;
+      }
+      setScrollProgress(Math.min(1, Math.max(0, window.scrollY / maxScroll)));
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const toggleSave = (id) => {
+  const toggleSave = useCallback((id) => {
     setSavedIds((prev) => {
       const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
       try {
@@ -659,9 +952,38 @@ export default function PortalClient({
       }
       return next;
     });
+  }, []);
+
+  const handleAuth = async (mode) => {
+    setAuthMsg("Processing...");
+    const fn =
+      mode === "signup"
+        ? supabase.auth.signUp({ email, password })
+        : supabase.auth.signInWithPassword({ email, password });
+
+    const { data, error } = await fn;
+    if (error) {
+      setAuthMsg(error.message);
+      return;
+    }
+
+    if (data?.user) {
+      setUser(data.user);
+      setShowAuthModal(false);
+      const { data: sub } = await supabase
+        .from("subscriptions")
+        .select("active, plan")
+        .eq("user_email", data.user.email)
+        .maybeSingle();
+      if (sub?.active) {
+        setIsPro(true);
+        const parsed = parseSubscriptionTier(sub.plan || "PRO_MONTHLY");
+        setSubscriptionTier(parsed.tier === "FREE" ? "PRO" : parsed.tier);
+      }
+    }
   };
 
-  // Compute live country counts across all loaded articles
+  // Live country counts across loaded articles + full catalog directory
   const { countryCounts, orderedCountries } = useMemo(() => {
     const counts = {};
     for (const article of liveArticles) {
@@ -670,54 +992,71 @@ export default function PortalClient({
       }
     }
 
-    const dynamicExtras = Object.keys(counts)
-      .filter((c) => !FEATURED_COUNTRIES.includes(c))
-      .sort((a, b) => (counts[b] || 0) - (counts[a] || 0));
+    const remainingCatalog = COUNTRY_CATALOG.map((c) => c.name).filter(
+      (name) => !FEATURED_COUNTRIES.includes(name)
+    );
+    remainingCatalog.sort((a, b) => (counts[b] || 0) - (counts[a] || 0) || a.localeCompare(b));
 
     return {
       countryCounts: counts,
-      orderedCountries: [...FEATURED_COUNTRIES, ...dynamicExtras]
+      orderedCountries: [...FEATURED_COUNTRIES, ...remainingCatalog]
     };
   }, [liveArticles]);
 
-  // Article filtering (Country + Theater + Category + Search), strictly sorted latest-first.
+  const filteredDirectoryCountries = useMemo(() => {
+    const q = countryDirectorySearch.trim().toLowerCase();
+    if (!q) return orderedCountries;
+    return orderedCountries.filter((name) => {
+      const p = getCountryProfile(name);
+      return (
+        name.toLowerCase().includes(q) ||
+        (p?.region || "").toLowerCase().includes(q) ||
+        (p?.capital || "").toLowerCase().includes(q)
+      );
+    });
+  }, [orderedCountries, countryDirectorySearch]);
+
+  const mapCountryPins = useMemo(() => getMapCountryPins(), []);
+
+  // Filtered articles (My Wire + Country + Region + Semantic Category + Search), sorted newest-first
   const filteredAll = useMemo(() => {
+    const q = searchQuery.trim().toUpperCase();
     const list = liveArticles.filter((a) => {
-      const text = `${a.title || ""} ${a.summary || ""} ${a.theater || ""} ${a.region || ""} ${a.source_name || ""}`.toUpperCase();
+      if (myWireOnly) {
+        const cs = getArticleCountries(a);
+        const cats = mapArticleToIntelCategories(a);
+        const matchFollow =
+          cs.some((c) => followedCountries.includes(c)) ||
+          cats.some((cat) => followedTopics.includes(cat));
+        if (!matchFollow) return false;
+      }
 
       const countryMatch =
         selectedCountry === "ALL" || articleMatchesCountry(a, selectedCountry);
 
-      const catMatch =
-        selectedCategory === "ALL" ||
-        (selectedCategory === "SAVED" && savedIds.includes(a.id)) ||
-        (a.category || "").toUpperCase() === selectedCategory;
+      const catMatch = articleMatchesCategory(a, selectedCategory, savedIds);
 
-      const theaterMatch =
-        selectedTheater === "ALL" ||
-        selectedCountry !== "ALL" ||
-        (a.theater || "").toUpperCase() === selectedTheater ||
-        (THEATER_ALIASES[selectedTheater] || [selectedTheater]).some((k) =>
-          text.includes(k)
-        );
-
+      const regionKey = selectedRegion.toUpperCase();
+      const regionText = `${a.title || ""} ${a.summary || ""} ${a.region || ""} ${
+        a.theater || ""
+      }`.toUpperCase();
       const regionMatch =
         selectedRegion === "ALL" ||
         selectedCountry !== "ALL" ||
-        (a.region || "").toUpperCase() === selectedRegion.toUpperCase() ||
-        (a.theater || "").toUpperCase() === selectedRegion.toUpperCase() ||
-        (THEATER_ALIASES[selectedRegion.toUpperCase()] || [selectedRegion.toUpperCase()]).some(
-          (k) => text.includes(k)
-        );
+        (a.region || "").toUpperCase() === regionKey ||
+        (a.theater || "").toUpperCase() === regionKey ||
+        (REGION_ALIASES[regionKey] || [regionKey]).some((k) => regionText.includes(k));
 
       const searchMatch =
-        !searchQuery.trim() ||
-        text.includes(searchQuery.trim().toUpperCase()) ||
-        getArticleCountries(a).some((c) =>
-          c.toUpperCase().includes(searchQuery.trim().toUpperCase())
-        );
+        !q ||
+        `${a.title || ""} ${a.summary || ""} ${a.category || ""} ${a.region || ""} ${
+          a.source_name || ""
+        }`
+          .toUpperCase()
+          .includes(q) ||
+        getArticleCountries(a).some((c) => c.toUpperCase().includes(q));
 
-      return countryMatch && catMatch && theaterMatch && regionMatch && searchMatch;
+      return countryMatch && catMatch && regionMatch && searchMatch;
     });
 
     return list.sort(
@@ -727,15 +1066,86 @@ export default function PortalClient({
     );
   }, [
     liveArticles,
+    myWireOnly,
+    followedCountries,
+    followedTopics,
     selectedCountry,
     selectedCategory,
-    selectedTheater,
     selectedRegion,
     searchQuery,
     savedIds
   ]);
 
-  const lead = filteredAll[0];
+  const lead = filteredAll[0] || null;
+  const spotlightPair = useMemo(
+    () => (filteredAll.length >= 3 ? filteredAll.slice(1, 3) : []),
+    [filteredAll]
+  );
+  const wireList = useMemo(
+    () => (filteredAll.length >= 3 ? filteredAll.slice(3) : filteredAll.slice(1)),
+    [filteredAll]
+  );
+  const visibleWire = useMemo(() => wireList.slice(0, visibleCount), [wireList, visibleCount]);
+
+  // Real intelligence statistics derived directly from liveArticles
+  const liveStats = useMemo(() => {
+    const activeCountries = Object.keys(countryCounts).length;
+    const sources = new Set();
+    let securityCount = 0;
+    for (const a of liveArticles) {
+      if (a.source_name) sources.add(a.source_name);
+      const cats = mapArticleToIntelCategories(a);
+      if (cats.includes("Defence") || cats.includes("Security") || a.category === "CONFLICT") {
+        securityCount += 1;
+      }
+    }
+    return {
+      total: liveArticles.length,
+      activeCountries,
+      securityCount,
+      sourceCount: Math.max(sources.size, liveArticles.length > 0 ? 1 : 0)
+    };
+  }, [liveArticles, countryCounts]);
+
+  // Regional dispatch volume for clean visual bar indicators in sidebar
+  const regionalActivity = useMemo(() => {
+    const regions = [
+      "Indo-Pacific",
+      "Middle East",
+      "Europe",
+      "Americas",
+      "Eurasia",
+      "Africa",
+      "BRICS"
+    ];
+    const items = regions.map((region) => {
+      const rk = region.toUpperCase();
+      const aliases = REGION_ALIASES[rk] || [rk];
+      const count = liveArticles.filter((a) => {
+        const text = `${a.title || ""} ${a.summary || ""} ${a.region || ""} ${a.theater || ""}`.toUpperCase();
+        return (
+          (a.region || "").toUpperCase() === rk ||
+          (a.theater || "").toUpperCase() === rk ||
+          aliases.some((k) => text.includes(k))
+        );
+      }).length;
+      return { region, count };
+    });
+    const maxCount = Math.max(1, ...items.map((i) => i.count));
+    return items.map((i) => ({ ...i, pct: Math.round((i.count / maxCount) * 100) }));
+  }, [liveArticles]);
+
+  // Top active country hubs for the desktop right sidebar
+  const topActiveCountries = useMemo(() => {
+    return FEATURED_COUNTRIES.slice(0, 12)
+      .map((name) => ({
+        name,
+        profile: getCountryProfile(name),
+        count: countryCounts[name] || 0
+      }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 8);
+  }, [countryCounts]);
 
   const visibleSpots =
     hotspotFilter === "All"
@@ -745,30 +1155,39 @@ export default function PortalClient({
   const mins = String(Math.floor(countdown / 60)).padStart(2, "0");
   const secs = String(countdown % 60).padStart(2, "0");
   const lastUpdatedLabel = formatPublishedTimestamp(lastUpdated);
+  const latestStoryLabel = formatPublishedTimestamp(
+    latestPublishedAt || liveArticles[0]?.published_at || liveArticles[0]?.created_at
+  );
+
+  const hasActiveFilter =
+    myWireOnly ||
+    selectedCountry !== "ALL" ||
+    selectedRegion !== "ALL" ||
+    selectedCategory !== "ALL" ||
+    Boolean(searchQuery.trim());
+
+  const activeSectionHeading = myWireOnly
+    ? "My Personalized Intelligence Wire"
+    : selectedCountry !== "ALL"
+      ? `${selectedCountry} Intelligence Wire`
+      : selectedRegion !== "ALL"
+        ? `${selectedRegion} Regional Desk`
+        : selectedCategory !== "ALL"
+          ? `${getCategoryDisplayTitle(selectedCategory)} Desk`
+          : activeNavId === "latest-intelligence"
+            ? "Latest Global Intelligence"
+            : "Global Intelligence Wire";
 
   const waBase = "https://api.whatsapp.com/send?text=";
-
-  const highlightFirstWord = (text = "") => {
-    const [first, ...rest] = text.split(" ");
-    return (
-      <>
-        <span className="bg-yellow-300 text-zinc-950 px-1.5 py-0.5 mr-1.5">
-          {first}
-        </span>
-        {rest.join(" ")}
-      </>
-    );
-  };
 
   const renderCountryBadges = (article) => {
     const countries = getArticleCountries(article);
     if (countries.length === 0) return null;
 
     return (
-      <div className="flex flex-wrap items-center gap-1.5 mb-2.5">
+      <div className="flex flex-wrap items-center gap-1.5 mb-3">
         {countries.map((country) => {
-          const isPrimary =
-            normalizeCountryName(article.primary_country) === country;
+          const isPrimary = normalizeCountryName(article.primary_country) === country;
           const isActive = selectedCountry === country;
           return (
             <button
@@ -776,12 +1195,12 @@ export default function PortalClient({
               type="button"
               onClick={(e) => openCountryPopup(country, e)}
               title={`Open options for ${country}`}
-              className={`font-mono text-[10px] px-2 py-0.5 border transition cursor-pointer ${
+              className={`font-mono text-[10px] px-2 py-0.5 rounded border transition-colors cursor-pointer ${
                 isActive
-                  ? "bg-red-600 text-white border-red-600 font-bold"
+                  ? "bg-[#E6BD72] text-[#0B1524] border-[#E6BD72] font-semibold"
                   : isPrimary
-                  ? "bg-zinc-950 dark:bg-zinc-100 text-white dark:text-zinc-950 border-zinc-950 dark:border-zinc-100 font-bold hover:bg-red-600 hover:border-red-600 hover:text-white"
-                  : "bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 border-zinc-300 dark:border-zinc-700 hover:border-red-600 hover:text-red-600"
+                    ? "bg-[#132238] dark:bg-[#132238] text-[#F1F0EB] border-[#293B50] hover:border-[#E6BD72] hover:text-[#E6BD72] font-medium"
+                    : "bg-[#F4F2EC] dark:bg-[#0B1524]/60 text-[#475A72] dark:text-[#B2BDCA] border-[#D5DDE6] dark:border-[#293B50] hover:border-[#779AB8] hover:text-[#0B1524] dark:hover:text-[#F1F0EB]"
               }`}
             >
               {country}
@@ -792,40 +1211,163 @@ export default function PortalClient({
     );
   };
 
+  // Top Header active states
+  const isHomeActive =
+    activeNavId === "global-overview" &&
+    selectedCountry === "ALL" &&
+    selectedCategory === "ALL" &&
+    selectedRegion === "ALL";
+  const isWorldActive =
+    activeNavId === "latest-intelligence" || selectedRegion !== "ALL";
+  const isIndiaActive = selectedCountry === "India";
+  const isDefenceActive =
+    selectedCountry === "ALL" &&
+    (selectedCategory === "DEFENSE" || selectedCategory === "CONFLICT");
+  const isEconomyActive =
+    selectedCountry === "ALL" &&
+    (selectedCategory === "ECONOMY" || selectedCategory === "SANCTIONS");
+
+  const getHeaderLinkClass = (active) =>
+    `relative py-1.5 text-[13px] font-medium tracking-[0.01em] whitespace-nowrap transition-colors ${
+      active
+        ? "text-[#9E762A] dark:text-[#E6BD72] font-semibold after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[1.5px] after:bg-[#9E762A] dark:after:bg-[#E6BD72]"
+        : "text-[#475A72] dark:text-[#B2BDCA] hover:text-[#0B1524] dark:hover:text-[#F1F0EB]"
+    }`;
+
+  const tickerHeadlines = useMemo(() => liveArticles.slice(0, 6), [liveArticles]);
+
   return (
     <div className={darkMode ? "dark" : ""}>
-      <div className="min-h-screen overflow-x-hidden bg-[#F6F5F0] dark:bg-zinc-950 text-zinc-950 dark:text-zinc-100 transition-colors">
-        <div className="max-w-3xl mx-auto bg-white dark:bg-zinc-900 border-x border-zinc-200 dark:border-zinc-800 min-h-screen shadow-sm">
-          {/* HEADER */}
-          <header className="px-4 py-3 border-b border-zinc-200/80 dark:border-zinc-800 sticky top-0 z-40 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-md">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5 min-w-0">
-                {/* REFINED HAMBURGER TRIGGER MATCHING EXISTING HEADER CONTROLS */}
+      <div className="min-h-screen overflow-x-hidden bg-[#F4F2EC] dark:bg-[#0B1524] text-[#0B1524] dark:text-[#F1F0EB] transition-colors duration-200">
+        {/* SUBTLE CHAMPAGNE GOLD READING PROGRESS INDICATOR */}
+        <div
+          aria-hidden="true"
+          className="fixed top-0 left-0 right-0 h-[2px] z-50 bg-transparent pointer-events-none"
+        >
+          <div
+            className="h-full bg-[#9E762A] dark:bg-[#E6BD72] origin-left transition-transform duration-100 ease-out"
+            style={{ transform: `scaleX(${scrollProgress})` }}
+          />
+        </div>
+
+        <div className="max-w-[1380px] mx-auto bg-white dark:bg-[#0B1524] border-x border-[#D5DDE6] dark:border-[#293B50]/65 min-h-screen">
+          {/* TIER 1: LIVE INTELLIGENCE TELEMETRY COMMAND STRIP */}
+          <div className="px-4 sm:px-6 lg:px-8 py-2 bg-[#EBF0F5] dark:bg-[#132238] text-[#475A72] dark:text-[#B2BDCA] border-b border-[#D5DDE6] dark:border-[#293B50] flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] tabular-nums">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
+              <span className="inline-flex items-center gap-1.5 text-[#9E762A] dark:text-[#E6BD72] font-semibold uppercase tracking-[0.12em]">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#9E762A] dark:bg-[#E6BD72]" />
+                LIVE WIRE
+              </span>
+              <span aria-hidden="true" className="text-[#C4CEDB] dark:text-[#293B50]">|</span>
+              <span className="text-[#0B1524] dark:text-[#F1F0EB] font-medium">
+                {clock || "SYNCING IST..."}
+              </span>
+              {latestStoryLabel && (
+                <>
+                  <span aria-hidden="true" className="hidden md:inline text-[#C4CEDB] dark:text-[#293B50]">·</span>
+                  <span className="hidden md:inline text-[#5C6E85] dark:text-[#B2BDCA]">
+                    Latest story:{" "}
+                    <strong className="text-[#0B1524] dark:text-[#F1F0EB] font-medium">{latestStoryLabel}</strong>
+                  </span>
+                </>
+              )}
+              {lastUpdatedLabel && (
+                <>
+                  <span aria-hidden="true" className="hidden xl:inline text-[#C4CEDB] dark:text-[#293B50]">·</span>
+                  <span className="hidden xl:inline-flex items-center gap-1 text-[#5C6E85] dark:text-[#779AB8]">
+                    <Clock size={11} strokeWidth={1.75} aria-hidden="true" />
+                    Refreshed {lastUpdatedLabel}
+                  </span>
+                </>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2.5 shrink-0">
+              <div className="hidden lg:flex items-center gap-3.5 pr-3 border-r border-[#D5DDE6] dark:border-[#293B50] text-[10px] uppercase tracking-[0.12em]">
+                <Link
+                  href="/intelligence?tab=briefing"
+                  className="text-[#475A72] dark:text-[#B2BDCA] hover:text-[#9E762A] dark:hover:text-[#E6BD72] transition-colors"
+                >
+                  Daily Briefing
+                </Link>
+                <Link
+                  href="/intelligence?tab=risk"
+                  className="text-[#475A72] dark:text-[#B2BDCA] hover:text-[#9E762A] dark:hover:text-[#E6BD72] transition-colors"
+                >
+                  Risk Monitor
+                </Link>
+                <Link
+                  href="/intelligence?tab=compare"
+                  className="text-[#475A72] dark:text-[#B2BDCA] hover:text-[#9E762A] dark:hover:text-[#E6BD72] transition-colors"
+                >
+                  Compare
+                </Link>
+                <Link
+                  href="/intelligence?tab=quiz"
+                  className="text-[#475A72] dark:text-[#B2BDCA] hover:text-[#9E762A] dark:hover:text-[#E6BD72] transition-colors"
+                >
+                  Daily Quiz
+                </Link>
+              </div>
+
+              <span
+                className="hidden sm:inline text-[#5C6E85] dark:text-[#779AB8] text-[10px]"
+                title={
+                  nextScheduledUpdate
+                    ? `Next 5-minute sync around ${formatPublishedTimestamp(nextScheduledUpdate)}`
+                    : "Automatic 5-minute refresh active"
+                }
+              >
+                Sync {mins}:{secs}
+              </span>
+
+              <button
+                type="button"
+                onClick={() => refreshArticles({ force: true, silent: false })}
+                disabled={isRefreshing}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-[#D5DDE6] dark:border-[#293B50] bg-white dark:bg-[#192B40] hover:border-[#9E762A] dark:hover:border-[#E6BD72] text-[#0B1524] dark:text-[#F1F0EB] text-[10px] font-semibold transition-all disabled:opacity-50"
+              >
+                <RefreshCw
+                  size={11}
+                  strokeWidth={1.85}
+                  aria-hidden="true"
+                  className={isRefreshing ? "animate-spin text-[#E6BD72]" : "text-[#779AB8]"}
+                />
+                <span>{isRefreshing ? "Syncing..." : "Refresh"}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* TIER 2: PREMIUM STICKY INTELLIGENCE PUBLICATION HEADER (ALL CONTROLS PRESERVED) */}
+          <header className="sticky top-0 z-40 px-4 sm:px-6 lg:px-8 py-3 border-b border-[#D5DDE6] dark:border-[#293B50] bg-white/95 dark:bg-[#0B1524]/95 backdrop-blur-md">
+            <div className="flex items-center justify-between gap-2.5">
+              {/* ZONE 1: Refined Animated Hamburger + Prominent Brand Wordmark */}
+              <div className="flex items-center gap-3 min-w-0">
                 <button
                   type="button"
                   onClick={() => setMenuOpen((prev) => !prev)}
                   aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
                   aria-expanded={menuOpen}
                   aria-controls="geopolitic-nav-drawer"
-                  className={`group relative w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-md flex items-center justify-center border transition-all duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-zinc-900 dark:focus-visible:ring-zinc-300 ${
+                  className={`w-10 h-10 shrink-0 rounded-lg flex items-center justify-center border transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E6BD72] ${
                     menuOpen
-                      ? "bg-zinc-200/80 dark:bg-zinc-800 border-zinc-400 dark:border-zinc-600"
-                      : "bg-zinc-100 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 hover:border-red-600 dark:hover:border-red-600 hover:bg-white dark:hover:bg-zinc-800/80"
+                      ? "bg-[#EBF0F5] dark:bg-[#192B40] border-[#9E762A] dark:border-[#E6BD72]"
+                      : "bg-[#F4F2EC] dark:bg-[#132238] border-[#D5DDE6] dark:border-[#293B50] hover:border-[#9E762A] dark:hover:border-[#E6BD72]"
                   }`}
                 >
                   <span className="relative w-4 h-3 flex flex-col justify-between items-center">
                     <span
-                      className={`block h-[1.5px] w-4 rounded-full bg-zinc-900 dark:bg-zinc-100 transition-transform duration-200 ease-out origin-center ${
+                      className={`block h-[1.5px] w-4 rounded-full bg-[#0B1524] dark:bg-[#F1F0EB] transition-transform duration-200 ease-out origin-center ${
                         menuOpen ? "translate-y-[5.25px] rotate-45" : ""
                       }`}
                     />
                     <span
-                      className={`block h-[1.5px] w-4 rounded-full bg-zinc-900 dark:bg-zinc-100 transition-opacity duration-150 ${
+                      className={`block h-[1.5px] w-4 rounded-full bg-[#0B1524] dark:bg-[#F1F0EB] transition-opacity duration-150 ${
                         menuOpen ? "opacity-0" : "opacity-100"
                       }`}
                     />
                     <span
-                      className={`block h-[1.5px] w-4 rounded-full bg-zinc-900 dark:bg-zinc-100 transition-transform duration-200 ease-out origin-center ${
+                      className={`block h-[1.5px] w-4 rounded-full bg-[#0B1524] dark:bg-[#F1F0EB] transition-transform duration-200 ease-out origin-center ${
                         menuOpen ? "-translate-y-[5.25px] -rotate-45" : ""
                       }`}
                     />
@@ -835,32 +1377,155 @@ export default function PortalClient({
                 <button
                   type="button"
                   onClick={() => handleDrawerNavigate("global-overview")}
-                  className="flex items-center gap-2 shrink-0 relative text-left"
+                  className="text-left min-w-0 focus-visible:outline-none group"
                 >
-                  <span className="w-2 h-2 rounded-full bg-red-600 animate-ping absolute" />
-                  <span className="w-2 h-2 rounded-full bg-red-600 relative" />
-
-                  <h1 className="text-base sm:text-2xl font-black tracking-tighter">
-                    GEOPOLITIC<span className="text-red-600">.IN</span>
-                  </h1>
+                  <div className="flex items-center gap-2">
+                    <h1 className="font-serif text-xl sm:text-2xl font-bold tracking-[0.02em] whitespace-nowrap leading-none text-[#0B1524] dark:text-[#F1F0EB]">
+                      GEOPOLITIC<span className="text-[#9E762A] dark:text-[#E6BD72]">.IN</span>
+                    </h1>
+                  </div>
+                  <p className="hidden sm:block mt-1 font-mono text-[9px] tracking-[0.18em] text-[#5C6E85] dark:text-[#779AB8] uppercase truncate">
+                    BEYOND THE HEADLINES. INTO THE INTELLIGENCE.
+                  </p>
                 </button>
               </div>
 
-              <div className="flex items-center gap-1.5 shrink-0">
+              {/* ZONE 2: Primary Desktop Navigation + Intelligence Hub Dropdown */}
+              <nav
+                aria-label="Primary sections"
+                className="hidden xl:flex items-center gap-6"
+              >
                 <button
                   type="button"
-                  onClick={() => setShowSearch(!showSearch)}
-                  className="w-8 h-8 flex items-center justify-center rounded-md bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-200 hover:border-red-600 dark:hover:border-red-600 transition-colors active:scale-95"
-                  aria-label="Toggle search"
+                  onClick={() => handleDrawerNavigate("global-overview")}
+                  className={getHeaderLinkClass(isHomeActive && !myWireOnly)}
                 >
-                  <Search size={15} strokeWidth={1.75} aria-hidden="true" />
+                  Home
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDrawerNavigate("latest-intelligence")}
+                  className={getHeaderLinkClass(isWorldActive)}
+                >
+                  World
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSelectCountry("India", { scrollToFeed: true })}
+                  className={getHeaderLinkClass(isIndiaActive)}
+                >
+                  India
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDrawerNavigate("defence-security")}
+                  className={getHeaderLinkClass(isDefenceActive)}
+                >
+                  Defence
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDrawerNavigate("world-economy")}
+                  className={getHeaderLinkClass(isEconomyActive)}
+                >
+                  Economy
+                </button>
+
+                {/* Intelligence Hub Dropdown */}
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setIntelHubOpen((prev) => !prev)}
+                    aria-expanded={intelHubOpen}
+                    className="inline-flex items-center gap-1.5 py-1.5 text-[13px] font-medium tracking-[0.01em] text-[#475A72] dark:text-[#B2BDCA] hover:text-[#0B1524] dark:hover:text-[#F1F0EB] transition-colors whitespace-nowrap"
+                  >
+                    <Radar size={14} strokeWidth={1.75} className="text-[#3B6282] dark:text-[#779AB8]" />
+                    <span>Intelligence Hub</span>
+                    <ChevronDown
+                      size={12}
+                      className={`transition-transform duration-150 ${intelHubOpen ? "rotate-180 text-[#E6BD72]" : ""}`}
+                    />
+                  </button>
+
+                  {intelHubOpen && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-40"
+                        onClick={() => setIntelHubOpen(false)}
+                        aria-hidden="true"
+                      />
+                      <div className="absolute left-0 mt-2.5 z-50 w-64 rounded-xl bg-white dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] shadow-editorial p-1.5 space-y-0.5 text-xs">
+                        {[
+                          { href: "/intelligence?tab=briefing", label: "Daily Intelligence Briefing", Icon: FileText },
+                          { href: "/intelligence?tab=risk", label: "Geopolitical Risk Monitor", Icon: Radar },
+                          { href: "/intelligence?tab=conflicts", label: "Global Conflict Tracker", Icon: ShieldAlert },
+                          { href: "/intelligence?tab=compare", label: "Compare Any 2 Countries", Icon: Scale },
+                          { href: "/intelligence?tab=timeline", label: "Geopolitical Timeline", Icon: History },
+                          { href: "/intelligence?tab=my-feed", label: "My Personalized Wire", Icon: Bookmark },
+                          { href: "/intelligence?tab=quiz", label: "Daily Knowledge Quiz", Icon: Brain }
+                        ].map((item) => (
+                          <Link
+                            key={item.href}
+                            href={item.href}
+                            onClick={() => setIntelHubOpen(false)}
+                            className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-[#0B1524] dark:text-[#F1F0EB] hover:bg-[#F4F2EC] dark:hover:bg-[#192B40] transition-colors group"
+                          >
+                            <item.Icon size={14} className="text-[#3B6282] dark:text-[#779AB8] group-hover:text-[#9E762A] dark:group-hover:text-[#E6BD72]" />
+                            <span className="font-medium">{item.label}</span>
+                          </Link>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
+              </nav>
+
+              {/* ZONE 3: PRESERVED ACTION SUITE (Exam Essentials, Brief Scroll, Search, Theme, Login, PRO/ELITE) */}
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <Link
+                  href="/exam-essentials"
+                  className="hidden md:inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-[#F4F2EC] dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] hover:border-[#9E762A] dark:hover:border-[#E6BD72] text-[#0B1524] dark:text-[#F1F0EB] font-mono text-[11px] font-semibold tracking-wide transition-all whitespace-nowrap"
+                >
+                  <GraduationCap size={14} strokeWidth={1.75} aria-hidden="true" className="text-[#3B6282] dark:text-[#779AB8]" />
+                  <span>EXAM ESSENTIALS</span>
+                </Link>
+
+                <Link
+                  href={
+                    selectedCountry !== "ALL"
+                      ? `/brief-scroll?country=${encodeURIComponent(selectedCountry)}`
+                      : "/brief-scroll"
+                  }
+                  className="inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-lg bg-[#132238] dark:bg-[#192B40] border border-[#293B50] hover:border-[#E6BD72] text-[#F1F0EB] font-mono text-[11px] font-semibold tracking-wide transition-all whitespace-nowrap"
+                >
+                  <Zap size={13} strokeWidth={2} aria-hidden="true" className="text-[#E6BD72]" />
+                  <span className="hidden sm:inline">BRIEF SCROLL</span>
+                </Link>
+
+                <button
+                  type="button"
+                  onClick={() => setShowSearch((prev) => !prev)}
+                  aria-label="Toggle search"
+                  aria-expanded={showSearch}
+                  className={`w-9 h-9 rounded-lg flex items-center justify-center border transition-colors ${
+                    showSearch
+                      ? "bg-[#E6BD72] text-[#0B1524] border-[#E6BD72]"
+                      : "bg-[#F4F2EC] dark:bg-[#132238] border-[#D5DDE6] dark:border-[#293B50] text-[#475A72] dark:text-[#B2BDCA] hover:border-[#9E762A] dark:hover:border-[#E6BD72] hover:text-[#0B1524] dark:hover:text-[#F1F0EB]"
+                  }`}
+                >
+                  {showSearch ? (
+                    <X size={15} strokeWidth={1.75} aria-hidden="true" />
+                  ) : (
+                    <Search size={15} strokeWidth={1.75} aria-hidden="true" />
+                  )}
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => setDarkMode(!darkMode)}
-                  className="w-8 h-8 flex items-center justify-center rounded-md bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-200 hover:border-red-600 dark:hover:border-red-600 transition-colors active:scale-95"
-                  aria-label="Toggle dark mode"
+                  onClick={toggleTheme}
+                  aria-label="Toggle reading theme"
+                  title={darkMode ? "Switch to Daytime Editorial Mode" : "Switch to Midnight Navy Mode"}
+                  className="w-9 h-9 rounded-lg flex items-center justify-center bg-[#F4F2EC] dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] text-[#475A72] dark:text-[#B2BDCA] hover:border-[#9E762A] dark:hover:border-[#E6BD72] hover:text-[#0B1524] dark:hover:text-[#E6BD72] transition-colors"
                 >
                   {darkMode ? (
                     <Sun size={15} strokeWidth={1.75} aria-hidden="true" />
@@ -869,993 +1534,1459 @@ export default function PortalClient({
                   )}
                 </button>
 
-                <button
-                  onClick={() =>
-                    user
-                      ? supabase.auth.signOut().then(() => {
-                          setUser(null);
-                          setIsPro(false);
-                        })
-                      : setShowAuthModal(true)
-                  }
-                  className="px-3 py-1.5 rounded-full bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 font-mono text-[10px] font-bold hover:bg-zinc-900 hover:text-white"
-                >
-                  {user ? "LOGOUT" : "LOGIN"}
-                </button>
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      user ? setAccountMenuOpen((prev) => !prev) : setShowAuthModal(true)
+                    }
+                    aria-expanded={user ? accountMenuOpen : undefined}
+                    aria-label={user ? "Account options" : "Sign in"}
+                    className="h-9 px-2.5 sm:px-3 rounded-lg bg-[#F4F2EC] dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] hover:border-[#9E762A] dark:hover:border-[#E6BD72] flex items-center gap-1.5 font-mono text-[11px] font-semibold text-[#0B1524] dark:text-[#F1F0EB] transition-colors whitespace-nowrap"
+                  >
+                    {user ? (
+                      <>
+                        <User size={13} strokeWidth={1.85} aria-hidden="true" className="text-[#779AB8]" />
+                        <span className="hidden sm:inline">ACCOUNT</span>
+                        <ChevronDown size={12} />
+                      </>
+                    ) : (
+                      <>
+                        <LogIn size={13} strokeWidth={1.85} aria-hidden="true" className="text-[#779AB8]" />
+                        <span className="hidden sm:inline">LOGIN</span>
+                      </>
+                    )}
+                  </button>
 
+                  {user && accountMenuOpen && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-40"
+                        onClick={() => setAccountMenuOpen(false)}
+                        aria-hidden="true"
+                      />
+                      <div className="absolute right-0 mt-2 z-50 w-56 rounded-xl bg-white dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] shadow-editorial py-1.5 text-xs">
+                        <div className="px-3 py-2 border-b border-[#D5DDE6] dark:border-[#293B50] font-mono text-[10px] text-[#5C6E85] dark:text-[#779AB8] truncate">
+                          {user.email}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAccountMenuOpen(false);
+                            handleDrawerNavigate("saved-articles");
+                          }}
+                          className="w-full flex items-center justify-between gap-2 px-3 py-2 text-[#0B1524] dark:text-[#F1F0EB] hover:bg-[#F4F2EC] dark:hover:bg-[#192B40] text-left"
+                        >
+                          <span className="flex items-center gap-2">
+                            <Bookmark size={14} className="text-[#779AB8]" />
+                            <span>Saved Articles</span>
+                          </span>
+                          <span className="font-mono text-[10px] tabular-nums text-[#E6BD72]">{savedIds.length}</span>
+                        </button>
+                        <Link
+                          href="/intelligence?tab=my-feed"
+                          onClick={() => setAccountMenuOpen(false)}
+                          className="flex items-center gap-2 px-3 py-2 text-[#0B1524] dark:text-[#F1F0EB] hover:bg-[#F4F2EC] dark:hover:bg-[#192B40]"
+                        >
+                          <Sparkles size={14} className="text-[#E6BD72]" />
+                          <span>My Personalized Wire</span>
+                        </Link>
+                        <div className="my-1 border-t border-[#D5DDE6] dark:border-[#293B50]" />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAccountMenuOpen(false);
+                            handleAuthToggle();
+                          }}
+                          className="w-full flex items-center gap-2 px-3 py-2 text-[#9E762A] dark:text-[#E6BD72] hover:bg-[#F4F2EC] dark:hover:bg-[#192B40] text-left"
+                        >
+                          <LogOut size={14} />
+                          <span>Sign Out</span>
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                {/* Champagne Gold PRO / ELITE Primary CTA */}
                 <button
+                  type="button"
                   onClick={() => setShowProModal(true)}
-                  className="px-3 py-1.5 rounded-full bg-gradient-to-r from-red-600 to-rose-700 text-white font-mono text-[10px] font-bold shadow-sm"
+                  className="h-9 px-3 rounded-lg font-mono text-[11px] font-bold tracking-wider uppercase flex items-center gap-1.5 border transition-all whitespace-nowrap bg-[#E6BD72] hover:bg-[#F0CA84] text-[#0B1524] border-[#E6BD72] shadow-sm"
                 >
-                  {isPro ? "★ PRO" : "PRO"}
+                  <Crown size={13} strokeWidth={2} aria-hidden="true" />
+                  <span>
+                    {subscriptionTier === "ELITE"
+                      ? "ELITE"
+                      : subscriptionTier === "PRO"
+                        ? "PRO"
+                        : "PRO / ELITE"}
+                  </span>
                 </button>
               </div>
             </div>
-
-            <div className="mt-2.5 pt-2 border-t border-zinc-100 dark:border-zinc-800/80 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] min-w-0">
-                <span className="text-red-600 font-semibold truncate">
-                  🕒 {clock || "SYNCING..."}
-                </span>
-                {lastUpdatedLabel && (
-                  <span className="text-zinc-500 dark:text-zinc-400 truncate">
-                    · LAST UPDATED: <strong className="text-zinc-800 dark:text-zinc-200">{lastUpdatedLabel}</strong>
-                  </span>
-                )}
-              </div>
-
-              <div className="flex items-center gap-1.5 shrink-0">
-                <Link
-                  href="/exam-essentials"
-                  className="shrink-0 bg-zinc-950 dark:bg-zinc-100 hover:bg-red-600 dark:hover:bg-red-600 text-white dark:text-zinc-950 dark:hover:text-white font-mono text-[10px] font-bold px-2.5 py-1 rounded-full transition-colors"
-                >
-                  EXAM ESSENTIALS
-                </Link>
-                <Link
-                  href={
-                    selectedCountry !== "ALL"
-                      ? `/brief-scroll?country=${encodeURIComponent(selectedCountry)}`
-                      : "/brief-scroll"
-                  }
-                  className="shrink-0 bg-yellow-400 hover:bg-yellow-300 text-zinc-950 font-mono text-[10px] font-extrabold px-3 py-1 rounded-full border border-zinc-900"
-                >
-                  ⚡ BRIEF SCROLL
-                </Link>
-              </div>
-            </div>
-
-            {showSearch && (
-              <div className="mt-2.5">
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search USA, India, China, Iran, Ukraine, sanctions, defense..."
-                  className="w-full px-3.5 py-2 rounded-full text-xs font-mono bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 focus:outline-none focus:border-red-600"
-                />
-              </div>
-            )}
           </header>
 
-          {/* THEATER FILTERS (Country names inside theaters also activate country feeds) */}
-          <div className="px-4 py-2 bg-zinc-50 dark:bg-zinc-950 border-b border-zinc-200 dark:border-zinc-800 flex items-center gap-2 overflow-x-auto font-mono text-[11px]">
-            <span className="text-red-600 font-bold shrink-0">📍 THEATERS:</span>
-
-            {["ALL", "BRICS", "INDIA", "UNITED STATES", "CHINA", "RUSSIA", "MIDDLE EAST"].map((t) => {
-              const mappedCountry = THEATER_TO_COUNTRY[t];
-              const isActive = mappedCountry
-                ? selectedCountry === mappedCountry
-                : selectedTheater === t && selectedCountry === "ALL";
-              return (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={(e) => {
-                    if (mappedCountry) {
-                      openCountryPopup(mappedCountry, e);
-                    } else {
-                      handleSelectTheater(t);
-                    }
+          {/* EXPANDABLE SEARCH DRAWER */}
+          {showSearch && (
+            <div className="px-4 sm:px-6 lg:px-8 py-3.5 bg-[#EBF0F5] dark:bg-[#132238] border-b border-[#D5DDE6] dark:border-[#293B50]">
+              <div className="relative max-w-2xl">
+                <Search
+                  size={15}
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#779AB8] pointer-events-none"
+                />
+                <input
+                  type="text"
+                  autoFocus
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setVisibleCount(PAGE_SIZE);
                   }}
-                  className={`shrink-0 px-2.5 py-0.5 transition ${
-                    isActive
-                      ? "bg-zinc-950 dark:bg-red-600 text-white font-bold"
-                      : "text-zinc-700 dark:text-zinc-300 hover:text-red-600"
-                  }`}
-                >
-                  {t}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* CLICKABLE COUNTRY INTELLIGENCE FILTER BAR */}
-          <div
-            ref={countriesBarRef}
-            id="countries-bar"
-            className="px-4 py-2 bg-white dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 flex items-center gap-1.5 overflow-x-auto font-mono text-[11px]"
-          >
-            <span className="text-zinc-500 dark:text-zinc-400 font-bold shrink-0 mr-1">
-              🌐 COUNTRIES:
-            </span>
-
-            <button
-              type="button"
-              onClick={() => handleSelectCountry("ALL")}
-              className={`shrink-0 px-2.5 py-1 border transition ${
-                selectedCountry === "ALL"
-                  ? "bg-red-600 text-white border-red-600 font-bold"
-                  : "bg-zinc-50 dark:bg-zinc-950 text-zinc-700 dark:text-zinc-300 border-zinc-300 dark:border-zinc-700 hover:border-red-600"
-              }`}
-            >
-              All Countries ({liveArticles.length})
-            </button>
-
-            {orderedCountries.map((country) => {
-              const count = countryCounts[country] || 0;
-              const isSelected = selectedCountry === country;
-              return (
-                <button
-                  key={country}
-                  type="button"
-                  onClick={(e) => openCountryPopup(country, e)}
-                  className={`shrink-0 px-2.5 py-1 border transition ${
-                    isSelected
-                      ? "bg-zinc-950 dark:bg-red-600 text-white border-zinc-950 dark:border-red-600 font-bold"
-                      : "bg-zinc-50 dark:bg-zinc-950 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-800 hover:border-red-600 hover:text-red-600"
-                  }`}
-                >
-                  {country}
-                  {count > 0 && (
-                    <span className="ml-1 opacity-70 text-[10px]">({count})</span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* MARKET & AUTO-SYNC STRIP */}
-          <div className="px-4 py-2 border-b border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
-            <div className="flex items-center gap-3">
-              <span>
-                <span className="text-red-600 font-bold">■ USD/INR</span> 92.27{" "}
-                <span className="text-red-600">-0.28%</span>
-              </span>
-
-              <span className="hidden sm:inline text-zinc-300">|</span>
-
-              <span className="hidden sm:inline">
-                <span className="text-zinc-500">GOLD</span> $3,778.60/oz
-              </span>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <span className="bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 px-2 py-0.5 text-[10px] font-bold">
-                ● 5M AUTO-FEED
-              </span>
-              <span className="bg-amber-100 dark:bg-amber-950 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-800 px-2 py-0.5 text-[10px] font-bold">
-                DEFCON 3 · ELEVATED
-              </span>
-            </div>
-          </div>
-
-          {/* ACTIVE COUNTRY / REGION FEED INDICATOR BANNER */}
-          <div ref={feedTopRef} className="scroll-mt-24" />
-          {selectedCountry !== "ALL" && (
-            <div className="px-4 py-2.5 bg-red-600 text-white flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
-              <div className="flex items-center gap-2">
-                <span className="bg-white text-red-600 font-extrabold text-[10px] px-2 py-0.5 uppercase">
-                  COUNTRY FEED ACTIVE
-                </span>
-                <span className="font-bold">
-                  {selectedCountry.toUpperCase()} — {filteredAll.length}{" "}
-                  {filteredAll.length === 1 ? "ARTICLE" : "ARTICLES"}
-                </span>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <Link
-                  href={`/country/${getCountrySlug(selectedCountry)}`}
-                  className="bg-white hover:bg-zinc-100 text-zinc-950 text-[10px] font-bold px-3 py-1 transition"
-                >
-                  OPEN INTELLIGENCE HUB →
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => handleSelectCountry("ALL")}
-                  className="bg-zinc-950 hover:bg-zinc-800 text-white text-[10px] font-bold px-3 py-1 border border-white/20"
-                >
-                  ← ALL COUNTRIES
-                </button>
+                  placeholder="Search countries, headlines, defence, diplomacy, economy, sanctions..."
+                  aria-label="Search geopolitical news"
+                  className="w-full pl-10 pr-10 py-2.5 rounded-lg text-xs font-mono bg-white dark:bg-[#0B1524] border border-[#D5DDE6] dark:border-[#293B50] focus:outline-none focus:border-[#E6BD72] text-[#0B1524] dark:text-[#F1F0EB] placeholder:text-[#779AB8]"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery("")}
+                    aria-label="Clear search query"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#779AB8] hover:text-[#F1F0EB]"
+                  >
+                    <X size={14} strokeWidth={1.75} aria-hidden="true" />
+                  </button>
+                )}
               </div>
             </div>
           )}
 
-          {selectedCountry === "ALL" && selectedRegion !== "ALL" && (
-            <div className="px-4 py-2.5 bg-zinc-950 text-white flex flex-wrap items-center justify-between gap-2 font-mono text-xs border-b border-cyan-500/30">
-              <div className="flex items-center gap-2">
-                <span className="bg-cyan-400/20 text-cyan-200 border border-cyan-400/40 font-extrabold text-[10px] px-2 py-0.5 uppercase">
-                  REGION FEED ACTIVE
-                </span>
-                <span className="font-bold">
-                  {selectedRegion.toUpperCase()} — {filteredAll.length}{" "}
-                  {filteredAll.length === 1 ? "ARTICLE" : "ARTICLES"}
-                </span>
-              </div>
-
+          {refreshBanner && (
+            <div
+              className={`px-4 sm:px-6 lg:px-8 py-2.5 border-b font-mono text-[11px] flex items-center justify-between gap-2 ${
+                refreshBanner.tone === "warn"
+                  ? "bg-[#E6BD72]/15 border-[#E6BD72]/35 text-[#9E762A] dark:text-[#E6BD72]"
+                  : "bg-[#EBF0F5] dark:bg-[#132238] border-[#D5DDE6] dark:border-[#293B50] text-[#475A72] dark:text-[#B2BDCA]"
+              }`}
+            >
+              <span>{refreshBanner.text}</span>
               <button
                 type="button"
-                onClick={() => handleSelectRegion("ALL")}
-                className="bg-white/10 hover:bg-white/20 text-white text-[10px] font-bold px-3 py-1 border border-white/20"
+                onClick={() => setRefreshBanner(null)}
+                aria-label="Dismiss notification"
+                className="text-[#779AB8] hover:text-[#0B1524] dark:hover:text-[#F1F0EB]"
               >
-                ← ALL REGIONS
+                <X size={13} strokeWidth={1.75} aria-hidden="true" />
               </button>
             </div>
           )}
 
-          {/* LEAD ARTICLE */}
-          {lead ? (() => {
-            const leadSlug = generateArticleSlug(lead);
-            const leadHref = `/news/${leadSlug}`;
+          {/* TIER 3A: THEATERS BAR */}
+          <div className="px-4 sm:px-6 lg:px-8 py-2 bg-[#F4F2EC]/80 dark:bg-[#132238]/75 border-b border-[#D5DDE6] dark:border-[#293B50] flex items-center gap-2.5 font-mono text-[11px]">
+            <span className="inline-flex items-center gap-1.5 text-[10px] font-bold tracking-[0.14em] uppercase text-[#5C6E85] dark:text-[#779AB8] shrink-0 pr-2.5 border-r border-[#D5DDE6] dark:border-[#293B50]">
+              <MapPin size={12} strokeWidth={1.85} aria-hidden="true" className="text-[#9E762A] dark:text-[#E6BD72]" />
+              THEATERS
+            </span>
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 min-w-0">
+              {TOP_THEATERS.map((theater) => {
+                const isSelected =
+                  theater.kind === "reset"
+                    ? !myWireOnly && selectedCountry === "ALL" && selectedRegion === "ALL"
+                    : theater.kind === "mywire"
+                      ? myWireOnly
+                      : theater.kind === "country"
+                        ? !myWireOnly && selectedCountry === theater.id
+                        : !myWireOnly && selectedRegion === theater.id;
 
-            return (
-              <>
-                <div className="px-4 py-2 bg-zinc-950 text-white flex items-center gap-2.5 overflow-hidden font-mono text-xs">
-                  <span className="bg-red-600 text-white text-[10px] font-bold px-2 py-0.5 shrink-0">
-                    ■ BREAKING
-                  </span>
-
-                  <Link href={leadHref} className="truncate hover:text-yellow-300 transition-colors">
-                    {lead.title}
-                  </Link>
-                </div>
-
-                <section className="p-4 border-b border-zinc-200 dark:border-zinc-800">
-                  <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] mb-3">
-                    <span className="font-bold">
-                      <span className="text-red-600 mr-1.5">■</span>
-                      LEAD{" "}
-                      {selectedCountry !== "ALL"
-                        ? selectedCountry.toUpperCase()
-                        : selectedTheater === "ALL"
-                        ? "INTERNATIONAL"
-                        : selectedTheater}
-                    </span>
-
-                    <button
-                      type="button"
-                      onClick={refreshArticles}
-                      disabled={isRefreshing}
-                      className="text-zinc-500 dark:text-zinc-400 hover:text-red-600 disabled:opacity-60"
-                      title={
-                        nextScheduledUpdate
-                          ? `Next server ingestion scheduled at ${formatPublishedTimestamp(nextScheduledUpdate)}`
-                          : "Refresh live feed"
+                return (
+                  <button
+                    key={theater.id}
+                    type="button"
+                    onClick={() => {
+                      if (theater.kind === "reset") {
+                        handleDrawerNavigate("global-overview");
+                      } else if (theater.kind === "mywire") {
+                        setSelectedCountry("ALL");
+                        setSelectedRegion("ALL");
+                        setSelectedCategory("ALL");
+                        setMyWireOnly(true);
+                        setVisibleCount(PAGE_SIZE);
+                      } else if (theater.kind === "country") {
+                        handleSelectCountry(theater.id, { scrollToFeed: true });
+                      } else {
+                        handleSelectRegion(theater.id);
                       }
-                    >
-                      {isRefreshing ? (
-                        <strong className="text-red-600">SYNCING LIVE WIRE...</strong>
-                      ) : (
-                        <>
-                          AUTO-REFRESH:{" "}
-                          <strong className="text-red-600">
-                            {mins}:{secs}
-                          </strong>{" "}
-                          ↻
-                        </>
-                      )}
-                    </button>
-                  </div>
+                    }}
+                    className={`shrink-0 h-7 px-2.5 rounded-md border text-[10px] font-semibold tracking-wider uppercase transition-all whitespace-nowrap ${
+                      isSelected
+                        ? "bg-[#0B1524] dark:bg-[#E6BD72] text-[#F1F0EB] dark:text-[#0B1524] border-[#0B1524] dark:border-[#E6BD72]"
+                        : "bg-white dark:bg-[#192B40]/80 text-[#475A72] dark:text-[#B2BDCA] border-[#D5DDE6] dark:border-[#293B50] hover:border-[#779AB8] hover:text-[#0B1524] dark:hover:text-[#F1F0EB]"
+                    }`}
+                  >
+                    {theater.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
-                  <article className="border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 overflow-hidden">
-                    {lead.image_url && (
-                      <Link href={leadHref} className="block relative overflow-hidden group">
-                        <img
-                          src={lead.image_url}
-                          alt={lead.title}
-                          className="w-full h-60 object-cover group-hover:scale-[1.01] transition-transform duration-300"
+          {/* TIER 3B: COUNTRIES QUICK BAR + SEARCHABLE 190+ COUNTRY DIRECTORY */}
+          <div
+            ref={countriesBarRef}
+            id="countries-bar"
+            className="relative px-4 sm:px-6 lg:px-8 py-2 bg-white dark:bg-[#0B1524] border-b border-[#D5DDE6] dark:border-[#293B50] flex items-center gap-2.5 font-mono text-[11px]"
+          >
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                onClick={() => setCountryDirectoryOpen((prev) => !prev)}
+                aria-expanded={countryDirectoryOpen}
+                className="h-8 px-2.5 rounded-md border border-[#D5DDE6] dark:border-[#293B50] bg-[#F4F2EC] dark:bg-[#132238] hover:border-[#9E762A] dark:hover:border-[#E6BD72] flex items-center gap-1.5 text-[#0B1524] dark:text-[#F1F0EB] font-semibold whitespace-nowrap transition-colors"
+              >
+                <Globe size={13} strokeWidth={1.75} aria-hidden="true" className="text-[#3B6282] dark:text-[#779AB8]" />
+                <span>COUNTRIES</span>
+                <ChevronDown
+                  size={12}
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                  className={`transition-transform duration-150 ${
+                    countryDirectoryOpen ? "rotate-180 text-[#E6BD72]" : ""
+                  }`}
+                />
+              </button>
+
+              {countryDirectoryOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-40"
+                    onClick={() => setCountryDirectoryOpen(false)}
+                    aria-hidden="true"
+                  />
+                  <div className="absolute left-0 mt-2 z-50 w-72 sm:w-80 rounded-xl bg-white dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] shadow-editorial overflow-hidden">
+                    <div className="p-2.5 border-b border-[#D5DDE6] dark:border-[#293B50]">
+                      <div className="relative">
+                        <Search
+                          size={13}
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                          className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#779AB8]"
                         />
-
-                        <span className="absolute top-3 right-3 bg-zinc-950/90 text-white font-mono text-[10px] font-bold px-2.5 py-1 border border-white/20 uppercase">
-                          GEOPOLITIC.IN
-                        </span>
-                      </Link>
-                    )}
-
-                    <div className="px-4 py-2 bg-zinc-50 dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 font-mono text-[10px] flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-red-600 font-bold uppercase">
-                        GEOPOLITIC.IN DESK · {lead.category || "GEOPOLITICS"}
-                      </span>
-                      <span className="text-zinc-500 dark:text-zinc-400">
-                        {formatPublishedTimestamp(lead.published_at || lead.created_at)}
-                      </span>
+                        <input
+                          type="text"
+                          value={countryDirectorySearch}
+                          onChange={(e) => setCountryDirectorySearch(e.target.value)}
+                          placeholder="Find any country or capital..."
+                          aria-label="Find any country"
+                          className="w-full pl-8 pr-2.5 py-1.5 rounded-lg bg-[#F4F2EC] dark:bg-[#0B1524] border border-[#D5DDE6] dark:border-[#293B50] text-xs font-mono text-[#0B1524] dark:text-[#F1F0EB] placeholder:text-[#779AB8] focus:outline-none focus:border-[#E6BD72]"
+                        />
+                      </div>
                     </div>
 
-                    <div className="p-4">
-                      <div className="font-mono text-[11px] uppercase mb-2 flex flex-wrap items-center gap-2">
-                        <span className="text-red-600 font-bold">
-                          {lead.category || "GEOPOLITICS"}
+                    <div className="max-h-72 overflow-y-auto p-1.5 space-y-0.5">
+                      <button
+                        type="button"
+                        onClick={() => handleSelectCountry("ALL", { scrollToFeed: true })}
+                        className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs transition-colors ${
+                          selectedCountry === "ALL"
+                            ? "bg-[#0B1524] dark:bg-[#E6BD72] text-[#F1F0EB] dark:text-[#0B1524] font-semibold"
+                            : "text-[#0B1524] dark:text-[#F1F0EB] hover:bg-[#F4F2EC] dark:hover:bg-[#192B40]"
+                        }`}
+                      >
+                        <span>All Countries</span>
+                        <span className="tabular-nums text-[10px] opacity-80">
+                          {liveArticles.length}
                         </span>
+                      </button>
 
-                        <span className="text-zinc-400">·</span>
+                      {filteredDirectoryCountries.map((countryName) => {
+                        const p = getCountryProfile(countryName);
+                        const count = countryCounts[countryName] || 0;
+                        const isSelected = selectedCountry === countryName;
+                        return (
+                          <div
+                            key={countryName}
+                            className={`flex items-center justify-between gap-1 rounded-lg transition-colors ${
+                              isSelected
+                                ? "bg-[#0B1524] dark:bg-[#E6BD72] text-[#F1F0EB] dark:text-[#0B1524]"
+                                : "hover:bg-[#F4F2EC] dark:hover:bg-[#192B40]"
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleSelectCountry(countryName, { scrollToFeed: true })
+                              }
+                              className="flex-1 flex items-center justify-between gap-2 px-2.5 py-1.5 text-left text-xs min-w-0"
+                            >
+                              <span className="flex items-center gap-2 min-w-0">
+                                <span>{p?.flag || "🌐"}</span>
+                                <span className="truncate font-medium">{countryName}</span>
+                              </span>
+                              <span className="tabular-nums text-[10px] opacity-75 shrink-0">
+                                {count}
+                              </span>
+                            </button>
+                            <Link
+                              href={`/country/${p?.slug || getCountrySlug(countryName)}`}
+                              onClick={() => setCountryDirectoryOpen(false)}
+                              className={`px-2 py-1.5 text-[10px] border-l shrink-0 ${
+                                isSelected
+                                  ? "border-white/20 dark:border-[#0B1524]/25 text-[#F1F0EB] dark:text-[#0B1524] font-semibold"
+                                  : "border-[#D5DDE6] dark:border-[#293B50] text-[#9E762A] dark:text-[#E6BD72] hover:underline"
+                              }`}
+                            >
+                              Hub →
+                            </Link>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
 
-                        <span className="text-zinc-500">
-                          {lead.region || lead.theater || "GLOBAL"}
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 min-w-0">
+              <button
+                type="button"
+                onClick={() => handleSelectCountry("ALL", { scrollToFeed: true })}
+                className={`shrink-0 h-8 px-2.5 rounded-md border transition-colors whitespace-nowrap ${
+                  selectedCountry === "ALL" && selectedRegion === "ALL" && !myWireOnly
+                    ? "bg-[#0B1524] dark:bg-[#E6BD72] text-[#F1F0EB] dark:text-[#0B1524] border-[#0B1524] dark:border-[#E6BD72] font-semibold"
+                    : "bg-[#F4F2EC] dark:bg-[#132238] text-[#475A72] dark:text-[#B2BDCA] border-[#D5DDE6] dark:border-[#293B50] hover:border-[#779AB8] hover:text-[#0B1524] dark:hover:text-[#F1F0EB]"
+                }`}
+              >
+                All ({liveArticles.length})
+              </button>
+
+              {FEATURED_COUNTRIES.map((country) => {
+                const count = countryCounts[country] || 0;
+                const isSelected = selectedCountry === country;
+                return (
+                  <button
+                    key={country}
+                    type="button"
+                    onClick={(e) => openCountryPopup(country, e)}
+                    className={`shrink-0 h-8 px-2.5 rounded-md border transition-colors whitespace-nowrap ${
+                      isSelected
+                        ? "bg-[#0B1524] dark:bg-[#E6BD72] text-[#F1F0EB] dark:text-[#0B1524] border-[#0B1524] dark:border-[#E6BD72] font-semibold"
+                        : "bg-[#F4F2EC] dark:bg-[#132238] text-[#475A72] dark:text-[#B2BDCA] border-[#D5DDE6] dark:border-[#293B50] hover:border-[#779AB8] hover:text-[#0B1524] dark:hover:text-[#F1F0EB]"
+                    }`}
+                  >
+                    {country}
+                    {count > 0 && (
+                      <span className="ml-1 opacity-70 text-[10px] tabular-nums">
+                        ({count})
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* TIER 3C: REFINED BREAKING NEWS MARQUEE TICKER */}
+          {tickerHeadlines.length > 0 && (
+            <div className="bg-[#EBF0F5] dark:bg-[#132238] text-[#0B1524] dark:text-[#F1F0EB] border-b border-[#D5DDE6] dark:border-[#293B50] flex items-center overflow-hidden font-mono text-xs">
+              <span className="px-3 sm:px-4 py-2 bg-[#0B1524] dark:bg-[#E6BD72] text-[#E6BD72] dark:text-[#0B1524] font-bold text-[10px] tracking-[0.18em] uppercase shrink-0 flex items-center gap-1.5 z-10">
+                BREAKING
+              </span>
+              <div className="flex-1 overflow-hidden py-2">
+                <div className="geo-ticker-track">
+                  {[...tickerHeadlines, ...tickerHeadlines].map((item, idx) => (
+                    <Link
+                      key={`${item.id}-${idx}`}
+                      href={`/news/${generateArticleSlug(item)}`}
+                      className="inline-flex items-center gap-3 px-5 text-[#0B1524] dark:text-[#F1F0EB] hover:text-[#9E762A] dark:hover:text-[#E6BD72] whitespace-nowrap transition-colors"
+                    >
+                      <span className="text-[#9E762A] dark:text-[#E6BD72] text-[9px]">◆</span>
+                      <span className="font-sans text-[12.5px] font-medium">{item.title}</span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* INTELLIGENCE COMMAND QUICK-LAUNCH & LIVE STATISTICS STRIP (CLEAN GLOBAL VIEW) */}
+          {!hasActiveFilter && (
+            <section className="px-4 sm:px-6 lg:px-8 py-5 border-b border-[#D5DDE6] dark:border-[#293B50] bg-[#F4F2EC]/60 dark:bg-[#132238]/55">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-[#D5DDE6] dark:border-[#293B50]/75">
+                <div>
+                  <p className="font-mono text-[10px] tracking-[0.2em] uppercase text-[#9E762A] dark:text-[#E6BD72] font-semibold">
+                    BEYOND THE HEADLINES. INTO THE INTELLIGENCE.
+                  </p>
+                  <p className="text-xs sm:text-sm text-[#475A72] dark:text-[#B2BDCA] mt-1 max-w-2xl leading-relaxed">
+                    International geopolitical intelligence — multi-source dispatches, country hubs, conflict risk radar, and daily strategic briefings.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+                  {[
+                    { href: "/intelligence?tab=briefing", label: "Daily Briefing", Icon: FileText },
+                    { href: "/intelligence?tab=risk", label: "Risk Monitor", Icon: Radar },
+                    { href: "/intelligence?tab=compare", label: "Compare Nations", Icon: Scale },
+                    { href: "/intelligence?tab=timeline", label: "Timeline", Icon: History },
+                    { href: "/intelligence?tab=quiz", label: "Daily Quiz", Icon: Brain }
+                  ].map((tool) => (
+                    <Link
+                      key={tool.href}
+                      href={tool.href}
+                      className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white dark:bg-[#192B40] border border-[#D5DDE6] dark:border-[#293B50] hover:border-[#9E762A] dark:hover:border-[#E6BD72] font-mono text-[11px] font-semibold text-[#0B1524] dark:text-[#F1F0EB] transition-all whitespace-nowrap group"
+                    >
+                      <tool.Icon size={13} strokeWidth={1.75} className="text-[#3B6282] dark:text-[#779AB8] group-hover:text-[#9E762A] dark:group-hover:text-[#E6BD72]" />
+                      <span>{tool.label}</span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+
+              {/* Clean Live Intelligence Statistics Bar (100% Real Computed Counts) */}
+              <div className="pt-4 grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6">
+                <div>
+                  <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#5C6E85] dark:text-[#779AB8]">
+                    Live Dispatches
+                  </p>
+                  <p className="font-mono text-xl sm:text-2xl font-bold text-[#0B1524] dark:text-[#F1F0EB] tabular-nums mt-0.5">
+                    {liveStats.total}
+                  </p>
+                </div>
+                <div className="sm:border-l sm:border-[#D5DDE6] sm:dark:border-[#293B50] sm:pl-5">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#5C6E85] dark:text-[#779AB8]">
+                    Nations Tracked
+                  </p>
+                  <p className="font-mono text-xl sm:text-2xl font-bold text-[#0B1524] dark:text-[#F1F0EB] tabular-nums mt-0.5">
+                    {liveStats.activeCountries}
+                  </p>
+                </div>
+                <div className="sm:border-l sm:border-[#D5DDE6] sm:dark:border-[#293B50] sm:pl-5">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#9E762A] dark:text-[#E6BD72]">
+                    Security Signals
+                  </p>
+                  <p className="font-mono text-xl sm:text-2xl font-bold text-[#9E762A] dark:text-[#E6BD72] tabular-nums mt-0.5">
+                    {liveStats.securityCount}
+                  </p>
+                </div>
+                <div className="sm:border-l sm:border-[#D5DDE6] sm:dark:border-[#293B50] sm:pl-5">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#5C6E85] dark:text-[#779AB8]">
+                    Verified Sources
+                  </p>
+                  <p className="font-mono text-xl sm:text-2xl font-bold text-[#0B1524] dark:text-[#F1F0EB] tabular-nums mt-0.5">
+                    {liveStats.sourceCount}
+                  </p>
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* ACTIVE CONTEXT BANNER (Country / Region / Category / Search / My Wire) */}
+          <div ref={feedTopRef} className="scroll-mt-20" />
+          {hasActiveFilter && (
+            <div className="px-4 sm:px-6 lg:px-8 py-3 bg-[#EBF0F5] dark:bg-[#132238] text-[#0B1524] dark:text-[#F1F0EB] border-b border-[#D5DDE6] dark:border-[#293B50] flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <span className="text-[#9E762A] dark:text-[#E6BD72] font-bold uppercase tracking-wider">
+                  ACTIVE DESK
+                </span>
+                <span aria-hidden="true" className="text-[#779AB8]">·</span>
+                <span className="font-semibold truncate">
+                  {activeSectionHeading}
+                </span>
+                <span aria-hidden="true" className="text-[#779AB8]">·</span>
+                <span className="text-[#475A72] dark:text-[#B2BDCA] tabular-nums">
+                  {filteredAll.length}{" "}
+                  {filteredAll.length === 1 ? "dispatch" : "dispatches"}
+                </span>
+                {countryLoading && countryLoading === selectedCountry && (
+                  <span className="text-[#779AB8] text-[11px]">
+                    · Fetching dedicated {countryLoading} reports...
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                {myWireOnly && (
+                  <Link
+                    href="/intelligence?tab=my-feed"
+                    className="px-3 py-1.5 rounded-md bg-[#E6BD72] text-[#0B1524] hover:bg-[#F0CA84] text-[11px] font-semibold transition-colors whitespace-nowrap"
+                  >
+                    Customize My Wire →
+                  </Link>
+                )}
+                {selectedCountry !== "ALL" && (
+                  <Link
+                    href={`/country/${getCountrySlug(selectedCountry)}`}
+                    className="px-3 py-1.5 rounded-md bg-[#E6BD72] text-[#0B1524] hover:bg-[#F0CA84] text-[11px] font-semibold transition-colors whitespace-nowrap"
+                  >
+                    Open {selectedCountry} Hub →
+                  </Link>
+                )}
+                <button
+                  type="button"
+                  onClick={() => handleDrawerNavigate("global-overview")}
+                  className="px-3 py-1.5 rounded-md bg-white dark:bg-[#192B40] hover:border-[#E6BD72] text-[#0B1524] dark:text-[#F1F0EB] border border-[#D5DDE6] dark:border-[#293B50] text-[11px] font-semibold transition-colors whitespace-nowrap"
+                >
+                  Reset View
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* MAIN EDITORIAL LAYOUT: 8-COL MAGAZINE HERO & WIRE + 4-COL INTELLIGENCE SIDEBAR */}
+          <div className="px-4 sm:px-6 lg:px-8 py-7 lg:py-9 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 border-b border-[#D5DDE6] dark:border-[#293B50]">
+            {/* LEFT 8 COLS: LEAD HERO + SPOTLIGHT PAIR + PAGINATED WIRE */}
+            <main className="lg:col-span-8 space-y-8 min-w-0">
+              {/* TIER 1: MAGAZINE LEAD STORY HERO */}
+              {lead ? (() => {
+                const leadSlug = generateArticleSlug(lead);
+                const leadHref = `/news/${leadSlug}`;
+                const leadRecency = getRecencyTier(lead.published_at || lead.created_at);
+                const leadTime = formatPublishedTimestamp(lead.published_at || lead.created_at);
+                const leadReadMin = estimateReadingMinutes([lead.title, lead.summary, ...(lead.takeaways || [])]);
+                const showLeadImg = Boolean(lead.image_url && !failedImages[lead.id]);
+
+                return (
+                  <article className="editorial-card rounded-xl border border-[#D5DDE6] dark:border-[#293B50] bg-white dark:bg-[#192B40] overflow-hidden shadow-card">
+                    <Link href={leadHref} className="block relative overflow-hidden group aspect-[16/9] bg-[#132238]">
+                      {showLeadImg ? (
+                        <>
+                          <img
+                            src={lead.image_url}
+                            alt={lead.title}
+                            loading="eager"
+                            referrerPolicy="no-referrer"
+                            onError={() => markImageFailed(lead.id)}
+                            className="w-full h-full object-cover"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-[#0B1524]/85 via-[#0B1524]/25 to-transparent" />
+                        </>
+                      ) : (
+                        <div className="w-full h-full bg-gradient-to-br from-[#132238] via-[#192B40] to-[#0B1524] p-6 sm:p-8 flex flex-col justify-between">
+                          <div className="flex items-center justify-between font-mono text-[10px] tracking-[0.18em] text-[#779AB8] uppercase">
+                            <span>GEOPOLITIC.IN · LEAD DISPATCH</span>
+                            <span>{lead.region || "GLOBAL"}</span>
+                          </div>
+                          <div className="w-12 h-[2px] bg-[#E6BD72]/70" />
+                        </div>
+                      )}
+                      <div className="absolute bottom-4 left-5 right-5 flex items-center justify-between gap-3 font-mono text-[10px] tracking-[0.14em] uppercase text-[#F1F0EB]/90">
+                        <span className="text-[#E6BD72] font-semibold">
+                          Lead Intelligence Dispatch
                         </span>
+                        <span className="tabular-nums text-[#B2BDCA]">
+                          {leadReadMin} min read
+                        </span>
+                      </div>
+                    </Link>
 
-                        {lead.priority === "critical" && (
-                          <span className="bg-red-600 text-white text-[9px] font-bold px-1.5 py-0.5">
-                            HIGH PRIORITY
+                    <div className="p-5 sm:p-7">
+                      {/* Clean Unboxed Metadata Line */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-[#5C6E85] dark:text-[#B2BDCA] mb-3">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                          {leadRecency && (
+                            <>
+                              <span className={`uppercase tracking-wider ${leadRecency.tone}`}>
+                                {leadRecency.label}
+                              </span>
+                              <span aria-hidden="true">·</span>
+                            </>
+                          )}
+                          <span className="text-[#3B6282] dark:text-[#779AB8] font-semibold uppercase tracking-wider">
+                            {lead.category || "Geopolitics"}
                           </span>
-                        )}
+                          <span aria-hidden="true">·</span>
+                          <span>{lead.region || "Global"}</span>
+                          {leadTime && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="tabular-nums">{leadTime}</span>
+                            </>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => toggleSave(lead.id)}
+                          aria-label={
+                            savedIds.includes(lead.id) ? "Remove bookmark" : "Bookmark article"
+                          }
+                          className={`p-1.5 rounded-md transition-colors ${
+                            savedIds.includes(lead.id)
+                              ? "text-[#9E762A] dark:text-[#E6BD72] bg-[#E6BD72]/15"
+                              : "text-[#779AB8] hover:text-[#0B1524] dark:hover:text-[#F1F0EB]"
+                          }`}
+                        >
+                          <Bookmark
+                            size={15}
+                            strokeWidth={1.75}
+                            fill={savedIds.includes(lead.id) ? "currentColor" : "none"}
+                            aria-hidden="true"
+                          />
+                        </button>
                       </div>
 
-                      <h2 className="font-serif text-2xl sm:text-3xl font-bold leading-tight mb-3">
-                        <Link href={leadHref} className="hover:text-red-600 transition-colors">
-                          {highlightFirstWord(lead.title)}
+                      <h2 className="font-serif text-2xl sm:text-3xl lg:text-[34px] font-bold leading-[1.18] tracking-[-0.01em] text-[#0B1524] dark:text-[#F1F0EB] mb-3.5">
+                        <Link
+                          href={leadHref}
+                          className="hover:text-[#9E762A] dark:hover:text-[#E6BD72] transition-colors"
+                        >
+                          {lead.title}
                         </Link>
                       </h2>
 
                       {renderCountryBadges(lead)}
 
-                      <p className="text-zinc-700 dark:text-zinc-300 text-sm leading-relaxed mb-4">
+                      <p className="text-[15px] text-[#33465E] dark:text-[#B2BDCA] leading-[1.72] mb-5 max-w-2xl">
                         {lead.summary}
                       </p>
 
                       {Array.isArray(lead.takeaways) && lead.takeaways.length > 0 && (
-                        <div className="bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-3.5 mb-4">
-                          <p className="font-mono text-[11px] font-bold text-red-600 uppercase mb-2">
-                            ✦ INTELLIGENCE BRIEF
+                        <div className="bg-[#F4F2EC] dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] rounded-lg p-4 mb-5">
+                          <p className="font-mono text-[10px] font-semibold text-[#9E762A] dark:text-[#E6BD72] uppercase tracking-[0.16em] mb-2.5">
+                            Executive Takeaways
                           </p>
-
-                          <ol className="space-y-1.5 text-xs text-zinc-800 dark:text-zinc-200">
+                          <ol className="space-y-2 text-[13px] text-[#0B1524] dark:text-[#F1F0EB]/90 leading-relaxed">
                             {lead.takeaways.map((t, idx) => (
-                              <li key={idx}>
-                                <span className="font-mono font-bold text-red-600 mr-1.5">
+                              <li key={idx} className="flex items-start gap-2.5">
+                                <span className="font-mono text-[11px] font-semibold text-[#9E762A] dark:text-[#E6BD72] shrink-0 mt-0.5 tabular-nums">
                                   0{idx + 1}.
                                 </span>
-                                {t}
+                                <span>{t}</span>
                               </li>
                             ))}
                           </ol>
                         </div>
                       )}
 
-                      <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-zinc-100 dark:border-zinc-800 font-mono text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[#D5DDE6] dark:border-[#293B50] font-mono text-xs">
                         <Link
                           href={leadHref}
-                          className="text-red-600 font-bold hover:underline"
+                          className="inline-flex items-center gap-1.5 text-[#9E762A] dark:text-[#E6BD72] font-semibold hover:underline"
                         >
-                          Read Full Geopolitic.in Report →
+                          <span>Read Full Geopolitic.in Report</span>
+                          <span aria-hidden="true">→</span>
                         </Link>
 
-                        <button
-                          type="button"
-                          onClick={() => toggleSave(lead.id)}
-                          className="text-zinc-700 dark:text-zinc-300 hover:text-red-600 font-bold"
-                        >
-                          {savedIds.includes(lead.id)
-                            ? "★ Saved Dossier"
-                            : "☆ Save Dossier"}
-                        </button>
-                      </div>
-                    </div>
-                  </article>
-                </section>
-              </>
-            );
-          })() : (
-            <div className="p-8 text-center font-mono text-xs text-zinc-500 border-b border-zinc-200 dark:border-zinc-800">
-              <p className="mb-3">
-                {selectedCountry !== "ALL"
-                  ? `No live geopolitical dispatches currently match ${selectedCountry}.`
-                  : `No dispatches matched ${selectedTheater} yet. The server refreshes global news automatically every 5 minutes.`}
-              </p>
-              {selectedCountry !== "ALL" && (
-                <button
-                  type="button"
-                  onClick={() => handleSelectCountry("ALL")}
-                  className="bg-zinc-950 text-white px-4 py-2 text-[11px] font-bold"
-                >
-                  RETURN TO ALL COUNTRIES
-                </button>
-              )}
-            </div>
-          )}
-
-          {/* LATEST WIRE DISPATCHES */}
-          <section
-            ref={latestWireRef}
-            id="latest-wire"
-            className="p-4 border-b border-zinc-200 dark:border-zinc-800 scroll-mt-24"
-          >
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="font-mono text-xs font-bold tracking-wider uppercase">
-                <span className="text-red-600 mr-1.5">■</span>
-                {selectedCountry !== "ALL"
-                  ? `${selectedCountry.toUpperCase()} WIRE DISPATCHES`
-                  : "LATEST WIRE DISPATCHES"}
-              </h3>
-
-              <span className="font-mono text-[10px] text-red-600 border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/50 px-2 py-0.5 font-bold">
-                ((o)) LIVE WIRE
-              </span>
-            </div>
-
-            <div className="flex items-center gap-2 overflow-x-auto pb-3 mb-3 font-mono text-[11px]">
-              {[
-                "ALL",
-                "CONFLICT",
-                "DEFENSE",
-                "DIPLOMACY",
-                "ECONOMY",
-                "ELECTIONS",
-                "SANCTIONS",
-                "GEOPOLITICS",
-                "SAVED"
-              ].map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => {
-                    setSelectedCategory(cat);
-                    const catToNav = {
-                      ALL: selectedCountry !== "ALL" ? "country-intelligence" : "latest-intelligence",
-                      CONFLICT: "conflict-tracker",
-                      DEFENSE: "defence-security",
-                      ECONOMY: "world-economy",
-                      DIPLOMACY: "diplomacy-politics",
-                      GEOPOLITICS: "geopolitical-analysis",
-                      SAVED: "saved-articles"
-                    };
-                    if (catToNav[cat]) setActiveNavId(catToNav[cat]);
-                  }}
-                  className={`px-3 py-1.5 border font-bold shrink-0 ${
-                    selectedCategory === cat
-                      ? "bg-zinc-950 dark:bg-red-600 text-white border-zinc-950 dark:border-red-600"
-                      : "bg-white dark:bg-zinc-950 text-zinc-700 dark:text-zinc-300 border-zinc-300 dark:border-zinc-700 hover:border-zinc-900"
-                  }`}
-                >
-                  {cat === "SAVED" ? `SAVED (${savedIds.length})` : cat}
-                </button>
-              ))}
-            </div>
-
-            <div className="space-y-4">
-              {filteredAll.slice(1).map((item) => {
-                const locked = item.is_exclusive && !isPro;
-                const itemSlug = generateArticleSlug(item);
-                const itemHref = `/news/${itemSlug}`;
-                const pubTime = formatPublishedTimestamp(item.published_at || item.created_at);
-
-                return (
-                  <article
-                    key={item.id}
-                    className="border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-3.5"
-                  >
-                    {item.image_url && (
-                      <Link href={itemHref} className="block overflow-hidden mb-3 group">
-                        <img
-                          src={item.image_url}
-                          alt={item.title}
-                          className="w-full h-44 object-cover border border-zinc-200 dark:border-zinc-800 group-hover:scale-[1.01] transition-transform duration-300"
-                        />
-                      </Link>
-                    )}
-
-                    <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-zinc-500 mb-1.5">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-red-600 font-bold uppercase">
-                          GEOPOLITIC.IN WIRE
+                        <span className="text-[11px] text-[#5C6E85] dark:text-[#779AB8]">
+                          GEOPOLITIC.IN Editorial Desk · {leadReadMin} min read
                         </span>
-                        {pubTime && (
-                          <>
-                            <span>|</span>
-                            <span>🕒 {pubTime}</span>
-                          </>
-                        )}
-
-                        {item.priority === "critical" && (
-                          <span className="bg-red-600 text-white px-1.5 py-0.5 font-bold">
-                            PRIORITY
-                          </span>
-                        )}
-
-                        {item.is_exclusive && (
-                          <span className="bg-red-600 text-white px-1.5 py-0.5 font-bold">
-                            PRO DOSSIER
-                          </span>
-                        )}
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => toggleSave(item.id)}
-                        className="text-xs hover:text-red-600"
-                        aria-label="Save article"
-                      >
-                        {savedIds.includes(item.id) ? "★" : "☆"}
-                      </button>
-                    </div>
-
-                    <h4 className="font-serif text-lg font-bold leading-snug mb-2">
-                      <Link
-                        href={itemHref}
-                        className="hover:text-red-600 transition-colors"
-                      >
-                        {highlightFirstWord(item.title)}
-                      </Link>
-                    </h4>
-
-                    {renderCountryBadges(item)}
-
-                    {locked ? (
-                      <div className="bg-zinc-100 dark:bg-zinc-900 border border-red-300 dark:border-red-900 p-3 my-2">
-                        <p className="text-xs text-zinc-600 dark:text-zinc-400 mb-2">
-                          Classified strategic intelligence brief reserved for GEOPOLITIC.IN PRO subscribers.
-                        </p>
-
-                        <button
-                          type="button"
-                          onClick={() => setShowProModal(true)}
-                          disabled={!paymentsEnabled}
-                          title={
-                            paymentsEnabled
-                              ? "Unlock PRO Dossier"
-                              : "PRO checkout is disabled until Razorpay credentials are configured"
-                          }
-                          className={`font-mono text-[10px] font-bold px-3 py-1.5 ${
-                            paymentsEnabled
-                              ? "bg-red-600 text-white hover:bg-red-700"
-                              : "bg-zinc-200 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 border border-zinc-300 dark:border-zinc-700 cursor-not-allowed"
-                          }`}
-                        >
-                          {paymentsEnabled
-                            ? "UNLOCK PRO DOSSIER (₹199/MO)"
-                            : "PRO CHECKOUT UNAVAILABLE"}
-                        </button>
-                      </div>
-                    ) : (
-                      <>
-                        <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed mb-2.5">
-                          {item.summary}
-                        </p>
-
-                        {expandedId === item.id &&
-                          Array.isArray(item.takeaways) &&
-                          item.takeaways.length > 0 && (
-                            <ol className="bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-3 mb-2.5 space-y-1 text-xs">
-                              {item.takeaways.map((t, i) => (
-                                <li key={i}>
-                                  <span className="font-mono font-bold text-red-600 mr-1">
-                                    0{i + 1}.
-                                  </span>
-                                  {t}
-                                </li>
-                              ))}
-                            </ol>
-                          )}
-                      </>
-                    )}
-
-                    <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] pt-2 border-t border-zinc-100 dark:border-zinc-800">
-                      <span className="bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 px-2 py-0.5 uppercase">
-                        {item.region || item.theater || "GLOBAL"} · {item.category || "GEOPOLITICS"}
-                      </span>
-
-                      <div className="flex items-center gap-3">
-                        <Link
-                          href={itemHref}
-                          className="text-red-600 font-bold hover:underline"
-                        >
-                          Read Full Report →
-                        </Link>
-
-                        <a
-                          href={`${waBase}${encodeURIComponent(
-                            `${item.title} — Read on GEOPOLITIC.IN: https://geopolitic.in${itemHref}`
-                          )}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-emerald-600 dark:text-emerald-400 font-bold"
-                        >
-                          WhatsApp
-                        </a>
-
-                        {!locked &&
-                          Array.isArray(item.takeaways) &&
-                          item.takeaways.length > 0 && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setExpandedId(
-                                  expandedId === item.id ? null : item.id
-                                )
-                              }
-                              className="text-zinc-700 dark:text-zinc-300 font-bold hover:text-red-600"
-                            >
-                              {expandedId === item.id
-                                ? "Close Brief ▲"
-                                : "Intel Brief ▼"}
-                            </button>
-                          )}
                       </div>
                     </div>
                   </article>
                 );
-              })}
-            </div>
-          </section>
+              })() : (
+                <div className="p-10 rounded-xl border border-[#D5DDE6] dark:border-[#293B50] bg-[#F4F2EC]/70 dark:bg-[#192B40] text-center space-y-3">
+                  <p className="font-serif text-xl font-bold text-[#0B1524] dark:text-[#F1F0EB]">
+                    {countryLoading
+                      ? `Loading verified ${countryLoading} dispatches...`
+                      : "No dispatches match this view"}
+                  </p>
+                  <p className="text-xs text-[#475A72] dark:text-[#B2BDCA] max-w-md mx-auto leading-relaxed">
+                    {selectedCountry !== "ALL"
+                      ? `No articles currently stored match ${selectedCountry}. Return to all countries or open the ${selectedCountry} Intelligence Hub.`
+                      : selectedCategory === "SAVED"
+                        ? "You have not bookmarked any articles yet. Click the bookmark icon on any dispatch to save it here."
+                        : "No live stories match the active filter combination. Reset filters to view the full global intelligence wire."}
+                  </p>
+                  <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+                    {selectedCountry !== "ALL" && (
+                      <Link
+                        href={`/country/${getCountrySlug(selectedCountry)}`}
+                        className="px-4 py-2 rounded-lg bg-[#E6BD72] text-[#0B1524] font-mono text-xs font-semibold hover:bg-[#F0CA84] transition-colors"
+                      >
+                        Open {selectedCountry} Hub →
+                      </Link>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleDrawerNavigate("global-overview")}
+                      className="px-4 py-2 rounded-lg bg-[#132238] dark:bg-[#0B1524] text-[#F1F0EB] border border-[#293B50] hover:border-[#E6BD72] font-mono text-xs font-semibold"
+                    >
+                      Show All Dispatches
+                    </button>
+                  </div>
+                </div>
+              )}
 
-          {/* GLOBAL THEATER COMMAND (Clickable country hotspots & participating nations) */}
+              {/* TIER 2: EDITORIAL SPOTLIGHT PAIR (VARIED VISUAL RHYTHM) */}
+              {spotlightPair.length > 0 && (
+                <section aria-label="Featured geopolitical dispatches" className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                  {spotlightPair.map((item) => {
+                    const itemHref = `/news/${generateArticleSlug(item)}`;
+                    const pubTime = formatPublishedTimestamp(item.published_at || item.created_at);
+                    const readMin = estimateReadingMinutes([item.title, item.summary]);
+                    const isSaved = savedIds.includes(item.id);
+                    const showImg = Boolean(item.image_url && !failedImages[item.id]);
+
+                    return (
+                      <article
+                        key={item.id}
+                        className="editorial-card rounded-xl border border-[#D5DDE6] dark:border-[#293B50] bg-white dark:bg-[#192B40] overflow-hidden flex flex-col justify-between"
+                      >
+                        <div>
+                          <Link
+                            href={itemHref}
+                            className="block aspect-[16/10] overflow-hidden bg-[#132238] relative"
+                          >
+                            {showImg ? (
+                              <img
+                                src={item.image_url}
+                                alt={item.title}
+                                loading="lazy"
+                                referrerPolicy="no-referrer"
+                                onError={() => markImageFailed(item.id)}
+                                className="w-full h-full object-cover"
+                              />
+                            ) : (
+                              <div className="w-full h-full bg-gradient-to-br from-[#132238] via-[#192B40] to-[#0B1524] p-5 flex flex-col justify-between">
+                                <span className="font-mono text-[10px] tracking-[0.16em] uppercase text-[#779AB8]">
+                                  {item.region || "Global"} Desk
+                                </span>
+                                <span className="font-mono text-[10px] text-[#E6BD72] uppercase tracking-widest">
+                                  GEOPOLITIC.IN BRIEF
+                                </span>
+                              </div>
+                            )}
+                          </Link>
+
+                          <div className="p-5">
+                            <div className="flex items-center justify-between gap-2 font-mono text-[10px] text-[#5C6E85] dark:text-[#B2BDCA] mb-2">
+                              <div className="flex items-center gap-1.5 min-w-0 truncate">
+                                <span className="text-[#9E762A] dark:text-[#E6BD72] font-semibold uppercase">
+                                  {item.category || "Geopolitics"}
+                                </span>
+                                <span aria-hidden="true">·</span>
+                                <span className="tabular-nums">{readMin} min read</span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => toggleSave(item.id)}
+                                aria-label={isSaved ? "Remove bookmark" : "Bookmark article"}
+                                className={`p-1 rounded transition-colors shrink-0 ${
+                                  isSaved
+                                    ? "text-[#9E762A] dark:text-[#E6BD72]"
+                                    : "text-[#779AB8] hover:text-[#0B1524] dark:hover:text-[#F1F0EB]"
+                                }`}
+                              >
+                                <Bookmark
+                                  size={14}
+                                  strokeWidth={1.75}
+                                  fill={isSaved ? "currentColor" : "none"}
+                                  aria-hidden="true"
+                                />
+                              </button>
+                            </div>
+
+                            <h3 className="font-serif text-xl font-bold leading-snug text-[#0B1524] dark:text-[#F1F0EB] mb-2.5">
+                              <Link
+                                href={itemHref}
+                                className="hover:text-[#9E762A] dark:hover:text-[#E6BD72] transition-colors"
+                              >
+                                {item.title}
+                              </Link>
+                            </h3>
+
+                            {renderCountryBadges(item)}
+
+                            <p className="text-[13px] text-[#475A72] dark:text-[#B2BDCA] leading-relaxed line-clamp-3">
+                              {item.summary}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="px-5 py-3 border-t border-[#D5DDE6] dark:border-[#293B50] flex items-center justify-between gap-2 font-mono text-[11px]">
+                          <span className="text-[#5C6E85] dark:text-[#779AB8] tabular-nums truncate">
+                            {pubTime || `${item.region || "Global"} Desk`}
+                          </span>
+                          <Link
+                            href={itemHref}
+                            className="text-[#9E762A] dark:text-[#E6BD72] font-semibold hover:underline shrink-0"
+                          >
+                            Read →
+                          </Link>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </section>
+              )}
+
+              {/* TIER 3: FILTERABLE PAGINATED INTELLIGENCE WIRE */}
+              <section ref={latestWireRef} id="latest-wire" className="scroll-mt-20">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-[#D5DDE6] dark:border-[#293B50]">
+                  <h3 className="font-serif text-xl sm:text-2xl font-bold text-[#0B1524] dark:text-[#F1F0EB]">
+                    {activeSectionHeading}
+                  </h3>
+                  <span className="font-mono text-[11px] text-[#5C6E85] dark:text-[#779AB8] tabular-nums">
+                    {filteredAll.length} {filteredAll.length === 1 ? "dispatch" : "dispatches"}
+                  </span>
+                </div>
+
+                {/* CATEGORY FILTER TABS */}
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-3 mb-5 font-mono text-[11px]">
+                  {WIRE_CATEGORIES.map((cat) => {
+                    const isSelected = selectedCategory === cat.id;
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() =>
+                          handleSelectCategory(cat.id, { resetCountry: false })
+                        }
+                        className={`px-3 py-1.5 rounded-lg border font-medium shrink-0 transition-colors whitespace-nowrap ${
+                          isSelected
+                            ? "bg-[#0B1524] dark:bg-[#E6BD72] text-[#F1F0EB] dark:text-[#0B1524] border-[#0B1524] dark:border-[#E6BD72] font-semibold"
+                            : "bg-[#F4F2EC] dark:bg-[#132238] text-[#475A72] dark:text-[#B2BDCA] border-[#D5DDE6] dark:border-[#293B50] hover:border-[#779AB8] hover:text-[#0B1524] dark:hover:text-[#F1F0EB]"
+                        }`}
+                      >
+                        {cat.id === "SAVED" ? `Saved (${savedIds.length})` : cat.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* COMPACT HORIZONTAL WIRE CARDS */}
+                {visibleWire.length > 0 && (
+                  <div className="space-y-4">
+                    {visibleWire.map((item) => {
+                      const locked = item.is_exclusive && !isPro;
+                      const itemSlug = generateArticleSlug(item);
+                      const itemHref = `/news/${itemSlug}`;
+                      const pubTime = formatPublishedTimestamp(
+                        item.published_at || item.created_at
+                      );
+                      const recency = getRecencyTier(
+                        item.published_at || item.created_at
+                      );
+                      const readMin = estimateReadingMinutes([item.title, item.summary]);
+                      const isSaved = savedIds.includes(item.id);
+                      const showImg = Boolean(item.image_url && !failedImages[item.id]);
+
+                      return (
+                        <article
+                          key={item.id}
+                          className="editorial-card rounded-xl border border-[#D5DDE6] dark:border-[#293B50] bg-white dark:bg-[#192B40] p-4 sm:p-5"
+                        >
+                          <div className="flex flex-col sm:flex-row gap-4 sm:gap-5">
+                            {showImg && (
+                              <Link
+                                href={itemHref}
+                                className="sm:w-48 sm:h-36 h-48 shrink-0 block overflow-hidden rounded-lg border border-[#D5DDE6] dark:border-[#293B50] bg-[#132238]"
+                              >
+                                <img
+                                  src={item.image_url}
+                                  alt={item.title}
+                                  loading="lazy"
+                                  referrerPolicy="no-referrer"
+                                  onError={() => markImageFailed(item.id)}
+                                  className="w-full h-full object-cover"
+                                />
+                              </Link>
+                            )}
+
+                            <div className="flex-1 min-w-0 flex flex-col justify-between">
+                              <div>
+                                <div className="flex items-center justify-between gap-2 font-mono text-[11px] text-[#5C6E85] dark:text-[#B2BDCA] mb-2">
+                                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
+                                    {recency && (
+                                      <>
+                                        <span className={`uppercase tracking-wider ${recency.tone}`}>
+                                          {recency.label}
+                                        </span>
+                                        <span aria-hidden="true">·</span>
+                                      </>
+                                    )}
+                                    <span className="text-[#3B6282] dark:text-[#779AB8] font-semibold uppercase tracking-wider">
+                                      {item.category || "Geopolitics"}
+                                    </span>
+                                    <span aria-hidden="true">·</span>
+                                    <span className="tabular-nums">{readMin} min read</span>
+                                    {pubTime && (
+                                      <>
+                                        <span aria-hidden="true">·</span>
+                                        <span className="tabular-nums">{pubTime}</span>
+                                      </>
+                                    )}
+                                  </div>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleSave(item.id)}
+                                    aria-label={isSaved ? "Remove bookmark" : "Bookmark article"}
+                                    className={`p-1.5 rounded-md shrink-0 transition-colors ${
+                                      isSaved
+                                        ? "text-[#9E762A] dark:text-[#E6BD72] bg-[#E6BD72]/15"
+                                        : "text-[#779AB8] hover:text-[#0B1524] dark:hover:text-[#F1F0EB]"
+                                    }`}
+                                  >
+                                    <Bookmark
+                                      size={14}
+                                      strokeWidth={1.75}
+                                      fill={isSaved ? "currentColor" : "none"}
+                                      aria-hidden="true"
+                                    />
+                                  </button>
+                                </div>
+
+                                <h4 className="font-serif text-lg sm:text-[19px] font-bold leading-snug text-[#0B1524] dark:text-[#F1F0EB] mb-2.5">
+                                  <Link
+                                    href={itemHref}
+                                    className="hover:text-[#9E762A] dark:hover:text-[#E6BD72] transition-colors"
+                                  >
+                                    {item.title}
+                                  </Link>
+                                </h4>
+
+                                {renderCountryBadges(item)}
+
+                                {locked ? (
+                                  <div className="bg-[#F4F2EC] dark:bg-[#132238] border border-[#E6BD72]/40 rounded-lg p-3.5 my-2.5">
+                                    <p className="text-xs text-[#475A72] dark:text-[#B2BDCA] mb-2.5">
+                                      Strategic intelligence dossier reserved for GEOPOLITIC.IN PRO &amp; ELITE subscribers.
+                                    </p>
+                                    <button
+                                      type="button"
+                                      onClick={() => setShowProModal(true)}
+                                      disabled={!paymentsEnabled}
+                                      className={`font-mono text-[10px] font-bold px-3 py-1.5 rounded-md ${
+                                        paymentsEnabled
+                                          ? "bg-[#E6BD72] text-[#0B1524] hover:bg-[#F0CA84]"
+                                          : "bg-[#EBF0F5] dark:bg-[#0B1524] text-[#779AB8] border border-[#D5DDE6] dark:border-[#293B50] cursor-not-allowed"
+                                      }`}
+                                    >
+                                      {paymentsEnabled
+                                        ? "UNLOCK PRO DOSSIER"
+                                        : "PRO CHECKOUT UNAVAILABLE"}
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <>
+                                    <p className="text-[13.5px] text-[#475A72] dark:text-[#B2BDCA] leading-relaxed mb-3.5">
+                                      {item.summary}
+                                    </p>
+
+                                    {expandedId === item.id &&
+                                      Array.isArray(item.takeaways) &&
+                                      item.takeaways.length > 0 && (
+                                        <ol className="bg-[#F4F2EC] dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] rounded-lg p-3.5 mb-3.5 space-y-1.5 text-xs text-[#0B1524] dark:text-[#F1F0EB]">
+                                          {item.takeaways.map((t, i) => (
+                                            <li key={i} className="flex items-start gap-2">
+                                              <span className="font-mono font-semibold text-[#9E762A] dark:text-[#E6BD72] shrink-0">
+                                                0{i + 1}.
+                                              </span>
+                                              <span>{t}</span>
+                                            </li>
+                                          ))}
+                                        </ol>
+                                      )}
+                                  </>
+                                )}
+                              </div>
+
+                              <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] pt-3 border-t border-[#D5DDE6] dark:border-[#293B50]">
+                                <span className="text-[#5C6E85] dark:text-[#779AB8]">
+                                  {item.region || "Global"} Desk
+                                </span>
+
+                                <div className="flex items-center gap-3.5">
+                                  <Link
+                                    href={itemHref}
+                                    className="text-[#9E762A] dark:text-[#E6BD72] font-semibold hover:underline"
+                                  >
+                                    Read Full Report →
+                                  </Link>
+
+                                  <a
+                                    href={`${waBase}${encodeURIComponent(
+                                      `${item.title} — Read on GEOPOLITIC.IN: https://geopolitic.in${itemHref}`
+                                    )}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-[#5C6E85] dark:text-[#779AB8] hover:text-[#0B1524] dark:hover:text-[#F1F0EB]"
+                                  >
+                                    Share
+                                  </a>
+
+                                  {!locked &&
+                                    Array.isArray(item.takeaways) &&
+                                    item.takeaways.length > 0 && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setExpandedId(
+                                            expandedId === item.id ? null : item.id
+                                          )
+                                        }
+                                        className="text-[#3B6282] dark:text-[#B2BDCA] font-semibold hover:text-[#9E762A] dark:hover:text-[#E6BD72]"
+                                      >
+                                        {expandedId === item.id ? "Close ▲" : "Brief ▼"}
+                                      </button>
+                                    )}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        </article>
+                      );
+                    })}
+
+                    {/* PAGINATION / LOAD MORE */}
+                    {wireList.length > visibleCount && (
+                      <div className="pt-4 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-[#D5DDE6] dark:border-[#293B50]">
+                        <span className="font-mono text-xs text-[#5C6E85] dark:text-[#779AB8] tabular-nums">
+                          Showing {visibleWire.length + spotlightPair.length + 1} of {filteredAll.length} dispatches
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
+                          className="px-5 py-2.5 rounded-lg border border-[#D5DDE6] dark:border-[#293B50] bg-[#F4F2EC] dark:bg-[#192B40] hover:border-[#9E762A] dark:hover:border-[#E6BD72] font-mono text-xs font-semibold text-[#0B1524] dark:text-[#F1F0EB] transition-colors"
+                        >
+                          Load More Dispatches ({wireList.length - visibleCount} remaining)
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </section>
+            </main>
+
+            {/* RIGHT 4 COLS: COUNTRY HUBS, REGIONAL ACTIVITY BARS & SPOTLIGHTS */}
+            <aside className="lg:col-span-4 space-y-6">
+              {/* COUNTRY INTELLIGENCE HUBS */}
+              <div className="p-5 rounded-xl border border-[#D5DDE6] dark:border-[#293B50] bg-[#F4F2EC]/60 dark:bg-[#132238]">
+                <div className="flex items-center justify-between gap-2 pb-3 mb-3.5 border-b border-[#D5DDE6] dark:border-[#293B50]">
+                  <h3 className="font-mono text-[11px] font-bold tracking-[0.14em] uppercase text-[#0B1524] dark:text-[#F1F0EB]">
+                    Country Intelligence Hubs
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setCountryDirectoryOpen(true)}
+                    className="font-mono text-[10px] font-semibold text-[#9E762A] dark:text-[#E6BD72] hover:underline"
+                  >
+                    All {orderedCountries.length}
+                  </button>
+                </div>
+
+                <div className="space-y-2">
+                  {topActiveCountries.map(({ name, profile, count }) => (
+                    <Link
+                      key={name}
+                      href={`/country/${profile?.slug || getCountrySlug(name)}`}
+                      className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg border border-[#D5DDE6] dark:border-[#293B50] bg-white dark:bg-[#192B40] hover:border-[#9E762A] dark:hover:border-[#E6BD72] transition-colors group"
+                    >
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <span className="text-base leading-none shrink-0">
+                          {profile?.flag || "🌐"}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block text-xs font-semibold text-[#0B1524] dark:text-[#F1F0EB] group-hover:text-[#9E762A] dark:group-hover:text-[#E6BD72] truncate">
+                            {name}
+                          </span>
+                          <span className="block font-mono text-[10px] text-[#5C6E85] dark:text-[#779AB8] truncate">
+                            {profile?.region || "Global"}
+                          </span>
+                        </span>
+                      </span>
+                      <span className="inline-flex items-center gap-1 font-mono text-[10px] text-[#5C6E85] dark:text-[#B2BDCA] tabular-nums shrink-0">
+                        {count}
+                        <ArrowUpRight size={12} strokeWidth={1.75} aria-hidden="true" className="text-[#779AB8] group-hover:text-[#E6BD72]" />
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+
+              {/* REGIONAL DESKS & DISPATCH INTENSITY BARS */}
+              <div className="p-5 rounded-xl border border-[#D5DDE6] dark:border-[#293B50] bg-[#F4F2EC]/60 dark:bg-[#132238]">
+                <div className="flex items-center justify-between gap-2 pb-3 mb-3.5 border-b border-[#D5DDE6] dark:border-[#293B50]">
+                  <h3 className="font-mono text-[11px] font-bold tracking-[0.14em] uppercase text-[#0B1524] dark:text-[#F1F0EB]">
+                    Regional Activity
+                  </h3>
+                  <span className="font-mono text-[10px] text-[#5C6E85] dark:text-[#779AB8]">
+                    Live wire
+                  </span>
+                </div>
+                <div className="space-y-2.5">
+                  {regionalActivity.map(({ region, count, pct }) => {
+                    const isSelected = selectedRegion === region;
+                    return (
+                      <button
+                        key={region}
+                        type="button"
+                        onClick={() => handleSelectRegion(region)}
+                        className={`w-full p-2.5 rounded-lg border text-left transition-colors ${
+                          isSelected
+                            ? "bg-[#0B1524] dark:bg-[#192B40] border-[#9E762A] dark:border-[#E6BD72]"
+                            : "bg-white dark:bg-[#192B40]/65 border-[#D5DDE6] dark:border-[#293B50] hover:border-[#779AB8]"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between font-mono text-[11px] mb-1.5">
+                          <span
+                            className={`font-semibold ${
+                              isSelected
+                                ? "text-[#E6BD72]"
+                                : "text-[#0B1524] dark:text-[#F1F0EB]"
+                            }`}
+                          >
+                            {region}
+                          </span>
+                          <span className="tabular-nums text-[10px] text-[#5C6E85] dark:text-[#B2BDCA]">
+                            {count}
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full rounded-full bg-[#EBF0F5] dark:bg-[#0B1524] overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all duration-300 ${
+                              isSelected ? "bg-[#E6BD72]" : "bg-[#779AB8]"
+                            }`}
+                            style={{ width: `${Math.max(8, pct)}%` }}
+                          />
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* GOVT EXAM ESSENTIALS SPOTLIGHT */}
+              <div className="p-5 rounded-xl border border-[#293B50] bg-[#132238] text-[#F1F0EB]">
+                <p className="font-mono text-[10px] tracking-[0.16em] text-[#E6BD72] uppercase mb-1.5 font-semibold">
+                  UPSC · SSC · CDS · NDA · CAPF
+                </p>
+                <h3 className="font-serif text-xl font-bold text-[#F1F0EB] mb-2">
+                  Govt Exam Essentials
+                </h3>
+                <p className="text-xs text-[#B2BDCA] leading-relaxed mb-4">
+                  Structured daily current affairs, bilateral relations notes, international organizations, and interactive MCQ practice quizzes.
+                </p>
+                <Link
+                  href="/exam-essentials"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#E6BD72] text-[#0B1524] hover:bg-[#F0CA84] font-mono text-xs font-bold transition-colors"
+                >
+                  Open Exam Essentials →
+                </Link>
+              </div>
+
+              {/* EXECUTIVE BRIEF & OPTIONAL PRO */}
+              <div className="p-5 rounded-xl border border-[#D5DDE6] dark:border-[#293B50] bg-[#F4F2EC]/60 dark:bg-[#192B40]">
+                <p className="font-mono text-[10px] font-semibold tracking-[0.16em] text-[#9E762A] dark:text-[#E6BD72] uppercase mb-1.5">
+                  GEOPOLITIC.IN BRIEF
+                </p>
+                <h3 className="font-serif text-xl font-bold text-[#0B1524] dark:text-[#F1F0EB] mb-1.5">
+                  Strategic Clarity Daily
+                </h3>
+                <p className="text-xs text-[#475A72] dark:text-[#B2BDCA] leading-relaxed mb-4">
+                  Multi-source geopolitical briefs covering defence, diplomacy, sanctions, and regional flashpoints.
+                </p>
+                <div className="flex flex-col gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowProModal(true)}
+                    className="w-full font-mono text-[11px] font-bold px-4 py-2.5 rounded-lg transition-colors bg-[#0B1524] dark:bg-[#E6BD72] hover:bg-[#132238] dark:hover:bg-[#F0CA84] text-[#F1F0EB] dark:text-[#0B1524]"
+                  >
+                    {subscriptionTier === "ELITE"
+                      ? "★ ELITE Membership Active"
+                      : subscriptionTier === "PRO"
+                        ? "★ PRO Active · Upgrade to ELITE"
+                        : "Explore Free / Pro / Elite Plans"}
+                  </button>
+
+                  {!subscribed ? (
+                    <button
+                      type="button"
+                      onClick={() => setSubscribed(true)}
+                      className="w-full bg-white dark:bg-[#132238] text-[#0B1524] dark:text-[#F1F0EB] border border-[#D5DDE6] dark:border-[#293B50] hover:border-[#9E762A] dark:hover:border-[#E6BD72] font-mono text-[11px] font-semibold px-4 py-2.5 rounded-lg transition-colors"
+                    >
+                      Subscribe to 06:00 IST Brief
+                    </button>
+                  ) : (
+                    <p className="font-mono text-[11px] text-[#9E762A] dark:text-[#E6BD72] text-center py-1">
+                      06:00 IST Brief preference saved.
+                    </p>
+                  )}
+                </div>
+              </div>
+            </aside>
+          </div>
+
+          {/* GLOBAL THEATER COMMAND (RESTRAINED CARTOGRAPHIC INTERACTIVE WORLD MAP) */}
           <section
             ref={mapSectionRef}
             id="theater-command"
-            className="p-4 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 scroll-mt-24"
+            className="px-4 sm:px-6 lg:px-8 py-8 border-b border-[#D5DDE6] dark:border-[#293B50] bg-[#F4F2EC]/60 dark:bg-[#132238]/65 scroll-mt-16"
           >
-            <p className="font-mono text-[10px] font-bold text-red-600 uppercase mb-1">
-              ((o)) GLOBAL THEATER COMMAND
-            </p>
-
-            <h3 className="font-serif text-2xl font-bold mb-1">
-              Interactive Flashpoints &amp; Strategic Chokepoints
-            </h3>
-
-            <div className="flex flex-wrap gap-2 my-3 font-mono text-[11px]">
-              {["All", "Countries", "Chokepoints", "Frontlines"].map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => setHotspotFilter(tab)}
-                  className={`px-3 py-1.5 border font-bold transition ${
-                    hotspotFilter === tab
-                      ? "bg-zinc-950 dark:bg-red-600 text-white border-zinc-950 dark:border-red-600"
-                      : "bg-white dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 border-zinc-300 dark:border-zinc-700 hover:border-red-600"
-                  }`}
-                >
-                  {tab === "All"
-                    ? `All Layers`
-                    : tab === "Countries"
-                    ? `Countries (${mapCountryPins.length})`
-                    : tab}
-                </button>
-              ))}
-            </div>
-
-            <div className="relative w-full h-60 sm:h-64 bg-zinc-200/70 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 overflow-hidden mb-3">
-              {/* Subtle Cartographic Coordinate Grid */}
-              <div
-                className="absolute inset-0 opacity-25 pointer-events-none"
-                style={{
-                  backgroundImage:
-                    "linear-gradient(to right, #71717a 1px, transparent 1px), linear-gradient(to bottom, #71717a 1px, transparent 1px)",
-                  backgroundSize: "24px 24px"
-                }}
-              />
-
-              {/* Clean Simplified World Landmass Silhouette */}
-              <svg
-                viewBox="0 0 1000 500"
-                preserveAspectRatio="none"
-                aria-hidden="true"
-                className="absolute inset-0 w-full h-full text-zinc-400/35 dark:text-zinc-700/50 pointer-events-none"
-              >
-                {/* North America */}
-                <path fill="currentColor" d="M75,85 L175,65 L285,80 L300,145 L255,215 L195,245 L170,275 L130,240 L105,175 L70,135 Z" />
-                {/* South America */}
-                <path fill="currentColor" d="M255,275 L325,280 L375,335 L350,415 L305,465 L275,445 L265,365 L240,315 Z" />
-                {/* Europe */}
-                <path fill="currentColor" d="M445,105 L535,95 L575,130 L565,185 L515,200 L460,195 L440,155 Z" />
-                {/* Africa */}
-                <path fill="currentColor" d="M455,215 L555,215 L605,275 L575,375 L525,420 L485,390 L465,310 L435,260 Z" />
-                {/* Eurasia / Asia */}
-                <path fill="currentColor" d="M560,80 L765,75 L885,115 L895,185 L840,245 L775,275 L710,305 L665,280 L635,235 L580,225 L560,170 Z" />
-                {/* Maritime SE Asia */}
-                <path fill="currentColor" d="M745,295 L825,305 L845,330 L775,335 L735,315 Z" />
-                {/* Australia */}
-                <path fill="currentColor" d="M780,350 L870,345 L895,405 L855,445 L785,430 L765,390 Z" />
-              </svg>
-
-              {/* Clickable World Map Country Nodes */}
-              {(hotspotFilter === "All" || hotspotFilter === "Countries") &&
-                mapCountryPins.map((pin) => {
-                  const isActiveCountry = selectedCountry === pin.name;
-                  return (
-                    <button
-                      key={pin.code}
-                      type="button"
-                      onClick={(e) => openCountryPopup(pin.name, e)}
-                      style={{
-                        left: `${pin.mapPos.x}%`,
-                        top: `${pin.mapPos.y}%`
-                      }}
-                      title={`${pin.name} — Click for Country Intelligence, Latest News, or Profile`}
-                      className={`absolute -translate-x-1/2 -translate-y-1/2 z-10 inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-mono text-[9px] font-semibold border transition-all duration-150 hover:scale-105 hover:z-30 cursor-pointer ${
-                        isActiveCountry
-                          ? "bg-red-600 text-white border-red-700 shadow-sm z-20"
-                          : "bg-white/90 dark:bg-zinc-950/90 text-zinc-900 dark:text-zinc-100 border-zinc-400/70 dark:border-zinc-700 hover:border-red-600 hover:text-red-600 dark:hover:border-sky-400 dark:hover:text-sky-300"
-                      }`}
-                    >
-                      <span className="leading-none">{pin.flag}</span>
-                      <span className="whitespace-nowrap">
-                        {hotspotFilter === "Countries" ? pin.name : pin.iso2}
-                      </span>
-                    </button>
-                  );
-                })}
-
-              {/* Strategic Flashpoint Markers */}
-              {hotspotFilter !== "Countries" &&
-                visibleSpots.map((spot) => (
-                  <button
-                    key={spot.id}
-                    type="button"
-                    onClick={() => setActiveSpot(spot)}
-                    style={{
-                      left: `${spot.x}%`,
-                      top: `${spot.y}%`
-                    }}
-                    className="absolute -translate-x-1/2 -translate-y-1/2 z-20 flex items-center gap-1"
-                  >
-                    <span
-                      className={`w-3 h-3 rounded-full relative border-2 border-white ${
-                        activeSpot.id === spot.id ? "bg-red-600" : "bg-zinc-900"
-                      }`}
-                    />
-
-                    <span className="bg-zinc-950/90 text-white font-mono text-[9px] font-bold px-1.5 py-0.5 border border-white/20 whitespace-nowrap">
-                      {spot.name.split("&")[0]}
-                    </span>
-                  </button>
-                ))}
-            </div>
-
-            <div className="bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 p-4">
-              <div className="flex items-center justify-between gap-2 mb-2">
-                <span className="font-mono text-[10px] text-zinc-500 uppercase">
-                  THEATER SITUATION REPORT · CLICK ANY COUNTRY FOR INTELLIGENCE
-                </span>
-
-                <span className="font-mono text-[10px] font-bold text-red-600 border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950 px-2 py-0.5">
-                  {activeSpot.status}
-                </span>
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-5">
+              <div>
+                <p className="font-mono text-[10px] font-semibold text-[#9E762A] dark:text-[#E6BD72] uppercase tracking-[0.18em] mb-1">
+                  GLOBAL THEATER COMMAND
+                </p>
+                <h3 className="font-serif text-2xl sm:text-3xl font-bold text-[#0B1524] dark:text-[#F1F0EB]">
+                  Interactive World Map &amp; Strategic Flashpoints
+                </h3>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                <h4 className="font-serif text-xl font-bold">{activeSpot.name}</h4>
+              <div className="flex flex-wrap gap-1.5 font-mono text-[11px]">
+                {["All", "Countries", "Chokepoints", "Frontlines"].map((tab) => (
+                  <button
+                    key={tab}
+                    type="button"
+                    onClick={() => setHotspotFilter(tab)}
+                    className={`px-3 py-1.5 rounded-lg border font-semibold transition-colors ${
+                      hotspotFilter === tab
+                        ? "bg-[#0B1524] dark:bg-[#E6BD72] text-[#F1F0EB] dark:text-[#0B1524] border-[#0B1524] dark:border-[#E6BD72]"
+                        : "bg-white dark:bg-[#192B40] text-[#475A72] dark:text-[#B2BDCA] border-[#D5DDE6] dark:border-[#293B50] hover:border-[#779AB8]"
+                    }`}
+                  >
+                    {tab === "All"
+                      ? "All Layers"
+                      : tab === "Countries"
+                        ? `Countries (${mapCountryPins.length})`
+                        : tab}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+              <div className="lg:col-span-8 relative w-full h-72 sm:h-80 lg:h-[360px] bg-[#0D1A2D] border border-[#293B50] rounded-xl overflow-hidden shadow-card">
+                <div
+                  className="absolute inset-0 opacity-30 pointer-events-none"
+                  style={{
+                    backgroundImage:
+                      "linear-gradient(to right, #293B50 1px, transparent 1px), linear-gradient(to bottom, #293B50 1px, transparent 1px)",
+                    backgroundSize: "28px 28px"
+                  }}
+                />
+
+                <svg
+                  viewBox="0 0 1000 500"
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                  className="absolute inset-0 w-full h-full text-[#1F3552] pointer-events-none"
+                >
+                  <path fill="currentColor" stroke="#2D4666" strokeWidth="1" d="M75,85 L175,65 L285,80 L300,145 L255,215 L195,245 L170,275 L130,240 L105,175 L70,135 Z" />
+                  <path fill="currentColor" stroke="#2D4666" strokeWidth="1" d="M255,275 L325,280 L375,335 L350,415 L305,465 L275,445 L265,365 L240,315 Z" />
+                  <path fill="currentColor" stroke="#2D4666" strokeWidth="1" d="M445,105 L535,95 L575,130 L565,185 L515,200 L460,195 L440,155 Z" />
+                  <path fill="currentColor" stroke="#2D4666" strokeWidth="1" d="M455,215 L555,215 L605,275 L575,375 L525,420 L485,390 L465,310 L435,260 Z" />
+                  <path fill="currentColor" stroke="#2D4666" strokeWidth="1" d="M560,80 L765,75 L885,115 L895,185 L840,245 L775,275 L710,305 L665,280 L635,235 L580,225 L560,170 Z" />
+                  <path fill="currentColor" stroke="#2D4666" strokeWidth="1" d="M745,295 L825,305 L845,330 L775,335 L735,315 Z" />
+                  <path fill="currentColor" stroke="#2D4666" strokeWidth="1" d="M780,350 L870,345 L895,405 L855,445 L785,430 L765,390 Z" />
+                </svg>
+
+                {(hotspotFilter === "All" || hotspotFilter === "Countries") &&
+                  mapCountryPins.map((pin) => {
+                    const isActiveCountry = selectedCountry === pin.name;
+                    return (
+                      <button
+                        key={pin.code}
+                        type="button"
+                        onClick={(e) => openCountryPopup(pin.name, e)}
+                        style={{
+                          left: `${pin.mapPos.x}%`,
+                          top: `${pin.mapPos.y}%`
+                        }}
+                        title={`${pin.name} — Click for Country Intelligence, Latest News, or Profile`}
+                        className={`absolute -translate-x-1/2 -translate-y-1/2 z-10 inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-mono text-[9px] font-semibold border transition-all duration-150 hover:scale-105 hover:z-30 cursor-pointer ${
+                          isActiveCountry
+                            ? "bg-[#E6BD72] text-[#0B1524] border-[#E6BD72] shadow-sm z-20"
+                            : "bg-[#132238]/95 text-[#F1F0EB] border-[#293B50] hover:border-[#E6BD72] hover:text-[#E6BD72]"
+                        }`}
+                      >
+                        <span className="leading-none">{pin.flag}</span>
+                        <span className="whitespace-nowrap">
+                          {hotspotFilter === "Countries" ? pin.name : pin.iso2}
+                        </span>
+                      </button>
+                    );
+                  })}
+
+                {hotspotFilter !== "Countries" &&
+                  visibleSpots.map((spot) => (
+                    <button
+                      key={spot.id}
+                      type="button"
+                      onClick={() => setActiveSpot(spot)}
+                      style={{
+                        left: `${spot.x}%`,
+                        top: `${spot.y}%`
+                      }}
+                      className="absolute -translate-x-1/2 -translate-y-1/2 z-20 flex items-center gap-1"
+                    >
+                      <span
+                        className={`w-3 h-3 rounded-full relative border-2 border-[#0B1524] ${
+                          activeSpot.id === spot.id ? "bg-[#E6BD72]" : "bg-[#779AB8]"
+                        }`}
+                      />
+                      <span
+                        className={`font-mono text-[9px] font-semibold px-1.5 py-0.5 rounded border whitespace-nowrap ${
+                          activeSpot.id === spot.id
+                            ? "bg-[#E6BD72] text-[#0B1524] border-[#E6BD72]"
+                            : "bg-[#0B1524]/90 text-[#F1F0EB] border-[#293B50]"
+                        }`}
+                      >
+                        {spot.name.split("&")[0]}
+                      </span>
+                    </button>
+                  ))}
+              </div>
+
+              <div className="lg:col-span-4 bg-white dark:bg-[#192B40] border border-[#D5DDE6] dark:border-[#293B50] rounded-xl p-5 flex flex-col justify-between shadow-card">
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-2.5">
+                    <span className="font-mono text-[10px] text-[#5C6E85] dark:text-[#779AB8] uppercase tracking-[0.14em]">
+                      THEATER REPORT
+                    </span>
+                    <span className="font-mono text-[10px] font-bold text-[#9E762A] dark:text-[#E6BD72] uppercase tracking-wider">
+                      {activeSpot.status}
+                    </span>
+                  </div>
+
+                  <h4 className="font-serif text-xl font-bold text-[#0B1524] dark:text-[#F1F0EB] mb-2">
+                    {activeSpot.name}
+                  </h4>
+
+                  <p className="text-[13px] text-[#475A72] dark:text-[#B2BDCA] leading-relaxed mb-4">
+                    {activeSpot.importance}
+                  </p>
+
+                  <div className="flex flex-wrap gap-1.5 mb-4">
+                    {activeSpot.parties.map((party) => (
+                      <button
+                        key={party.label}
+                        type="button"
+                        onClick={(e) => openCountryPopup(party.country, e)}
+                        className="font-mono text-[10px] bg-[#F4F2EC] dark:bg-[#132238] hover:border-[#E6BD72] hover:text-[#9E762A] dark:hover:text-[#E6BD72] text-[#0B1524] dark:text-[#F1F0EB] border border-[#D5DDE6] dark:border-[#293B50] rounded-md px-2.5 py-1 transition-colors cursor-pointer"
+                      >
+                        {party.label} ↗
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="bg-[#F4F2EC] dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] rounded-lg p-3.5">
+                    <p className="font-mono text-[10px] font-semibold text-[#9E762A] dark:text-[#E6BD72] uppercase tracking-wider mb-1">
+                      MONITORED ACTIVITY
+                    </p>
+                    <p className="text-xs text-[#475A72] dark:text-[#B2BDCA] leading-relaxed">
+                      {activeSpot.incident}
+                    </p>
+                  </div>
+                </div>
+
                 <button
                   type="button"
                   onClick={(e) => openCountryPopup(activeSpot.country, e)}
-                  className="font-mono text-[10px] font-bold text-red-600 hover:underline"
+                  className="mt-4 pt-3.5 border-t border-[#D5DDE6] dark:border-[#293B50] text-left font-mono text-xs font-semibold text-[#9E762A] dark:text-[#E6BD72] hover:underline"
                 >
-                  {activeSpot.country} Intelligence &amp; News →
+                  Open {activeSpot.country} Intelligence &amp; News →
                 </button>
               </div>
-
-              <p className="text-xs text-zinc-700 dark:text-zinc-300 mb-3">
-                {activeSpot.importance}
-              </p>
-
-              <div className="flex flex-wrap gap-1.5 mb-3">
-                {activeSpot.parties.map((party) => (
-                  <button
-                    key={party.label}
-                    type="button"
-                    onClick={(e) => openCountryPopup(party.country, e)}
-                    className="font-mono text-[10px] bg-zinc-100 dark:bg-zinc-800 hover:bg-red-600 hover:text-white border border-zinc-300 dark:border-zinc-700 hover:border-red-600 px-2 py-0.5 transition cursor-pointer"
-                    title={`Open Country Intelligence options for ${party.country}`}
-                  >
-                    {party.label} ↗
-                  </button>
-                ))}
-              </div>
-
-              <div className="bg-red-50/70 dark:bg-red-950/30 border border-red-200 dark:border-red-900 p-3">
-                <p className="font-mono text-[10px] font-bold text-red-600 uppercase mb-1">
-                  LAST LOGGED INCIDENT
-                </p>
-
-                <p className="text-xs text-zinc-800 dark:text-zinc-200">
-                  {activeSpot.incident}
-                </p>
-              </div>
             </div>
           </section>
 
-          {/* DEFENSE & STRATEGIC AFFAIRS */}
-          <section
-            ref={defenseSectionRef}
-            id="defense-section"
-            className="p-4 border-b border-zinc-200 dark:border-zinc-800 scroll-mt-24"
-          >
-            <p className="font-mono text-[10px] font-bold text-red-600 uppercase mb-1">
-              ◯ DEFENSE &amp; STRATEGIC AFFAIRS
+          {/* EDITORIAL FOOTER (CLICKABLE GLOBAL BUREAUS + PUBLICATION LINKS) */}
+          <footer className="px-4 sm:px-6 lg:px-8 py-8 bg-white dark:bg-[#0B1524]">
+            <p className="font-mono text-[10px] font-semibold text-[#5C6E85] dark:text-[#779AB8] uppercase tracking-[0.18em] mb-4">
+              GEOPOLITIC.IN GLOBAL INTELLIGENCE BUREAUS
             </p>
 
-            <h3 className="font-serif text-2xl font-bold mb-3">
-              Military &amp; Defense Intelligence
-            </h3>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="border border-zinc-200 dark:border-zinc-800 p-3.5 bg-zinc-50/50 dark:bg-zinc-950">
-                <p className="font-mono text-[10px] text-zinc-500 uppercase mb-1">
-                  GLOBAL MILITARY OUTLAYS
-                </p>
-
-                <p className="font-serif text-2xl font-bold">$2.44 Trillion</p>
-
-                <p className="font-mono text-[11px] text-red-600 font-bold mt-1">
-                  +6.8% YoY
-                </p>
-              </div>
-
-              <div className="border border-zinc-200 dark:border-zinc-800 p-3.5 bg-zinc-50/50 dark:bg-zinc-950">
-                <p className="font-mono text-[10px] text-zinc-500 uppercase mb-1">
-                  ACTIVE CARRIER PATROLS
-                </p>
-
-                <p className="font-serif text-2xl font-bold">11 Strike Groups</p>
-
-                <p className="font-mono text-[11px] text-red-600 font-bold mt-1">
-                  Indo-Pacific / Med
-                </p>
-              </div>
-            </div>
-          </section>
-
-          {/* EXECUTIVE BRIEF */}
-          <section className="p-5 border-b border-zinc-200 dark:border-zinc-800 text-center bg-zinc-50 dark:bg-zinc-950">
-            <p className="font-mono text-[10px] font-bold text-red-600 uppercase mb-2">
-              ■ GEOPOLITIC.IN EXECUTIVE BRIEF
-            </p>
-
-            <h3 className="font-serif text-2xl sm:text-3xl font-bold mb-2">
-              Strategic Clarity Before the Markets Open.
-            </h3>
-
-            <p className="text-xs text-zinc-600 dark:text-zinc-400 max-w-md mx-auto mb-4">
-              Unlock classified military dossiers, BRICS deep-dive synthesis, and daily 06:00 IST intelligence briefs.
-            </p>
-
-            <div className="flex flex-wrap justify-center gap-2">
-              <button
-                type="button"
-                onClick={() => setShowProModal(true)}
-                disabled={!paymentsEnabled && !isPro}
-                title={
-                  isPro
-                    ? "PRO Membership Active"
-                    : paymentsEnabled
-                    ? "Unlock PRO Dossiers"
-                    : "PRO checkout is currently disabled until a site owner configures Razorpay credentials"
-                }
-                className={`font-mono text-xs font-bold px-5 py-2.5 ${
-                  isPro || paymentsEnabled
-                    ? "bg-red-600 text-white hover:bg-red-700"
-                    : "bg-zinc-200 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 border border-zinc-300 dark:border-zinc-700 cursor-not-allowed"
-                }`}
-              >
-                {isPro
-                  ? "★ PRO MEMBERSHIP ACTIVE"
-                  : paymentsEnabled
-                  ? "UNLOCK PRO DOSSIERS — ₹199/MO"
-                  : "PRO CHECKOUT UNAVAILABLE"}
-              </button>
-
-              {!subscribed && (
-                <button
-                  type="button"
-                  onClick={() => setSubscribed(true)}
-                  className="bg-zinc-950 text-white font-mono text-xs font-bold px-5 py-2.5"
-                >
-                  FREE 06:00 IST BRIEF
-                </button>
-              )}
-            </div>
-          </section>
-
-          {/* FOOTER (Clickable country bureaus) */}
-          <footer className="p-5 bg-white dark:bg-zinc-900">
-            <p className="font-mono text-[10px] font-bold text-zinc-500 uppercase mb-3">
-              🌐 GEOPOLITIC.IN GLOBAL INTELLIGENCE BUREAUS
-            </p>
-
-            <div className="grid grid-cols-2 gap-3 mb-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 mb-8">
               {BUREAUS.map((bureau) => (
                 <button
                   key={bureau.city}
                   type="button"
                   onClick={(e) => openCountryPopup(bureau.country, e)}
-                  className="border-l-2 border-red-600 pl-2.5 text-left hover:bg-zinc-50 dark:hover:bg-zinc-800/60 py-1 transition cursor-pointer"
-                  title={`Open Country Intelligence options for ${bureau.country}`}
+                  className="p-3.5 rounded-xl border border-[#D5DDE6] dark:border-[#293B50] bg-[#F4F2EC]/40 dark:bg-[#132238]/70 text-left hover:border-[#9E762A] dark:hover:border-[#E6BD72] transition-colors cursor-pointer group"
                 >
-                  <p className="font-mono text-xs font-bold flex items-center justify-between pr-1">
+                  <p className="font-mono text-xs font-bold flex items-center justify-between text-[#0B1524] dark:text-[#F1F0EB]">
                     <span>{bureau.city}</span>
-                    <span className="text-[10px] text-red-600">→</span>
+                    <span className="text-[11px] text-[#779AB8] group-hover:text-[#E6BD72]">→</span>
                   </p>
-
-                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                  <p className="text-[11.5px] text-[#5C6E85] dark:text-[#B2BDCA] mt-1">
                     {bureau.desc}
                   </p>
                 </button>
               ))}
             </div>
 
-            <div className="pt-4 border-t border-zinc-200 dark:border-zinc-800">
-              <h2 className="text-xl font-black tracking-tight mb-1">
-                GEOPOLITIC<span className="text-red-600">.IN</span>
-              </h2>
+            <div className="pt-6 border-t border-[#D5DDE6] dark:border-[#293B50] flex flex-col sm:flex-row sm:items-end justify-between gap-5">
+              <div>
+                <h2 className="font-serif text-2xl font-bold tracking-[0.02em] mb-1 text-[#0B1524] dark:text-[#F1F0EB]">
+                  GEOPOLITIC<span className="text-[#9E762A] dark:text-[#E6BD72]">.IN</span>
+                </h2>
+                <p className="font-mono text-[10px] tracking-[0.18em] text-[#5C6E85] dark:text-[#779AB8] uppercase mb-2.5">
+                  BEYOND THE HEADLINES. INTO THE INTELLIGENCE.
+                </p>
+                <p className="text-xs text-[#475A72] dark:text-[#B2BDCA] leading-relaxed max-w-xl">
+                  An independent international geopolitical intelligence platform delivering live global reporting, fast country intelligence hubs, risk monitoring, defence tracking, and competitive exam geopolitics briefs.
+                </p>
+              </div>
 
-              <p className="italic font-serif text-xs text-zinc-600 dark:text-zinc-400 mb-2">
-                THE WORLD, DECODED.
-              </p>
-
-              <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed mb-4">
-                An independent international geopolitical publication delivering live global reporting, country intelligence hubs, defence tracking, and competitive exam geopolitics briefs.
-              </p>
-
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[11px] text-zinc-600 dark:text-zinc-400 pb-3 border-b border-zinc-200 dark:border-zinc-800">
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[11px] text-[#475A72] dark:text-[#B2BDCA]">
+                <Link href="/intelligence" className="hover:text-[#9E762A] dark:hover:text-[#E6BD72] transition-colors">
+                  Intelligence Suite
+                </Link>
+                <Link href="/pricing" className="hover:text-[#9E762A] dark:hover:text-[#E6BD72] transition-colors">
+                  Plans
+                </Link>
+                <Link href="/exam-essentials" className="hover:text-[#9E762A] dark:hover:text-[#E6BD72] transition-colors">
+                  Exam Essentials
+                </Link>
                 <button
                   type="button"
                   onClick={() => setInfoModal("about")}
-                  className="hover:text-red-600 transition-colors"
+                  className="hover:text-[#9E762A] dark:hover:text-[#E6BD72] transition-colors"
                 >
                   About Us
                 </button>
                 <button
                   type="button"
                   onClick={() => setInfoModal("contact")}
-                  className="hover:text-red-600 transition-colors"
+                  className="hover:text-[#9E762A] dark:hover:text-[#E6BD72] transition-colors"
                 >
-                  Contact Us
+                  Contact
                 </button>
                 <button
                   type="button"
                   onClick={() => setInfoModal("privacy")}
-                  className="hover:text-red-600 transition-colors"
+                  className="hover:text-[#9E762A] dark:hover:text-[#E6BD72] transition-colors"
                 >
-                  Privacy Policy
+                  Privacy
                 </button>
                 <button
                   type="button"
                   onClick={() => setInfoModal("terms")}
-                  className="hover:text-red-600 transition-colors"
+                  className="hover:text-[#9E762A] dark:hover:text-[#E6BD72] transition-colors"
                 >
-                  Terms &amp; Conditions
+                  Terms
                 </button>
                 <button
                   type="button"
                   onClick={() => setInfoModal("editorial")}
-                  className="hover:text-red-600 transition-colors"
+                  className="hover:text-[#9E762A] dark:hover:text-[#E6BD72] transition-colors"
                 >
                   Editorial Policy
                 </button>
-                <Link href="/exam-essentials" className="hover:text-red-600 transition-colors">
-                  Govt Exam Essentials
-                </Link>
               </div>
-
-              <p className="font-mono text-[10px] text-zinc-500 mt-3">
-                © {new Date().getFullYear()} GEOPOLITIC.IN. All rights reserved.
-              </p>
             </div>
+
+            <p className="font-mono text-[10px] text-[#5C6E85] dark:text-[#779AB8] mt-5 pt-4 border-t border-[#D5DDE6] dark:border-[#293B50]/60">
+              © {new Date().getFullYear()} GEOPOLITIC.IN. All rights reserved.
+            </p>
           </footer>
 
           {/* AUTH MODAL */}
           {showAuthModal && (
-            <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-              <div className="bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 p-5 max-w-sm w-full">
-                <div className="flex justify-between items-center mb-3">
-                  <h3 className="font-serif text-xl font-bold">
-                    GEOPOLITIC.IN ACCESS
-                  </h3>
-
+            <div className="fixed inset-0 z-50 bg-[#050B14]/75 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="bg-white dark:bg-[#132238] text-[#0B1524] dark:text-[#F1F0EB] border border-[#D5DDE6] dark:border-[#293B50] rounded-xl p-6 max-w-sm w-full shadow-editorial">
+                <div className="flex justify-between items-center mb-4">
+                  <h3 className="font-serif text-xl font-bold">GEOPOLITIC.IN Access</h3>
                   <button
                     type="button"
                     onClick={() => setShowAuthModal(false)}
-                    className="font-mono text-xs"
+                    className="p-1.5 rounded-md text-[#779AB8] hover:text-[#0B1524] dark:hover:text-[#F1F0EB]"
+                    aria-label="Close sign in dialog"
                   >
-                    ✕
+                    <X size={16} strokeWidth={1.75} aria-hidden="true" />
                   </button>
                 </div>
 
@@ -1864,7 +2995,7 @@ export default function PortalClient({
                   placeholder="Email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full mb-2 p-2 text-xs font-mono border border-zinc-300 dark:border-zinc-700 dark:bg-zinc-950"
+                  className="w-full mb-2.5 px-3 py-2.5 rounded-lg text-xs font-mono bg-[#F4F2EC] dark:bg-[#0B1524] border border-[#D5DDE6] dark:border-[#293B50] focus:outline-none focus:border-[#E6BD72]"
                 />
 
                 <input
@@ -1872,26 +3003,23 @@ export default function PortalClient({
                   placeholder="Password (min 6 chars)"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full mb-3 p-2 text-xs font-mono border border-zinc-300 dark:border-zinc-700 dark:bg-zinc-950"
+                  className="w-full mb-3.5 px-3 py-2.5 rounded-lg text-xs font-mono bg-[#F4F2EC] dark:bg-[#0B1524] border border-[#D5DDE6] dark:border-[#293B50] focus:outline-none focus:border-[#E6BD72]"
                 />
 
-                {authMsg && (
-                  <p className="text-xs text-red-600 mb-2">{authMsg}</p>
-                )}
+                {authMsg && <p className="text-xs text-[#9E762A] dark:text-[#E6BD72] mb-3">{authMsg}</p>}
 
-                <div className="flex gap-2 font-mono text-xs">
+                <div className="flex gap-2.5 font-mono text-xs">
                   <button
                     type="button"
                     onClick={() => handleAuth("login")}
-                    className="flex-1 bg-zinc-950 text-white py-2 font-bold"
+                    className="flex-1 bg-[#E6BD72] hover:bg-[#F0CA84] text-[#0B1524] py-2.5 rounded-lg font-bold"
                   >
                     LOGIN
                   </button>
-
                   <button
                     type="button"
                     onClick={() => handleAuth("signup")}
-                    className="flex-1 border border-zinc-950 dark:border-white py-2 font-bold"
+                    className="flex-1 border border-[#D5DDE6] dark:border-[#293B50] hover:border-[#E6BD72] py-2.5 rounded-lg font-semibold"
                   >
                     SIGN UP
                   </button>
@@ -1900,91 +3028,47 @@ export default function PortalClient({
             </div>
           )}
 
-          {/* PRO MODAL */}
-          {showProModal && (
-            <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-              <div className="bg-white dark:bg-zinc-900 border-2 border-red-600 p-5 max-w-sm w-full">
-                <div className="flex justify-between items-center mb-2">
-                  <span className="font-mono text-[10px] font-bold text-red-600">
-                    ■ CLASSIFIED INTELLIGENCE
-                  </span>
+          {/* 3-TIER PREMIUM SUBSCRIPTION MODAL */}
+          <SubscriptionModal
+            isOpen={showProModal}
+            onClose={() => setShowProModal(false)}
+            userEmail={user?.email || null}
+            currentTier={subscriptionTier}
+            onRequireLogin={() => {
+              setShowProModal(false);
+              setShowAuthModal(true);
+            }}
+            onSubscriptionActivated={(tier) => {
+              setIsPro(true);
+              setSubscriptionTier(tier || "PRO");
+            }}
+          />
 
-                  <button
-                    type="button"
-                    onClick={() => setShowProModal(false)}
-                    className="font-mono text-xs"
-                  >
-                    ✕
-                  </button>
-                </div>
-
-                <h3 className="font-serif text-2xl font-bold mb-2">
-                  Unlock GEOPOLITIC.IN PRO
-                </h3>
-
-                <p className="text-xs text-zinc-600 dark:text-zinc-300 mb-4">
-                  Get unlimited access to Exclusive Military Dossiers, BRICS Deep Briefs, and 06:00 IST Executive Reports for ₹199/month.
-                </p>
-
-                {!paymentsEnabled && !isPro && (
-                  <div className="bg-zinc-100 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 p-3 mb-3 text-xs text-zinc-600 dark:text-zinc-400">
-                    Paid checkout is currently disabled. A site owner can enable PRO subscriptions at any time by configuring their own Razorpay Key ID and Secret in environment variables.
-                  </div>
-                )}
-
-                {paymentMsg && (
-                  <p className="text-xs text-red-600 mb-3">{paymentMsg}</p>
-                )}
-
-                <button
-                  type="button"
-                  onClick={startRazorpay}
-                  disabled={!paymentsEnabled || isPro || paymentLoading}
-                  className={`w-full font-mono text-xs font-bold py-3 transition ${
-                    isPro
-                      ? "bg-emerald-600 text-white cursor-default"
-                      : paymentsEnabled && !paymentLoading
-                      ? "bg-red-600 hover:bg-red-700 text-white"
-                      : "bg-zinc-200 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 border border-zinc-300 dark:border-zinc-700 cursor-not-allowed"
-                  }`}
-                >
-                  {isPro
-                    ? "★ PRO MEMBERSHIP ACTIVE"
-                    : !paymentsEnabled
-                    ? "PRO PURCHASE DISABLED (GATEWAY NOT CONFIGURED)"
-                    : paymentLoading
-                    ? "INITIALIZING CHECKOUT..."
-                    : "PAY ₹199/MO VIA RAZORPAY (UPI / CARD)"}
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* PLATFORM INFO MODALS (About / Contact / Privacy Policy) */}
+          {/* PLATFORM INFO MODALS */}
           {infoModal && (
             <div
               onClick={() => setInfoModal(null)}
-              className="fixed inset-0 z-50 bg-black/75 backdrop-blur-[2px] flex items-center justify-center p-4"
+              className="fixed inset-0 z-50 bg-[#050B14]/75 backdrop-blur-sm flex items-center justify-center p-4"
             >
               <div
                 onClick={(e) => e.stopPropagation()}
-                className="bg-[#111318] text-zinc-100 border border-white/[0.1] p-5 max-w-md w-full rounded-lg shadow-2xl"
+                className="bg-[#132238] text-[#F1F0EB] border border-[#293B50] p-6 max-w-md w-full rounded-xl shadow-editorial"
               >
-                <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-white/[0.08]">
+                <div className="flex items-center justify-between gap-2 pb-3.5 mb-3.5 border-b border-[#293B50]">
                   <div>
-                    <p className="font-mono text-[10px] tracking-[0.16em] text-sky-300/90 uppercase">
-                      GEOPOLITICA · PLATFORM DESK
+                    <p className="font-mono text-[10px] tracking-[0.16em] text-[#E6BD72] uppercase">
+                      GEOPOLITIC.IN · PLATFORM DESK
                     </p>
-                    <h3 className="font-serif text-xl font-bold text-white mt-0.5">
+                    <h3 className="font-serif text-xl font-bold text-[#F1F0EB] mt-0.5">
                       {infoModal === "about"
                         ? "About Geopolitic.in"
                         : infoModal === "contact"
-                        ? "Contact Editorial Desk"
-                        : infoModal === "terms"
-                        ? "Terms & Conditions"
-                        : infoModal === "editorial"
-                        ? "Editorial Policy"
-                        : "Privacy Policy"}
+                          ? "Contact Editorial Desk"
+                          : infoModal === "terms"
+                            ? "Terms & Conditions"
+                            : infoModal === "editorial"
+                              ? "Editorial Policy"
+                              : "Privacy Policy"}
                     </h3>
                   </div>
 
@@ -1992,34 +3076,34 @@ export default function PortalClient({
                     type="button"
                     onClick={() => setInfoModal(null)}
                     aria-label="Close modal"
-                    className="w-8 h-8 rounded-md flex items-center justify-center text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] border border-white/[0.08] transition-colors"
+                    className="w-8 h-8 rounded-lg flex items-center justify-center text-[#B2BDCA] hover:text-[#F1F0EB] hover:bg-[#192B40] border border-[#293B50] transition-colors"
                   >
                     <X size={15} strokeWidth={1.75} aria-hidden="true" />
                   </button>
                 </div>
 
                 {infoModal === "about" && (
-                  <div className="space-y-3 text-xs text-zinc-300 leading-relaxed">
+                  <div className="space-y-3 text-xs text-[#B2BDCA] leading-relaxed">
                     <p>
-                      <strong className="text-white">GEOPOLITIC.IN</strong> is an independent global geopolitical intelligence publication tracking international relations, conflicts, defence developments, sanctions, elections, and macroeconomic shifts in real time.
+                      <strong className="text-[#F1F0EB]">GEOPOLITIC.IN</strong> is an independent global geopolitical intelligence publication tracking international relations, conflicts, defence developments, sanctions, elections, and macroeconomic shifts in real time.
                     </p>
                     <p>
                       Every report on GEOPOLITIC.IN opens directly on our own domain with structured factual briefings, geopolitical context, and transparent source references at the bottom of each article.
                     </p>
-                    <div className="pt-2 border-t border-white/[0.08] flex items-center justify-between font-mono text-[10px] text-sky-300/90">
-                      <span>THE WORLD, DECODED</span>
-                      <span>5-MIN LIVE WIRE</span>
+                    <div className="pt-2.5 border-t border-[#293B50] flex items-center justify-between font-mono text-[10px] text-[#E6BD72]">
+                      <span>BEYOND THE HEADLINES. INTO THE INTELLIGENCE.</span>
+                      <span>5-MIN WIRE</span>
                     </div>
                   </div>
                 )}
 
                 {infoModal === "contact" && (
-                  <div className="space-y-3 text-xs text-zinc-300">
+                  <div className="space-y-3 text-xs text-[#B2BDCA]">
                     <p className="leading-relaxed">
                       Reach our editorial, licensing, or acquisition desk directly at{" "}
                       <a
                         href="mailto:geopolitics.csv.business@gmail.com"
-                        className="text-sky-300 underline hover:text-sky-200"
+                        className="text-[#E6BD72] underline hover:text-[#F0CA84]"
                       >
                         geopolitics.csv.business@gmail.com
                       </a>{" "}
@@ -2027,7 +3111,7 @@ export default function PortalClient({
                     </p>
 
                     {contactSubmitted ? (
-                      <div className="p-3 rounded-md bg-white/[0.05] border border-sky-400/30 text-sky-200 font-mono text-[11px]">
+                      <div className="p-3 rounded-lg bg-[#192B40] border border-[#E6BD72]/40 text-[#E6BD72] font-mono text-[11px]">
                         Message logged for the editorial desk. Thank you for reaching out.
                       </div>
                     ) : (
@@ -2047,7 +3131,7 @@ export default function PortalClient({
                           value={contactName}
                           onChange={(e) => setContactName(e.target.value)}
                           placeholder="Your name or organization"
-                          className="w-full px-3 py-2 rounded-md bg-white/[0.04] border border-white/[0.12] focus:border-sky-400/50 focus:outline-none text-xs text-white placeholder:text-zinc-500"
+                          className="w-full px-3 py-2 rounded-lg bg-[#0B1524] border border-[#293B50] focus:border-[#E6BD72] focus:outline-none text-xs text-[#F1F0EB] placeholder:text-[#779AB8]"
                         />
                         <input
                           type="email"
@@ -2055,7 +3139,7 @@ export default function PortalClient({
                           value={contactEmail}
                           onChange={(e) => setContactEmail(e.target.value)}
                           placeholder="Email address"
-                          className="w-full px-3 py-2 rounded-md bg-white/[0.04] border border-white/[0.12] focus:border-sky-400/50 focus:outline-none text-xs text-white placeholder:text-zinc-500"
+                          className="w-full px-3 py-2 rounded-lg bg-[#0B1524] border border-[#293B50] focus:border-[#E6BD72] focus:outline-none text-xs text-[#F1F0EB] placeholder:text-[#779AB8]"
                         />
                         <textarea
                           required
@@ -2063,11 +3147,11 @@ export default function PortalClient({
                           value={contactMessage}
                           onChange={(e) => setContactMessage(e.target.value)}
                           placeholder="Editorial feedback, data inquiry, or partnership message..."
-                          className="w-full px-3 py-2 rounded-md bg-white/[0.04] border border-white/[0.12] focus:border-sky-400/50 focus:outline-none text-xs text-white placeholder:text-zinc-500 resize-none"
+                          className="w-full px-3 py-2 rounded-lg bg-[#0B1524] border border-[#293B50] focus:border-[#E6BD72] focus:outline-none text-xs text-[#F1F0EB] placeholder:text-[#779AB8] resize-none"
                         />
                         <button
                           type="submit"
-                          className="w-full py-2.5 rounded-md bg-zinc-100 hover:bg-white text-zinc-950 font-mono text-xs font-semibold tracking-wide transition-colors"
+                          className="w-full py-2.5 rounded-lg bg-[#E6BD72] hover:bg-[#F0CA84] text-[#0B1524] font-mono text-xs font-bold tracking-wide transition-colors"
                         >
                           SEND MESSAGE
                         </button>
@@ -2077,37 +3161,37 @@ export default function PortalClient({
                 )}
 
                 {infoModal === "privacy" && (
-                  <div className="space-y-3 text-xs text-zinc-300 leading-relaxed">
+                  <div className="space-y-3 text-xs text-[#B2BDCA] leading-relaxed">
                     <p>
-                      <strong className="text-white">Data Minimization:</strong> GEOPOLITIC.IN collects only the email address you choose to provide when creating an optional account. Bookmarks and exam quiz scores are stored locally in your browser.
+                      <strong className="text-[#F1F0EB]">Data Minimization:</strong> GEOPOLITIC.IN collects only the email address you choose to provide when creating an optional account. Bookmarks and exam quiz scores are stored locally in your browser.
                     </p>
                     <p>
-                      <strong className="text-white">Reference Links:</strong> Every GEOPOLITIC.IN article includes transparent source references at the bottom of the report. Opening an external reference is governed by that publisher&apos;s privacy policy.
+                      <strong className="text-[#F1F0EB]">Reference Links:</strong> Every GEOPOLITIC.IN article includes transparent source references at the bottom of the report. Opening an external reference is governed by that publisher&apos;s privacy policy.
                     </p>
                     <p>
-                      <strong className="text-white">Payment Security:</strong> Optional PRO subscriptions are processed exclusively through the site owner&apos;s configured payment gateway; card or UPI credentials are never stored on GEOPOLITIC.IN servers.
+                      <strong className="text-[#F1F0EB]">Payment Security:</strong> Optional PRO subscriptions are processed exclusively through the site owner&apos;s configured payment gateway; card or UPI credentials are never stored on GEOPOLITIC.IN servers.
                     </p>
                   </div>
                 )}
 
                 {infoModal === "terms" && (
-                  <div className="space-y-3 text-xs text-zinc-300 leading-relaxed">
+                  <div className="space-y-3 text-xs text-[#B2BDCA] leading-relaxed">
                     <p>
-                      <strong className="text-white">Informational Purpose:</strong> Reports, timelines, and country intelligence briefs published on GEOPOLITIC.IN are provided for informational, educational, and strategic analysis purposes only.
+                      <strong className="text-[#F1F0EB]">Informational Purpose:</strong> Reports, timelines, and country intelligence briefs published on GEOPOLITIC.IN are provided for informational, educational, and strategic analysis purposes only.
                     </p>
                     <p>
-                      <strong className="text-white">Intellectual Property:</strong> Original summaries, structure, and analytical synthesis on GEOPOLITIC.IN belong to GEOPOLITIC.IN. Third-party reference sources remain the intellectual property of their respective publishers.
+                      <strong className="text-[#F1F0EB]">Intellectual Property:</strong> Original summaries, structure, and analytical synthesis on GEOPOLITIC.IN belong to GEOPOLITIC.IN. Third-party reference sources remain the intellectual property of their respective publishers.
                     </p>
                   </div>
                 )}
 
                 {infoModal === "editorial" && (
-                  <div className="space-y-3 text-xs text-zinc-300 leading-relaxed">
+                  <div className="space-y-3 text-xs text-[#B2BDCA] leading-relaxed">
                     <p>
-                      <strong className="text-white">Fact-First Synthesis:</strong> GEOPOLITIC.IN produces original summaries grounded strictly in verified international reporting without copying copyrighted third-party full text or fabricating quotes or statistics.
+                      <strong className="text-[#F1F0EB]">Fact-First Synthesis:</strong> GEOPOLITIC.IN produces original summaries grounded strictly in verified international reporting without copying copyrighted third-party full text or fabricating quotes or statistics.
                     </p>
                     <p>
-                      <strong className="text-white">Reporting vs. Analysis:</strong> Every article clearly separates verified factual reporting from AI-assisted geopolitical analysis and includes transparent source references at the bottom of each page.
+                      <strong className="text-[#F1F0EB]">Reporting vs. Analysis:</strong> Every article clearly separates verified factual reporting from AI-assisted geopolitical analysis and includes transparent source references at the bottom of each page.
                     </p>
                   </div>
                 )}
@@ -2115,7 +3199,7 @@ export default function PortalClient({
             </div>
           )}
 
-          {/* SLIDE-OUT INTELLIGENCE COMMAND NAVIGATION DRAWER */}
+          {/* SLIDE-OUT INTELLIGENCE NAVIGATION DRAWER */}
           <IntelligenceDrawer
             isOpen={menuOpen}
             onClose={() => setMenuOpen(false)}
@@ -2128,19 +3212,17 @@ export default function PortalClient({
             savedCount={savedIds.length}
             lastUpdatedLabel={lastUpdatedLabel}
             isPro={isPro}
+            user={user}
             onNavigate={handleDrawerNavigate}
-            onSelectCountry={(country) => {
-              if (country === "ALL") {
-                handleSelectCountry("ALL", { scrollToFeed: true });
-              } else {
-                openCountryPopup(country);
-              }
-            }}
+            onSelectCountry={(country) =>
+              handleSelectCountry(country, { scrollToFeed: true })
+            }
             onSelectRegion={handleSelectRegion}
             onOpenModal={handleOpenDrawerModal}
+            onAuthAction={handleAuthToggle}
           />
 
-          {/* COMPACT COUNTRY ACTION POPUP (View Country Intelligence / View Latest News / Explore Country Profile) */}
+          {/* COMPACT COUNTRY ACTION POPUP */}
           <CountryActionPopup
             profile={countryPopup?.profile || null}
             anchorRect={countryPopup?.anchorRect || null}

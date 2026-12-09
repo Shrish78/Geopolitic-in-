@@ -4,17 +4,25 @@ import {
   startNewsScheduler,
   getIngestionStatus,
   waitForInitialIngestion,
-  runNewsIngestion
+  runNewsIngestion,
+  ensureFreshNews
 } from "../../lib/newsIngestion";
+import { ensureCountryCoverage } from "../../lib/countryNewsFetcher";
 import {
   COUNTRY_CATALOG,
   getCountryProfile,
   getArticleCountries
 } from "../../lib/countries";
-import { summarizeCountryArticles } from "../../lib/countryIntelligence";
+import {
+  summarizeCountryArticles,
+  buildInstantCountryOverview,
+  getCachedCountryBriefing
+} from "../../lib/countryIntelligence";
 import CountryIntelligenceClient from "../../components/CountryIntelligenceClient";
 
 export const dynamic = "force-dynamic";
+
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://geopolitic.in").replace(/\/+$/, "");
 
 export async function generateMetadata({ params }) {
   const resolved = await params;
@@ -24,9 +32,41 @@ export async function generateMetadata({ params }) {
       title: "Country Not Found — GEOPOLITIC.IN"
     };
   }
+  const title = `${profile.name} Country Intelligence — GEOPOLITIC.IN`;
+  const description = `Live multi-source geopolitical intelligence, AI briefing, Politics, Defence, Economy, Diplomacy, Security, Technology, and Society dispatches for ${profile.name}. BEYOND THE HEADLINES. INTO THE INTELLIGENCE.`;
+  const ogUrl = `${SITE_URL}/api/og?title=${encodeURIComponent(
+    `${profile.name} Intelligence Hub`
+  )}&badge=${encodeURIComponent(
+    `${profile.region.toUpperCase()} · COUNTRY INTELLIGENCE`
+  )}&subtitle=${encodeURIComponent(
+    `${profile.officialName} · Live multi-source geopolitical intelligence, defence, economy, and diplomatic dispatches.`
+  )}&v=202612`;
+
   return {
-    title: `${profile.name} Country Intelligence — GEOPOLITIC.IN`,
-    description: `Live multi-source geopolitical intelligence, AI briefing, Politics, Defence, Economy, Diplomacy, and Security dispatches for ${profile.name}.`
+    title,
+    description,
+    openGraph: {
+      title,
+      description,
+      type: "website",
+      siteName: "GEOPOLITIC.IN",
+      url: `${SITE_URL}/country/${profile.slug}`,
+      images: [
+        {
+          url: ogUrl,
+          width: 1200,
+          height: 630,
+          type: "image/png",
+          alt: `${profile.name} Country Intelligence — GEOPOLITIC.IN`
+        }
+      ]
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: [ogUrl]
+    }
   };
 }
 
@@ -42,7 +82,7 @@ export default async function CountryIntelligencePage({ params, searchParams }) 
   }
 
   let status = getIngestionStatus();
-  let allArticles = await fetchLatestArticles({ limit: 120 });
+  let allArticles = await fetchLatestArticles({ limit: 250 });
 
   if (allArticles.length === 0) {
     if (status.isRunning) {
@@ -50,16 +90,35 @@ export default async function CountryIntelligencePage({ params, searchParams }) 
     } else if (!status.lastRunAt) {
       await runNewsIngestion({ trigger: "country-page-cold-boot" });
     }
-    allArticles = await fetchLatestArticles({ limit: 120 });
+    allArticles = await fetchLatestArticles({ limit: 250 });
+    status = getIngestionStatus();
+  } else {
+    const latestRecordTs = allArticles[0]?.created_at || allArticles[0]?.published_at || null;
+    await ensureFreshNews({
+      latestRecordTs,
+      force: false,
+      trigger: "country-page-auto-5m"
+    });
     status = getIngestionStatus();
   }
 
-  const countryArticles = await fetchLatestArticles({
-    limit: 60,
+  let countryArticles = await fetchLatestArticles({
+    limit: 120,
     country: profile.name
   });
 
+  if (countryArticles.length < 10) {
+    await ensureCountryCoverage(profile.name, { force: false });
+    countryArticles = await fetchLatestArticles({
+      limit: 120,
+      country: profile.name
+    });
+    allArticles = await fetchLatestArticles({ limit: 250 });
+  }
+
   const summary = summarizeCountryArticles(profile, countryArticles);
+  const initialInstantOverview = buildInstantCountryOverview(profile, summary);
+  const initialCachedBriefing = getCachedCountryBriefing(profile, summary.articles, "essential");
 
   // Real article counts across all catalog countries for the quick switcher
   const allCountryCounts = {};
@@ -81,10 +140,9 @@ export default async function CountryIntelligencePage({ params, searchParams }) 
     };
   }).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 
-  const latestArticleTs =
+  const latestPublishedAt =
     summary.articles[0]?.published_at ||
     summary.articles[0]?.created_at ||
-    allArticles[0]?.published_at ||
     null;
 
   const initialTab = resolvedSearch?.tab === "profile" ? "profile" : "intelligence";
@@ -97,9 +155,12 @@ export default async function CountryIntelligencePage({ params, searchParams }) 
       initialPublishers={summary.publishers}
       initialDevelopments={summary.importantDevelopments}
       initialRelatedCountries={summary.relatedCountries}
+      initialInstantOverview={initialInstantOverview}
+      initialCachedBriefing={initialCachedBriefing}
       countryDirectory={countryDirectory}
       allCountryCounts={allCountryCounts}
-      initialLastUpdated={status.lastSuccessAt || latestArticleTs}
+      initialLatestPublishedAt={latestPublishedAt}
+      initialLastUpdated={status.lastSuccessAt || latestPublishedAt}
       initialTab={initialTab}
     />
   );

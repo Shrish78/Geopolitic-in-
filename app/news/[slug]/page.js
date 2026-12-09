@@ -32,11 +32,34 @@ export async function generateMetadata({ params }) {
     };
   }
 
+  const siteUrl = (
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    process.env.APP_URL ||
+    "https://geopolitic.in"
+  ).replace(/\/+$/, "");
+  const ogImg = `${siteUrl}/api/og?title=${encodeURIComponent(
+    String(article.title || "").slice(0, 100)
+  )}&badge=${encodeURIComponent(String(article.category || "GEOPOLITICS").toUpperCase())}&v=202612`;
+  const desc =
+    article.summary ||
+    "Beyond the Headlines. Into the Intelligence. In-depth geopolitical reporting and analysis on GEOPOLITIC.IN.";
+
   return {
-    title: `${article.title} — GEOPOLITIC.IN`,
-    description:
-      article.summary ||
-      "In-depth geopolitical reporting and strategic analysis on GEOPOLITIC.IN."
+    title: article.title,
+    description: desc,
+    openGraph: {
+      type: "article",
+      title: `${article.title} — GEOPOLITIC.IN`,
+      description: desc,
+      siteName: "GEOPOLITIC.IN",
+      images: [{ url: ogImg, width: 1200, height: 630, type: "image/png", alt: article.title }]
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${article.title} — GEOPOLITIC.IN`,
+      description: desc,
+      images: [ogImg]
+    }
   };
 }
 

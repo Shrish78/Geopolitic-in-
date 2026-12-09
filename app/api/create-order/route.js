@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getRazorpayConfig } from "../../lib/payments";
+import { resolveTierPricing } from "../../lib/subscriptions";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,24 @@ export async function POST(req) {
   try {
     const body = await req.json().catch(() => ({}));
     const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
+    const planId = typeof body?.planId === "string" ? body.planId.trim().toUpperCase() : "PRO";
+    const billingCycle =
+      typeof body?.billingCycle === "string" ? body.billingCycle.trim().toLowerCase() : "monthly";
+
+    if (!email || !email.includes("@")) {
+      return NextResponse.json(
+        { error: "Please sign in with a valid email before starting checkout." },
+        { status: 400 }
+      );
+    }
+
+    const pricing = resolveTierPricing(planId, billingCycle);
+    if (!pricing) {
+      return NextResponse.json(
+        { error: "Invalid subscription tier selected. Choose PRO or ELITE." },
+        { status: 400 }
+      );
+    }
 
     const authHeader = Buffer.from(`${config.keyId}:${config.keySecret}`).toString("base64");
     const response = await fetch("https://api.razorpay.com/v1/orders", {
@@ -26,10 +45,15 @@ export async function POST(req) {
         Authorization: `Basic ${authHeader}`
       },
       body: JSON.stringify({
-        amount: 19900,
-        currency: "INR",
-        receipt: `geopolitic_${Date.now()}`,
-        notes: email ? { email, plan: "PRO_EXCLUSIVE" } : { plan: "PRO_EXCLUSIVE" }
+        amount: pricing.amountPaise,
+        currency: pricing.currency,
+        receipt: `geopolitic_${pricing.planId.toLowerCase()}_${Date.now()}`,
+        notes: {
+          email,
+          plan: pricing.planCode,
+          tier: pricing.planId,
+          billing_cycle: pricing.billingCycle
+        }
       })
     });
 
@@ -45,7 +69,10 @@ export async function POST(req) {
       order_id: order.id,
       amount: order.amount,
       currency: order.currency,
-      key_id: config.keyId
+      key_id: config.keyId,
+      plan_id: pricing.planId,
+      plan_code: pricing.planCode,
+      billing_cycle: pricing.billingCycle
     });
   } catch (err) {
     console.error("[Payments] Order creation error:", err?.message || err);
