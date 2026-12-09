@@ -1,145 +1,34 @@
 import { createClient } from "@supabase/supabase-js";
+import { articleMatchesCountry } from "./countries.js";
 
-const SEED_ARTICLES = [
-  {
-    id: "seed-1",
-    title: "BRICS Finance Ministers Accelerate Cross-Border Settlement Rail Bypassing SWIFT",
-    summary:
-      "Senior central bank officials across Brazil, Russia, India, China, and South Africa finalized technical protocols for a multi-currency sovereign settlement ledger designed to reduce dollar clearing exposure across energy and commodities trade corridors.",
-    takeaways: [
-      "Direct bilateral liquidity bridges cut dollar settlement overhead by an estimated 18%.",
-      "Energy and fertilizer cargoes are designated as priority Phase-1 settlement corridors.",
-      "Central banks retain sovereign custody over domestic ledger nodes without a shared currency.",
-      "Gulf accession members are reviewing observer integration ahead of the next summit.",
-      "Western clearing institutions are monitoring secondary sanctions compliance pathways."
-    ],
-    category: "Economy",
-    theater: "BRICS",
-    is_exclusive: false,
-    image_url: "https://images.unsplash.com/photo-1526304640581-d334cdbbf45e?w=900&q=80",
-    source_name: "GEOPOLITIC.IN DESK",
-    source_url: "https://geopolitic.in/dispatch/brics-settlement-rail",
-    created_at: new Date(Date.now() - 1000 * 60 * 12).toISOString()
-  },
-  {
-    id: "seed-2",
-    title: "India Expands Indo-Pacific Maritime Domain Awareness Network With Long-Range Patrols",
-    summary:
-      "New Delhi commissioned upgraded coastal radar links and long-endurance maritime reconnaissance sorties across the Andaman and Nicobar corridor, strengthening real-time vessel tracking along approaches to the Strait of Malacca.",
-    takeaways: [
-      "Integrated coastal radar feeds now synchronize with regional Quad partner fusion centers.",
-      "Andaman-Nicobar forward airbases support rapid maritime deterrence deployment.",
-      "Subsurface acoustic monitoring enhances visibility over extra-regional submarine transits.",
-      "Commercial shipping lanes carrying 60% of regional trade gain real-time piracy telemetry.",
-      "Indigenous DRDO surveillance payloads reduce reliance on imported sensor suites."
-    ],
-    category: "Defense",
-    theater: "INDIA",
-    is_exclusive: false,
-    image_url: "https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=900&q=80",
-    source_name: "GEOPOLITIC.IN DESK",
-    source_url: "https://geopolitic.in/dispatch/india-indo-pacific-mda",
-    created_at: new Date(Date.now() - 1000 * 60 * 28).toISOString()
-  },
-  {
-    id: "seed-3",
-    title: "Pentagon Rebalances Pacific Munitions Stockpiles Amid First Island Chain Posture Shift",
-    summary:
-      "US Indo-Pacific Command unveiled a dispersed logistics blueprint prepositioning anti-ship missiles, mobile air-defense batteries, and expeditionary fuel reserves across allied archipelagos to complicate adversary targeting matrices.",
-    takeaways: [
-      "Distributed basing lowers vulnerability of major hubs like Guam and Okinawa.",
-      "Joint production agreements with Japan and Australia expand interceptor output.",
-      "Autonomous maritime resupply vessels enter operational testing in the Philippine Sea.",
-      "Congressional defense appropriations prioritize long-range precision strike inventory.",
-      "Allied interoperability exercises now integrate space-based missile warning links."
-    ],
-    category: "Defense",
-    theater: "UNITED STATES",
-    is_exclusive: true,
-    image_url: "https://images.unsplash.com/photo-1529107386315-e1a2ed48a620?w=900&q=80",
-    source_name: "GEOPOLITIC.IN DESK",
-    source_url: "https://geopolitic.in/dispatch/pentagon-pacific-stockpiles",
-    created_at: new Date(Date.now() - 1000 * 60 * 45).toISOString()
-  },
-  {
-    id: "seed-4",
-    title: "Beijing Conducts Joint Amphibious Readiness Drills Along Southern Taiwan Approaches",
-    summary:
-      "PLA Eastern Theater units executed synchronized naval blockade simulations, electronic warfare jamming sweeps, and dual-carrier aviation sorties designed to test rapid isolation of maritime resupply routes around Taiwan.",
-    takeaways: [
-      "Joint air-sea taskings rehearsed airspace denial across the Bashi Channel.",
-      "Coast Guard formations operated alongside naval frigates in gray-zone rehearsals.",
-      "Semiconductor supply chain insurers raised short-term maritime transit advisories.",
-      "Regional militaries elevated airborne early warning patrols across adjacent straits.",
-      "Diplomatic backchannels remained open despite heightened military signaling."
-    ],
-    category: "Conflict",
-    theater: "CHINA",
-    is_exclusive: false,
-    image_url: "https://images.unsplash.com/photo-1589519160732-57fc498494f8?w=900&q=80",
-    source_name: "GEOPOLITIC.IN DESK",
-    source_url: "https://geopolitic.in/dispatch/beijing-amphibious-drills",
-    created_at: new Date(Date.now() - 1000 * 60 * 65).toISOString()
-  },
-  {
-    id: "seed-5",
-    title: "Moscow Pivots Arctic LNG Fleet Toward Asian Terminals Under Expanded Northern Sea Route",
-    summary:
-      "Russian energy planners commissioned additional ice-class LNG carriers and nuclear icebreaker escorts to maintain year-round hydrocarbon deliveries to East and South Asian refineries despite tightened maritime insurance restrictions.",
-    takeaways: [
-      "Northern Sea Route transit times cut European-to-Asia voyage duration by up to 40%.",
-      "Sovereign reinsurance pools now underwrite non-Western tanker charters.",
-      "Asian buyers secure long-term discounted gas contracts indexed outside European hubs.",
-      "Arctic port radar and search-and-rescue stations receive dual-use upgrades.",
-      "Sanctions enforcement shifts focus toward ship-to-ship transfer chokepoints."
-    ],
-    category: "Economy",
-    theater: "RUSSIA",
-    is_exclusive: false,
-    image_url: "https://images.unsplash.com/photo-1541872703-74c5e44368f9?w=900&q=80",
-    source_name: "GEOPOLITIC.IN DESK",
-    source_url: "https://geopolitic.in/dispatch/moscow-arctic-lng-pivot",
-    created_at: new Date(Date.now() - 1000 * 60 * 90).toISOString()
-  },
-  {
-    id: "seed-6",
-    title: "Red Sea Naval Coalition Deploys Layered Drone-Defense Shield Near Bab el-Mandeb",
-    summary:
-      "Multinational frigates and regional coastal batteries integrated low-cost directed-energy and surface-to-air interceptors along the southern Red Sea corridor to safeguard commercial container traffic and subsea data cables.",
-    takeaways: [
-      "Cost-per-intercept ratio drops sharply with new point-defense counter-UAS suites.",
-      "Commercial rerouting around the Cape of Good Hope remains elevated for European lanes.",
-      "Regional Gulf states expanded intelligence sharing to protect energy export terminals.",
-      "Subsea telecom operators positioned standby repair vessels in Djibouti and Oman.",
-      "UN maritime envoys intensified de-escalation talks with littoral stakeholders."
-    ],
-    category: "Diplomacy",
-    theater: "MIDDLE EAST",
-    is_exclusive: true,
-    image_url: "https://images.unsplash.com/photo-1508615039623-a25605d2b022?w=900&q=80",
-    source_name: "GEOPOLITIC.IN DESK",
-    source_url: "https://geopolitic.in/dispatch/red-sea-defense-shield",
-    created_at: new Date(Date.now() - 1000 * 60 * 120).toISOString()
-  }
-];
-
-function getMockStore() {
-  if (!globalThis.__geopoliticMockStore) {
-    globalThis.__geopoliticMockStore = {
-      articles: [...SEED_ARTICLES],
+function getMemoryStore() {
+  if (!globalThis.__geopoliticMemoryStore) {
+    globalThis.__geopoliticMemoryStore = {
+      // Strictly empty on boot — populated ONLY by real live RSS ingestion (no fabricated news)
+      articles: [],
       subscriptions: new Map(),
       users: new Map(),
       currentUser: null,
       warned: false
     };
   }
-  return globalThis.__geopoliticMockStore;
+  return globalThis.__geopoliticMemoryStore;
 }
 
-function createMockSupabaseClient() {
-  const store = getMockStore();
+export function isSupabaseConfigured({ serviceRole = false } = {}) {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
+  const key = serviceRole
+    ? process.env.SUPABASE_SERVICE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+    : process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  return Boolean(url && key);
+}
+
+function createFallbackSupabaseClient() {
+  const store = getMemoryStore();
   if (!store.warned) {
-    console.warn("[AI Studio] Supabase env vars not configured — using in-memory mock store");
+    console.warn(
+      "[GEOPOLITIC.IN] Supabase env vars not configured — storing live ingested news in server memory until Supabase credentials are provided."
+    );
     store.warned = true;
   }
 
@@ -173,8 +62,9 @@ function createMockSupabaseClient() {
   const buildQuery = (table) => {
     const state = {
       filters: [],
-      orderCol: null,
-      orderAsc: true,
+      inFilters: [],
+      containsFilters: [],
+      orders: [],
       limitCount: null,
       singleMode: false
     };
@@ -191,12 +81,27 @@ function createMockSupabaseClient() {
         rows = rows.filter((row) => row?.[col] === val);
       }
 
-      if (state.orderCol) {
+      for (const { col, vals } of state.inFilters) {
+        const set = new Set(vals);
+        rows = rows.filter((row) => set.has(row?.[col]));
+      }
+
+      for (const { col, vals } of state.containsFilters) {
+        rows = rows.filter((row) => {
+          const arr = row?.[col];
+          if (!Array.isArray(arr)) return false;
+          return vals.every((v) => arr.includes(v));
+        });
+      }
+
+      if (state.orders.length > 0) {
         rows.sort((a, b) => {
-          const av = a?.[state.orderCol] ?? "";
-          const bv = b?.[state.orderCol] ?? "";
-          if (av < bv) return state.orderAsc ? -1 : 1;
-          if (av > bv) return state.orderAsc ? 1 : -1;
+          for (const { col, asc } of state.orders) {
+            const av = a?.[col] ?? "";
+            const bv = b?.[col] ?? "";
+            if (av < bv) return asc ? -1 : 1;
+            if (av > bv) return asc ? 1 : -1;
+          }
           return 0;
         });
       }
@@ -220,9 +125,16 @@ function createMockSupabaseClient() {
         state.filters.push({ col, val });
         return query;
       },
+      in(col, vals) {
+        state.inFilters.push({ col, vals: Array.isArray(vals) ? vals : [] });
+        return query;
+      },
+      contains(col, vals) {
+        state.containsFilters.push({ col, vals: Array.isArray(vals) ? vals : [vals] });
+        return query;
+      },
       order(col, opts = {}) {
-        state.orderCol = col;
-        state.orderAsc = opts.ascending !== false;
+        state.orders.push({ col, asc: opts.ascending !== false });
         return query;
       },
       limit(n) {
@@ -233,45 +145,87 @@ function createMockSupabaseClient() {
         state.singleMode = true;
         return Promise.resolve(executeSelect());
       },
-      async insert(payload) {
+      insert(payload) {
         const items = Array.isArray(payload) ? payload : [payload];
+        const inserted = [];
         if (table === "articles") {
           for (const item of items) {
-            store.articles.unshift({
-              id: `art-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            const exists = store.articles.some(
+              (a) =>
+                (item.canonical_url && a.canonical_url === item.canonical_url) ||
+                (item.source_url && a.source_url === item.source_url)
+            );
+            if (exists) continue;
+            const record = {
+              id: `art-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
               created_at: new Date().toISOString(),
               ...item
-            });
+            };
+            store.articles.push(record);
+            inserted.push(record);
+          }
+          store.articles.sort(
+            (a, b) =>
+              new Date(b.published_at || b.created_at || 0).getTime() -
+              new Date(a.published_at || a.created_at || 0).getTime()
+          );
+          if (store.articles.length > 300) {
+            store.articles.length = 300;
           }
         }
-        return { data: items, error: null };
+        const resultPromise = Promise.resolve({ data: inserted, error: null });
+        resultPromise.select = () => resultPromise;
+        return resultPromise;
       },
-      async upsert(payload) {
+      upsert(payload, opts = {}) {
         const items = Array.isArray(payload) ? payload : [payload];
+        const saved = [];
         if (table === "subscriptions") {
           for (const item of items) {
             if (item?.user_email) {
-              store.subscriptions.set(item.user_email.toLowerCase().trim(), {
+              const record = {
                 ...item,
                 user_email: item.user_email.toLowerCase().trim()
-              });
+              };
+              store.subscriptions.set(record.user_email, record);
+              saved.push(record);
             }
           }
         } else if (table === "articles") {
+          const conflictCol = opts.onConflict || "canonical_url";
           for (const item of items) {
-            const idx = store.articles.findIndex((a) => a.source_url === item.source_url);
+            const idx = store.articles.findIndex(
+              (a) =>
+                (item[conflictCol] && a[conflictCol] === item[conflictCol]) ||
+                (item.canonical_url && a.canonical_url === item.canonical_url) ||
+                (item.source_url && a.source_url === item.source_url)
+            );
             if (idx >= 0) {
-              store.articles[idx] = { ...store.articles[idx], ...item };
+              if (!opts.ignoreDuplicates) {
+                store.articles[idx] = { ...store.articles[idx], ...item };
+              }
             } else {
-              store.articles.unshift({
-                id: `art-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+              const record = {
+                id: `art-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
                 created_at: new Date().toISOString(),
                 ...item
-              });
+              };
+              store.articles.push(record);
+              saved.push(record);
             }
           }
+          store.articles.sort(
+            (a, b) =>
+              new Date(b.published_at || b.created_at || 0).getTime() -
+              new Date(a.published_at || a.created_at || 0).getTime()
+          );
+          if (store.articles.length > 300) {
+            store.articles.length = 300;
+          }
         }
-        return { data: items, error: null };
+        const resultPromise = Promise.resolve({ data: saved, error: null });
+        resultPromise.select = () => resultPromise;
+        return resultPromise;
       },
       then(resolve, reject) {
         return Promise.resolve(executeSelect()).then(resolve, reject);
@@ -282,6 +236,7 @@ function createMockSupabaseClient() {
   };
 
   return {
+    __isFallback: true,
     from: (table) => buildQuery(table),
     auth: {
       async getUser() {
@@ -295,7 +250,7 @@ function createMockSupabaseClient() {
             error: { message: "Enter a valid email and a password of at least 6 characters." }
           };
         }
-        const user = { id: `mock-${Date.now()}`, email: normalized };
+        const user = { id: `user-${Date.now()}`, email: normalized };
         store.users.set(normalized, { user, password });
         writeBrowserUser(user);
         return { data: { user }, error: null };
@@ -309,7 +264,7 @@ function createMockSupabaseClient() {
           };
         }
         const existing = store.users.get(normalized);
-        const user = existing?.user || { id: `mock-${Date.now()}`, email: normalized };
+        const user = existing?.user || { id: `user-${Date.now()}`, email: normalized };
         writeBrowserUser(user);
         return { data: { user }, error: null };
       },
@@ -331,5 +286,120 @@ export function getSupabaseClient({ serviceRole = false } = {}) {
     return createClient(url, key);
   }
 
-  return createMockSupabaseClient();
+  return createFallbackSupabaseClient();
+}
+
+/**
+ * Fetches latest articles ordered by publication timestamp first (falling back
+ * cleanly if `published_at` does not yet exist on an unmigrated Supabase table).
+ */
+export async function fetchLatestArticles({ limit = 80, country = null } = {}) {
+  const supabase = getSupabaseClient();
+  const safeLimit = Math.min(Math.max(Number(limit) || 80, 1), 150);
+
+  let query = supabase
+    .from("articles")
+    .select("*")
+    .order("published_at", { ascending: false })
+    .order("created_at", { ascending: false })
+    .limit(country ? Math.min(safeLimit * 2, 200) : safeLimit);
+
+  let { data, error } = await query;
+
+  // Graceful fallback if the user hasn't run the SQL migration yet (missing published_at column)
+  if (error && /published_at|column/i.test(error.message || "")) {
+    const fallback = await supabase
+      .from("articles")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(country ? Math.min(safeLimit * 2, 200) : safeLimit);
+    data = fallback.data;
+    error = fallback.error;
+  }
+
+  const rows = Array.isArray(data) ? data : [];
+
+  // Ensure deterministic latest-first sort by published_at -> created_at
+  rows.sort(
+    (a, b) =>
+      new Date(b.published_at || b.created_at || 0).getTime() -
+      new Date(a.published_at || a.created_at || 0).getTime()
+  );
+
+  if (country) {
+    return rows.filter((a) => articleMatchesCountry(a, country)).slice(0, safeLimit);
+  }
+
+  return rows.slice(0, safeLimit);
+}
+
+/**
+ * Inserts or upserts deduplicated articles into Supabase, gracefully falling
+ * back to base schema columns if the user has not yet applied the SQL migration.
+ */
+export async function saveIngestedArticles(supabase, rows) {
+  if (!Array.isArray(rows) || rows.length === 0) {
+    return { inserted: 0, errors: [] };
+  }
+
+  // First try full enriched schema with canonical_url conflict protection
+  const { data, error } = await supabase
+    .from("articles")
+    .upsert(rows, { onConflict: "canonical_url", ignoreDuplicates: true })
+    .select("id");
+
+  if (!error) {
+    return { inserted: Array.isArray(data) ? data.length : rows.length, errors: [] };
+  }
+
+  // If canonical_url unique index or new columns don't exist yet in user's Supabase DB,
+  // fall back to checking source_url and inserting core columns so ingestion still succeeds.
+  const isSchemaMismatch =
+    error.code === "42703" ||
+    error.code === "42P10" ||
+    error.code === "PGRST204" ||
+    /column|constraint|conflict|schema/i.test(error.message || "");
+
+  if (!isSchemaMismatch) {
+    return { inserted: 0, errors: [error.message] };
+  }
+
+  let inserted = 0;
+  const errors = [];
+
+  for (const row of rows) {
+    const { data: existing } = await supabase
+      .from("articles")
+      .select("id")
+      .eq("source_url", row.source_url)
+      .maybeSingle();
+
+    if (existing) continue;
+
+    // Try full row insert first (handles missing unique index even when columns exist)
+    let res = await supabase.from("articles").insert(row);
+    if (res.error && /column|PGRST204/i.test(res.error.message || "")) {
+      // Fallback to original table columns
+      const legacyRow = {
+        title: row.title,
+        summary: row.summary,
+        takeaways: row.takeaways || [],
+        category: row.category,
+        theater: row.theater,
+        is_exclusive: Boolean(row.is_exclusive),
+        image_url: row.image_url,
+        source_name: row.source_name,
+        source_url: row.source_url
+      };
+      res = await supabase.from("articles").insert(legacyRow);
+    }
+
+    if (!res.error) {
+      inserted++;
+    } else if (!/duplicate|unique/i.test(res.error.message || "")) {
+      errors.push(res.error.message);
+    }
+  }
+
+  return { inserted, errors };
 }

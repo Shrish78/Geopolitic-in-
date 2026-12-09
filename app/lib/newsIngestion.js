@@ -1,0 +1,582 @@
+import Parser from "rss-parser";
+import { classifyArticlesBatch, cleanSnippet } from "./classifier.js";
+import { getSupabaseClient, saveIngestedArticles } from "./supabase.js";
+
+export const INGESTION_INTERVAL_MS = 3 * 60 * 1000; // 3 minutes
+const MAX_ARTICLE_AGE_MS = 14 * 24 * 60 * 60 * 1000; // Ignore stale items older than 14 days
+const MAX_ITEMS_PER_SOURCE = 6;
+const MAX_NEW_ARTICLES_PER_RUN = 90;
+
+// Direct publisher feeds are ordered before aggregator feeds so direct canonical URLs always win deduplication.
+export const NEWS_SOURCES = [
+  {
+    id: "bbc-world",
+    name: "BBC News",
+    url: "https://feeds.bbci.co.uk/news/world/rss.xml",
+    aggregator: false
+  },
+  {
+    id: "al-jazeera",
+    name: "Al Jazeera",
+    url: "https://www.aljazeera.com/xml/rss/all.xml",
+    aggregator: false
+  },
+  {
+    id: "the-guardian",
+    name: "The Guardian",
+    url: "https://www.theguardian.com/world/rss",
+    aggregator: false
+  },
+  {
+    id: "france-24",
+    name: "France 24",
+    url: "https://www.france24.com/en/rss",
+    aggregator: false
+  },
+  {
+    id: "dw-news",
+    name: "DW News",
+    url: "https://rss.dw.com/xml/rss-en-world",
+    aggregator: false
+  },
+  {
+    id: "the-hindu-world",
+    name: "The Hindu",
+    url: "https://www.thehindu.com/news/international/feeder/default.rss",
+    aggregator: false
+  },
+  {
+    id: "euronews",
+    name: "Euronews",
+    url: "https://www.euronews.com/rss?level=theme&name=news",
+    aggregator: false
+  },
+  {
+    id: "npr-world",
+    name: "NPR World",
+    url: "https://feeds.npr.org/1004/rss.xml",
+    aggregator: false
+  },
+  {
+    id: "un-news",
+    name: "UN News",
+    url: "https://news.un.org/feed/subscribe/en/news/all/rss.xml",
+    aggregator: false
+  },
+  {
+    id: "reuters-gnews",
+    name: "Reuters",
+    url: "https://news.google.com/rss/search?q=site:reuters.com/world&hl=en-US&gl=US&ceid=US:en",
+    aggregator: true,
+    defaultPublisher: "Reuters"
+  },
+  {
+    id: "ap-gnews",
+    name: "Associated Press",
+    url: "https://news.google.com/rss/search?q=site:apnews.com+world+OR+diplomacy+OR+defense+OR+conflict&hl=en-US&gl=US&ceid=US:en",
+    aggregator: true,
+    defaultPublisher: "Associated Press"
+  },
+  {
+    id: "cnn-gnews",
+    name: "CNN World",
+    url: "https://news.google.com/rss/search?q=site:cnn.com/world&hl=en-US&gl=US&ceid=US:en",
+    aggregator: true,
+    defaultPublisher: "CNN"
+  },
+  {
+    id: "google-news-world",
+    name: "Google News World",
+    url: "https://news.google.com/rss/headlines/section/topic/WORLD?hl=en-US&gl=US&ceid=US:en",
+    aggregator: true,
+    defaultPublisher: "Google News"
+  },
+  {
+    id: "google-news-geopolitics",
+    name: "Google News Geopolitics",
+    url: "https://news.google.com/rss/search?q=geopolitics+OR+BRICS+OR+sanctions+OR+diplomacy+OR+defense+OR+India+China+Pakistan+Iran+Israel+Ukraine&hl=en-IN&gl=IN&ceid=IN:en",
+    aggregator: true,
+    defaultPublisher: "Google News"
+  }
+];
+
+const TRACKING_PARAM_PREFIXES = ["utm_", "at_", "ns_", "mc_", "fbclid", "gclid", "oc", "ref", "cmp", "s", "taid"];
+
+export function canonicalizeUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== "string") return null;
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return null;
+    }
+    parsed.hostname = parsed.hostname.toLowerCase();
+    parsed.hash = "";
+
+    const keysToDelete = [];
+    for (const [key] of parsed.searchParams.entries()) {
+      const lower = key.toLowerCase();
+      if (TRACKING_PARAM_PREFIXES.some((p) => lower === p || lower.startsWith(p))) {
+        keysToDelete.push(key);
+      }
+    }
+    for (const k of keysToDelete) {
+      parsed.searchParams.delete(k);
+    }
+
+    // Normalize trailing slash (except root path)
+    if (parsed.pathname.length > 1 && parsed.pathname.endsWith("/")) {
+      parsed.pathname = parsed.pathname.slice(0, -1);
+    }
+
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+export function normalizeHeadlineFingerprint(title = "") {
+  return String(title || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 90);
+}
+
+function extractImageUrl(item) {
+  const candidates = [
+    item.mediaContent?.$?.url,
+    Array.isArray(item.mediaContent) ? item.mediaContent[0]?.$?.url : null,
+    item.mediaThumb?.$?.url,
+    Array.isArray(item.mediaThumb) ? item.mediaThumb[0]?.$?.url : null,
+    item.enclosure?.url,
+    typeof item.content === "string" ? item.content.match(/<img[^>]+src=["']([^"']+)["']/i)?.[1] : null
+  ];
+
+  for (const candidate of candidates) {
+    if (!candidate || typeof candidate !== "string") continue;
+    const trimmed = candidate.trim();
+    try {
+      const u = new URL(trimmed);
+      if (u.protocol === "https:" || u.protocol === "http:") {
+        return u.toString();
+      }
+    } catch {
+      // ignore invalid image URLs
+    }
+  }
+  return null;
+}
+
+function parsePublisherAndTitle(item, source) {
+  const rawTitle = String(item.title || "").replace(/\s+/g, " ").trim();
+  if (!source.aggregator) {
+    return {
+      title: rawTitle,
+      publisher: source.name
+    };
+  }
+
+  let publisher =
+    (typeof item.sourceTag === "string" ? item.sourceTag : item.sourceTag?._) ||
+    source.defaultPublisher ||
+    source.name;
+
+  publisher = String(publisher || source.name).trim();
+
+  // Google News RSS titles commonly append " - Publisher Name" at the end
+  let cleanTitle = rawTitle;
+  const dashIdx = rawTitle.lastIndexOf(" - ");
+  if (dashIdx > 20) {
+    const suffix = rawTitle.slice(dashIdx + 3).trim();
+    if (suffix.length >= 2 && suffix.length <= 45) {
+      if (!item.sourceTag) {
+        publisher = suffix;
+      }
+      cleanTitle = rawTitle.slice(0, dashIdx).trim();
+    }
+  }
+
+  return {
+    title: cleanTitle || rawTitle,
+    publisher: publisher || source.name
+  };
+}
+
+function parseValidPublishedAt(item) {
+  const raw = item.isoDate || item.pubDate || item.dcDate;
+  if (!raw) return null;
+  const date = new Date(raw);
+  const ts = date.getTime();
+  if (!Number.isFinite(ts)) return null;
+
+  const now = Date.now();
+  // Reject stale articles (> 14 days) or nonsensical future dates (> 24h ahead)
+  if (now - ts > MAX_ARTICLE_AGE_MS || ts - now > 24 * 60 * 60 * 1000) {
+    return null;
+  }
+
+  return date.toISOString();
+}
+
+function createRssParser() {
+  return new Parser({
+    timeout: 9000,
+    headers: {
+      "User-Agent": "Mozilla/5.0 (compatible; GeopoliticInBot/2.0; +https://geopolitic.in)",
+      Accept: "application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.8"
+    },
+    customFields: {
+      item: [
+        ["media:thumbnail", "mediaThumb"],
+        ["media:content", "mediaContent"],
+        ["enclosure", "enclosure"],
+        ["source", "sourceTag"],
+        ["dc:date", "dcDate"]
+      ]
+    }
+  });
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function fetchFeedWithRetry(parser, source, maxAttempts = 3) {
+  let lastError = null;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const feed = await parser.parseURL(source.url);
+      return {
+        ok: true,
+        items: Array.isArray(feed?.items) ? feed.items : [],
+        attempts: attempt
+      };
+    } catch (err) {
+      lastError = err?.message || String(err);
+      if (attempt < maxAttempts) {
+        await sleep(500 * Math.pow(2, attempt - 1));
+      }
+    }
+  }
+  return {
+    ok: false,
+    items: [],
+    attempts: maxAttempts,
+    error: lastError || "Unknown RSS error"
+  };
+}
+
+function getIngestionState() {
+  if (!globalThis.__geopoliticIngestionState) {
+    globalThis.__geopoliticIngestionState = {
+      isRunning: false,
+      activePromise: null,
+      schedulerStarted: false,
+      timerId: null,
+      lastRunAt: null,
+      lastSuccessAt: null,
+      nextRunAt: null,
+      lastSummary: null,
+      runCount: 0
+    };
+  }
+  return globalThis.__geopoliticIngestionState;
+}
+
+export function getIngestionStatus() {
+  const state = getIngestionState();
+  return {
+    isRunning: state.isRunning,
+    schedulerStarted: state.schedulerStarted,
+    intervalMs: INGESTION_INTERVAL_MS,
+    lastRunAt: state.lastRunAt,
+    lastSuccessAt: state.lastSuccessAt,
+    nextRunAt: state.nextRunAt,
+    runCount: state.runCount,
+    lastSummary: state.lastSummary
+  };
+}
+
+export async function waitForInitialIngestion() {
+  const state = getIngestionState();
+  if (state.activePromise) {
+    try {
+      await state.activePromise;
+    } catch {
+      // handled internally
+    }
+  }
+}
+
+export async function runNewsIngestion({ trigger = "manual" } = {}) {
+  const state = getIngestionState();
+
+  if (state.isRunning && state.activePromise) {
+    return state.activePromise;
+  }
+
+  const runPromise = (async () => {
+    state.isRunning = true;
+    const startedAt = new Date().toISOString();
+
+    try {
+      const supabase = getSupabaseClient({ serviceRole: true });
+      const parser = createRssParser();
+
+      // Load existing URLs and recent headlines for fast duplicate prevention before AI classification
+      const existingCanonical = new Set();
+      const existingSourceUrls = new Set();
+      const existingFingerprints = new Set();
+
+      const { data: recentRows, error: recentErr } = await supabase
+        .from("articles")
+        .select("canonical_url, source_url, title")
+        .order("created_at", { ascending: false })
+        .limit(300);
+
+      if (!recentErr && Array.isArray(recentRows)) {
+        for (const r of recentRows) {
+          if (r.canonical_url) existingCanonical.add(r.canonical_url);
+          if (r.source_url) {
+            existingSourceUrls.add(r.source_url);
+            const c = canonicalizeUrl(r.source_url);
+            if (c) existingCanonical.add(c);
+          }
+          if (r.title) existingFingerprints.add(normalizeHeadlineFingerprint(r.title));
+        }
+      } else if (recentErr) {
+        // Fallback query if canonical_url column doesn't exist yet on user's Supabase table
+        const { data: fallbackRows } = await supabase
+          .from("articles")
+          .select("source_url, title")
+          .order("created_at", { ascending: false })
+          .limit(300);
+        for (const r of fallbackRows || []) {
+          if (r.source_url) {
+            existingSourceUrls.add(r.source_url);
+            const c = canonicalizeUrl(r.source_url);
+            if (c) existingCanonical.add(c);
+          }
+          if (r.title) existingFingerprints.add(normalizeHeadlineFingerprint(r.title));
+        }
+      }
+
+      // Fetch all sources concurrently with isolated retry/error handling
+      const settled = await Promise.all(
+        NEWS_SOURCES.map(async (source) => {
+          const result = await fetchFeedWithRetry(parser, source, 3);
+          return { source, result };
+        })
+      );
+
+      const sourceTelemetry = [];
+      const candidates = [];
+      let totalFetched = 0;
+      let duplicatesSkipped = 0;
+      let staleOrInvalidSkipped = 0;
+
+      for (const { source, result } of settled) {
+        const stats = {
+          id: source.id,
+          name: source.name,
+          ok: result.ok,
+          attempts: result.attempts,
+          fetched: result.items.length,
+          queued: 0,
+          duplicatesSkipped: 0,
+          error: result.error || null
+        };
+
+        if (!result.ok) {
+          console.warn(`[Ingestion] Source failed (${source.name}): ${result.error}`);
+          sourceTelemetry.push(stats);
+          continue;
+        }
+
+        totalFetched += result.items.length;
+
+        // Sort source items newest-first before taking slice
+        const sortedItems = [...result.items].sort((a, b) => {
+          const ta = new Date(a.isoDate || a.pubDate || 0).getTime() || 0;
+          const tb = new Date(b.isoDate || b.pubDate || 0).getTime() || 0;
+          return tb - ta;
+        });
+
+        for (const item of sortedItems.slice(0, MAX_ITEMS_PER_SOURCE)) {
+          const canonicalUrl = canonicalizeUrl(item.link || item.guid);
+          const publishedAt = parseValidPublishedAt(item);
+          if (!canonicalUrl || !publishedAt) {
+            staleOrInvalidSkipped++;
+            continue;
+          }
+
+          const { title, publisher } = parsePublisherAndTitle(item, source);
+          if (!title || title.length < 12) {
+            staleOrInvalidSkipped++;
+            continue;
+          }
+
+          const fp = normalizeHeadlineFingerprint(title);
+          if (
+            existingCanonical.has(canonicalUrl) ||
+            existingSourceUrls.has(item.link) ||
+            existingFingerprints.has(fp)
+          ) {
+            duplicatesSkipped++;
+            stats.duplicatesSkipped++;
+            continue;
+          }
+
+          existingCanonical.add(canonicalUrl);
+          existingSourceUrls.add(item.link);
+          existingFingerprints.add(fp);
+
+          candidates.push({
+            title,
+            source_name: publisher,
+            source_url: canonicalUrl,
+            canonical_url: canonicalUrl,
+            published_at: publishedAt,
+            image_url: extractImageUrl(item),
+            rawSummary: cleanSnippet(item.contentSnippet || item.summary || item.content || "", title),
+            ingestion_source: source.id
+          });
+
+          stats.queued++;
+          if (candidates.length >= MAX_NEW_ARTICLES_PER_RUN) break;
+        }
+
+        sourceTelemetry.push(stats);
+      }
+
+      // Classify candidate batch (Gemini AI when configured, deterministic fallback otherwise)
+      const classifications = await classifyArticlesBatch(candidates);
+
+      const rowsToInsert = [];
+      let nonGeopoliticsSkipped = 0;
+
+      for (let i = 0; i < candidates.length; i++) {
+        const candidate = candidates[i];
+        const cls = classifications[i];
+
+        if (!cls || !cls.is_geopolitics) {
+          nonGeopoliticsSkipped++;
+          continue;
+        }
+
+        rowsToInsert.push({
+          title: candidate.title, // Strictly preserve original publisher headline
+          summary: cls.summary || candidate.rawSummary,
+          takeaways: Array.isArray(cls.takeaways) ? cls.takeaways : [],
+          category: cls.category || "Geopolitics",
+          theater: cls.theater || "GLOBAL",
+          region: cls.region || "Global",
+          priority: cls.priority || "standard",
+          primary_country: cls.primary_country || null,
+          countries: Array.isArray(cls.countries) ? cls.countries : [],
+          is_exclusive: false,
+          image_url: candidate.image_url,
+          source_name: candidate.source_name, // Preserve actual publisher name
+          source_url: candidate.source_url,
+          canonical_url: candidate.canonical_url,
+          published_at: candidate.published_at, // Preserve genuine publication timestamp
+          ingestion_source: candidate.ingestion_source
+        });
+      }
+
+      // Save newest-first
+      rowsToInsert.sort(
+        (a, b) => new Date(b.published_at).getTime() - new Date(a.published_at).getTime()
+      );
+
+      const saveResult = await saveIngestedArticles(supabase, rowsToInsert);
+
+      const finishedAt = new Date().toISOString();
+      state.lastRunAt = finishedAt;
+      state.lastSuccessAt = finishedAt;
+      state.nextRunAt = new Date(Date.now() + INGESTION_INTERVAL_MS).toISOString();
+      state.runCount += 1;
+
+      const summary = {
+        status: "ok",
+        trigger,
+        startedAt,
+        finishedAt,
+        nextScheduledRunAt: state.nextRunAt,
+        sourcesTotal: NEWS_SOURCES.length,
+        sourcesSucceeded: sourceTelemetry.filter((s) => s.ok).length,
+        sourcesFailed: sourceTelemetry.filter((s) => !s.ok).length,
+        totalFetched,
+        candidatesEvaluated: candidates.length,
+        duplicatesSkipped,
+        staleOrInvalidSkipped,
+        nonGeopoliticsSkipped,
+        newArticlesInserted: saveResult.inserted,
+        saveErrors: saveResult.errors,
+        sources: sourceTelemetry
+      };
+
+      state.lastSummary = summary;
+      console.log(
+        `[Ingestion] Run #${state.runCount} (${trigger}): ${summary.sourcesSucceeded}/${summary.sourcesTotal} sources OK, ${summary.newArticlesInserted} inserted, ${summary.duplicatesSkipped} duplicates skipped.`
+      );
+      return summary;
+    } catch (err) {
+      const finishedAt = new Date().toISOString();
+      state.lastRunAt = finishedAt;
+      state.nextRunAt = new Date(Date.now() + INGESTION_INTERVAL_MS).toISOString();
+      console.error("[Ingestion] Fatal run error:", err?.message || err);
+      return {
+        status: "error",
+        trigger,
+        startedAt,
+        finishedAt,
+        error: err?.message || "Ingestion failed"
+      };
+    } finally {
+      state.isRunning = false;
+      state.activePromise = null;
+    }
+  })();
+
+  state.activePromise = runPromise;
+  return runPromise;
+}
+
+/**
+ * Starts the server-side 3-minute news ingestion scheduler independently of user traffic.
+ * Safe to call multiple times (idempotent singleton on globalThis).
+ */
+export function startNewsScheduler() {
+  const state = getIngestionState();
+  if (state.schedulerStarted) {
+    return state;
+  }
+
+  state.schedulerStarted = true;
+  state.nextRunAt = new Date(Date.now() + INGESTION_INTERVAL_MS).toISOString();
+
+  console.log(
+    `[Ingestion] Server-side 3-minute news scheduler started (interval: ${INGESTION_INTERVAL_MS / 1000}s).`
+  );
+
+  // Trigger initial boot ingestion immediately (non-blocking)
+  runNewsIngestion({ trigger: "server-boot" }).catch((err) => {
+    console.error("[Ingestion] Initial boot run failed:", err?.message || err);
+  });
+
+  // Schedule recurring ingestion every 3 minutes regardless of visitor traffic
+  const timer = setInterval(() => {
+    runNewsIngestion({ trigger: "server-scheduler-3m" }).catch((err) => {
+      console.error("[Ingestion] Scheduled 3-minute run failed:", err?.message || err);
+    });
+  }, INGESTION_INTERVAL_MS);
+
+  if (typeof timer.unref === "function") {
+    timer.unref();
+  }
+
+  state.timerId = timer;
+  return state;
+}

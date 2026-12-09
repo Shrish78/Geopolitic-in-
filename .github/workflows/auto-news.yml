@@ -1,7 +1,10 @@
 name: Auto Publish Geopolitics News
 on:
   schedule:
-    - cron: '0 * * * *'
+    # Fastest interval supported by GitHub Actions is every 5 minutes.
+    # For exact 3-minute scheduling on serverless hosts, use Supabase pg_cron,
+    # Vercel Pro cron (vercel.json), or cron-job.org targeting /api/fetch-news.
+    - cron: '*/5 * * * *'
   workflow_dispatch:
 jobs:
   publish:
@@ -14,6 +17,7 @@ jobs:
       - run: npm install
       - env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
         run: node autopilot.js

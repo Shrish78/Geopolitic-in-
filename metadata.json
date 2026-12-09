@@ -1,0 +1,8 @@
+{
+  "name": "GEOPOLITIC.IN",
+  "description": "Automated geopolitical intelligence platform with multi-source global news ingestion and clickable country-specific strategic filtering.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
