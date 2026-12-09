@@ -26,7 +26,8 @@ async function runAutopilot() {
   for (const feedSource of FEEDS) {
     try {
       const feed = await parser.parseURL(feedSource.url);
-      for (const [idx, item] of feed.items.slice(0, 3).entries()) {
+      console.log("Fetched items:", feedSource.name, feed.items.length);
+      for (const [idx, item] of feed.items.slice(0, 4).entries()) {
         const imageUrl =
           item.mediaThumb?.$.url ||
           item.mediaContent?.$.url ||
