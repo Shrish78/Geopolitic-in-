@@ -5,14 +5,18 @@ import Parser from "rss-parser";
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
 const parser = new Parser({
-  timeout: 10000,
-  headers: { "User-Agent": "Mozilla/5.0 (compatible; GeopoliticBot/1.0)" },
+  timeout: 15000,
+  headers: {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+    "Accept": "application/rss+xml, application/xml, text/xml"
+  },
   customFields: { item: [["media:thumbnail", "mediaThumb"], ["media:content", "mediaContent"]] }
 });
 
 const FEEDS = [
-  { name: "Global Intelligence", url: "https://google.com" },
-  { name: "Al Jazeera", url: "https://aljazeera.com" }
+  { name: "Global Intelligence", url: new URL("/rss/search?q=geopolitics+world+affairs&hl=en-IN&gl=IN&ceid=IN:en", "https://google.com").href },
+  { name: "Al Jazeera", url: new URL("/xml/rss/all.xml", "https://aljazeera.com").href },
+  { name: "The Hindu World", url: new URL("/news/international/feeder/default.rss", "https://thehindu.com").href }
 ];
 
 const FALLBACK_IMAGES = [
@@ -25,9 +29,9 @@ const FALLBACK_IMAGES = [
 async function runAutopilot() {
   for (const feedSource of FEEDS) {
     try {
+      console.log("Fetching:", feedSource.url);
       const feed = await parser.parseURL(feedSource.url);
-      console.log("Fetched items:", feedSource.name, feed.items.length);
-      for (const [idx, item] of feed.items.slice(0, 4).entries()) {
+      for (const [idx, item] of feed.items.slice(0, 3).entries()) {
         const imageUrl =
           item.mediaThumb?.$.url ||
           item.mediaContent?.$.url ||
