@@ -12,7 +12,7 @@ export default async function Home() {
     .from("articles")
     .select("*")
     .order("created_at", { ascending: false })
-    .limit(30);
+    .limit(60);
 
   return <PortalClient articles={articles || []} />;
 }
