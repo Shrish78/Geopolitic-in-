@@ -27,8 +27,10 @@ const HOTSPOTS = [
 
 export default function PortalClient({ articles }) {
   const router = useRouter();
+  const [liveArticles, setLiveArticles] = useState(articles);
+  
   const [clock, setClock] = useState("");
-  const [countdown, setCountdown] = useState(180);
+  const [countdown, setCountdown] = useState(60);
   const [darkMode, setDarkMode] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [showSearch, setShowSearch] = useState(false);
@@ -70,11 +72,16 @@ export default function PortalClient({ articles }) {
     const timer = setInterval(() => {
       updateClock();
       setCountdown((prev) => {
-        if (prev <= 1) {
-          router.refresh();
-          return 180;
-        }
-        return prev - 1;
+        supabase
+  .from("articles")
+  .select("*")
+  .order("created_at", { ascending: false })
+  .limit(60)
+  .then(({ data }) => {
+    if (data && data.length > 0) setLiveArticles(data);
+  });
+return 60;
+
       });
     }, 1000);
     return () => clearInterval(timer);
@@ -122,7 +129,7 @@ export default function PortalClient({ articles }) {
     setSavedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
 
-  const filteredAll = articles.filter((a) => {
+  const filteredAll = liveArticles.filter => {
     const text = `${a.title || ""} ${a.summary || ""} ${a.theater || ""}`.toUpperCase();
     const catMatch =
       selectedCategory === "ALL" ||
@@ -154,7 +161,7 @@ export default function PortalClient({ articles }) {
 
   return (
     <div className={darkMode ? "dark" : ""}>
-      <div className="min-h-screen bg-[#F6F5F0] dark:bg-zinc-950 text-zinc-950 dark:text-zinc-100 transition-colors">
+      <div className="min-h-screen  overflow-x-hidden bg-[#F6F5F0] dark:bg-zinc-950 text-zinc-950 dark:text-zinc-100 transition-colors">
         <div className="max-w-3xl mx-auto bg-white dark:bg-zinc-900 border-x border-zinc-200 dark:border-zinc-800 min-h-screen shadow-sm">
           
           <header className="px-4 pt-4 pb-3 border-b border-zinc-200 dark:border-zinc-800 sticky top-0 z-40 bg-white/95 dark:bg-zinc-900/95 backdrop-blur">
