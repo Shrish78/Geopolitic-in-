@@ -1,13 +1,10 @@
-import { createClient } from "@supabase/supabase-js";
+import { getSupabaseClient } from "../lib/supabase";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
 
 export default async function BriefScroll() {
-  const supabase = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-  );
+  const supabase = getSupabaseClient();
   const { data: articles } = await supabase
     .from("articles")
     .select("*")

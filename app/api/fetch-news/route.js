@@ -1,16 +1,19 @@
 import { GoogleGenAI } from "@google/genai";
-import { createClient } from "@supabase/supabase-js";
+import { getSupabaseClient } from "../../lib/supabase";
 import Parser from "rss-parser";
 import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  if (!process.env.GEMINI_API_KEY) {
+    return NextResponse.json(
+      { status: "skipped", reason: "GEMINI_API_KEY is not configured", new_articles_published: 0 },
+      { status: 200 }
+    );
+  }
   const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-  const supabase = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL,
-    process.env.SUPABASE_SERVICE_KEY
-  );
+  const supabase = getSupabaseClient({ serviceRole: true });
   const parser = new Parser({
     timeout: 10000,
     headers: { "User-Agent": "Mozilla/5.0 (compatible; GeopoliticBot/1.0)" },
