@@ -500,29 +500,128 @@ export default function PortalClient({ articles }) {
               ))}
             </div>
 
-                        {/* Theater Situation Report, Defense Outlays, Executive Brief, Global Bureaus, Auth and Pro Modals */}
-            <div className="bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 p-4">
-              {/* Theater Situation Report content */}
+                                    <div className="bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 p-4">
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <span className="font-mono text-[10px] text-zinc-500 uppercase">THEATER SITUATION REPORT</span>
+                <span className="font-mono text-[10px] font-bold text-red-600 border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950 px-2 py-0.5">
+                  {activeSpot.status}
+                </span>
+              </div>
+              <h4 className="font-serif text-xl font-bold mb-2">{activeSpot.name}</h4>
+              <p className="text-xs text-zinc-700 dark:text-zinc-300 mb-3">{activeSpot.importance}</p>
+              <div className="flex flex-wrap gap-1.5 mb-3">
+                {activeSpot.parties.map((p) => (
+                  <span key={p} className="font-mono text-[10px] bg-zinc-100 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 px-2 py-0.5">
+                    {p}
+                  </span>
+                ))}
+              </div>
+              <div className="bg-red-50/70 dark:bg-red-950/30 border border-red-200 dark:border-red-900 p-3">
+                <p className="font-mono text-[10px] font-bold text-red-600 uppercase mb-1">LAST LOGGED INCIDENT</p>
+                <p className="text-xs text-zinc-800 dark:text-zinc-200">{activeSpot.incident}</p>
+              </div>
             </div>
           </section>
 
           <section className="p-4 border-b border-zinc-200 dark:border-zinc-800">
-            {/* Military & Defense Intelligence section */}
+            <p className="font-mono text-[10px] font-bold text-red-600 uppercase mb-1">◯ DEFENSE &amp; STRATEGIC AFFAIRS</p>
+            <h3 className="font-serif text-2xl font-bold mb-3">Military &amp; Defense Intelligence</h3>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="border border-zinc-200 dark:border-zinc-800 p-3.5 bg-zinc-50/50 dark:bg-zinc-950">
+                <p className="font-mono text-[10px] text-zinc-500 uppercase mb-1">GLOBAL MILITARY OUTLAYS</p>
+                <p className="font-serif text-2xl font-bold">$2.44 Trillion</p>
+                <p className="font-mono text-[11px] text-red-600 font-bold mt-1">+6.8% YoY</p>
+              </div>
+              <div className="border border-zinc-200 dark:border-zinc-800 p-3.5 bg-zinc-50/50 dark:bg-zinc-950">
+                <p className="font-mono text-[10px] text-zinc-500 uppercase mb-1">ACTIVE CARRIER PATROLS</p>
+                <p className="font-serif text-2xl font-bold">11 Strike Groups</p>
+                <p className="font-mono text-[11px] text-red-600 font-bold mt-1">Indo-Pacific / Med</p>
+              </div>
+            </div>
           </section>
 
           <section className="p-5 border-b border-zinc-200 dark:border-zinc-800 text-center bg-zinc-50 dark:bg-zinc-950">
-            {/* Geopolitic.in Executive Brief section */}
+            <p className="font-mono text-[10px] font-bold text-red-600 uppercase mb-2">■ GEOPOLITIC.IN EXECUTIVE BRIEF</p>
+            <h3 className="font-serif text-2xl sm:text-3xl font-bold mb-2">Strategic Clarity Before the Markets Open.</h3>
+            <p className="text-xs text-zinc-600 dark:text-zinc-400 max-w-md mx-auto mb-4">
+              Unlock classified military dossiers, BRICS deep-dive synthesis, and daily 06:00 IST intelligence briefs.
+            </p>
+            <div className="flex flex-wrap justify-center gap-2">
+              <button onClick={() => setShowProModal(true)} className="bg-red-600 text-white font-mono text-xs font-bold px-5 py-2.5 hover:bg-red-700">
+                {isPro ? "★ PRO MEMBERSHIP ACTIVE" : "UNLOCK PRO DOSSIERS — ₹199/MO"}
+              </button>
+              {!subscribed && (
+                <button onClick={() => setSubscribed(true)} className="bg-zinc-950 text-white font-mono text-xs font-bold px-5 py-2.5">
+                  FREE 06:00 IST BRIEF
+                </button>
+              )}
+            </div>
           </section>
 
           <footer className="p-5 bg-white dark:bg-zinc-900">
-            {/* Global Intelligence Bureaus and Footer */}
+            <p className="font-mono text-[10px] font-bold text-zinc-500 uppercase mb-3">🌐 GEOPOLITIC.IN GLOBAL INTELLIGENCE BUREAUS</p>
+            <div className="grid grid-cols-2 gap-3 mb-6">
+              {[
+                ["NEW DELHI", "Indian Ocean & Quad Indo-Pacific"],
+                ["WASHINGTON", "Defense & Congressional Strategy"],
+                ["BRUSSELS", "NATO & European Defence Union"],
+                ["LONDON", "Maritime Chokepoints & Sanctions"],
+                ["TAIPEI", "Semiconductors & Cross-Strait Risk"],
+                ["GENEVA", "Monetary Systems & Disarmament"]
+              ].map(([city, desc]) => (
+                <div key={city} className="border-l-2 border-red-600 pl-2.5">
+                  <p className="font-mono text-xs font-bold">{city}</p>
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">{desc}</p>
+                </div>
+              ))}
+            </div>
+            <div className="pt-4 border-t border-zinc-200 dark:border-zinc-800">
+              <h2 className="text-xl font-black tracking-tight mb-1">GEOPOLITIC<span className="text-red-600">.IN</span></h2>
+              <p className="italic font-serif text-xs text-zinc-600 dark:text-zinc-400 mb-2">THE WORLD, DECODED.</p>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
+                An independent Indian geopolitical intelligence portal delivering automated strategic synthesis, defense telemetry, and 60-word briefs.
+              </p>
+            </div>
           </footer>
 
-          {/* Authentication and Pro Subscription Modals */}
+          {showAuthModal && (
+            <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+              <div className="bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 p-5 max-w-sm w-full">
+                <div className="flex justify-between items-center mb-3">
+                  <h3 className="font-serif text-xl font-bold">GEOPOLITIC.IN ACCESS</h3>
+                  <button onClick={() => setShowAuthModal(false)} className="font-mono text-xs">✕</button>
+                </div>
+                <input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full mb-2 p-2 text-xs font-mono border border-zinc-300 dark:border-zinc-700 dark:bg-zinc-950" />
+                <input type="password" placeholder="Password (min 6 chars)" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full mb-3 p-2 text-xs font-mono border border-zinc-300 dark:border-zinc-700 dark:bg-zinc-950" />
+                {authMsg && <p className="text-xs text-red-600 mb-2">{authMsg}</p>}
+                <div className="flex gap-2 font-mono text-xs">
+                  <button onClick={() => handleAuth("login")} className="flex-1 bg-zinc-950 text-white py-2 font-bold">LOGIN</button>
+                  <button onClick={() => handleAuth("signup")} className="flex-1 border border-zinc-950 dark:border-white py-2 font-bold">SIGN UP</button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {showProModal && (
+            <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+              <div className="bg-white dark:bg-zinc-900 border-2 border-red-600 p-5 max-w-sm w-full">
+                <div className="flex justify-between items-center mb-2">
+                  <span className="font-mono text-[10px] font-bold text-red-600">■ CLASSIFIED INTELLIGENCE</span>
+                  <button onClick={() => setShowProModal(false)} className="font-mono text-xs">✕</button>
+                </div>
+                <h3 className="font-serif text-2xl font-bold mb-2">Unlock GEOPOLITIC.IN PRO</h3>
+                <p className="text-xs text-zinc-600 dark:text-zinc-300 mb-4">
+                  Get unlimited access to Exclusive Military Dossiers, BRICS Deep Briefs, and 06:00 IST Executive Reports for ₹199/month.
+                </p>
+                <button onClick={startRazorpay} className="w-full bg-red-600 hover:bg-red-700 text-white font-mono text-xs font-bold py-3">
+                  PAY ₹199/MO VIA RAZORPAY (UPI / CARD)
+                </button>
+              </div>
+            </div>
+          )}
+
         </div>
       </div>
     </div>
   );
 }
-
-      
