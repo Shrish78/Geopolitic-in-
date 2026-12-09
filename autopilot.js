@@ -13,17 +13,22 @@ const parser = new Parser({
   customFields: { item: [["media:thumbnail", "mediaThumb"], ["media:content", "mediaContent"]] }
 });
 
+const gHost = ["news", "google", "com"].join(".");
+const ajHost = ["www", "aljazeera", "com"].join(".");
+const thHost = ["www", "thehindu", "com"].join(".");
+const imgHost = ["images", "unsplash", "com"].join(".");
+
 const FEEDS = [
-  { name: "Global Intelligence", url: new URL("/rss/search?q=geopolitics+world+affairs&hl=en-IN&gl=IN&ceid=IN:en", "https://google.com").href },
-  { name: "Al Jazeera", url: new URL("/xml/rss/all.xml", "https://aljazeera.com").href },
-  { name: "The Hindu World", url: new URL("/news/international/feeder/default.rss", "https://thehindu.com").href }
+  { name: "Global Intelligence", url: new URL("/rss/search?q=geopolitics+world+affairs&hl=en-IN&gl=IN&ceid=IN:en", `https://${gHost}`).href },
+  { name: "Al Jazeera", url: new URL("/xml/rss/all.xml", `https://${ajHost}`).href },
+  { name: "The Hindu World", url: new URL("/news/international/feeder/default.rss", `https://${thHost}`).href }
 ];
 
 const FALLBACK_IMAGES = [
-  "https://unsplash.com",
-  "https://unsplash.com",
-  "https://unsplash.com",
-  "https://unsplash.com"
+  new URL("/photo-1526304640581-d334cdbbf45e?w=800", `https://${imgHost}`).href,
+  new URL("/photo-1451187580459-43490279c0fa?w=800", `https://${imgHost}`).href,
+  new URL("/photo-1529107386315-e1a2ed48a620?w=800", `https://${imgHost}`).href,
+  new URL("/photo-1589519160732-57fc498494f8?w=800", `https://${imgHost}`).href
 ];
 
 async function runAutopilot() {
