@@ -25,6 +25,8 @@ import {
 import { getCountryProfile } from "../lib/countries";
 import { estimateReadingMinutes } from "../lib/articles";
 import CountryActionPopup from "./CountryActionPopup";
+import GeopoliticBrand from "./GeopoliticBrand";
+import EditorialImage from "./EditorialImage";
 
 const NAV_ITEMS = [
   { label: "Home", href: "/" },
@@ -87,7 +89,6 @@ export default function ArticlePageClient({
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [readingProgress, setReadingProgress] = useState(0);
-  const [coverImageFailed, setCoverImageFailed] = useState(false);
   const [isBookmarked, setIsBookmarked] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [footerModal, setFooterModal] = useState(null);
@@ -290,7 +291,7 @@ export default function ArticlePageClient({
 
   return (
     <div className={darkMode ? "dark" : ""}>
-      <div className="min-h-screen overflow-x-hidden bg-[#F4F2EC] dark:bg-[#0B1524] text-[#0B1524] dark:text-[#F1F0EB] transition-colors">
+      <div className="min-h-screen overflow-x-clip bg-[#F4F2EC] dark:bg-[#0B1524] text-[#0B1524] dark:text-[#F1F0EB] transition-colors">
         {/* CHAMPAGNE GOLD READING PROGRESS INDICATOR */}
         <div
           aria-hidden="true"
@@ -323,9 +324,9 @@ export default function ArticlePageClient({
 
               <Link
                 href="/"
-                className="text-lg sm:text-xl font-black tracking-tight whitespace-nowrap shrink-0 text-[#0B1524] dark:text-[#F1F0EB]"
+                className="shrink-0 focus-visible:outline-none"
               >
-                GEOPOLITIC<span className="text-[#9E762A] dark:text-[#E6BD72]">.IN</span>
+                <GeopoliticBrand size="sm" />
               </Link>
             </div>
 
@@ -568,38 +569,20 @@ export default function ArticlePageClient({
                 </div>
               </div>
 
-              {/* Large Cover Image with Resilient Editorial Fallback */}
+              {/* Large High-Resolution Cover Image with Smart Anti-Stretch Framing */}
               <figure className="mb-8">
-                {article.image_url && !coverImageFailed ? (
-                  <div className="w-full aspect-[16/9] rounded-md overflow-hidden border border-[#D5DDE6] dark:border-[#293B50] bg-[#EBF0F5] dark:bg-[#132238]">
-                    <img
-                      src={article.image_url}
-                      alt={article.title}
-                      loading="eager"
-                      referrerPolicy="no-referrer"
-                      onError={() => setCoverImageFailed(true)}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                ) : (
-                  <div className="w-full aspect-[16/9] rounded-md border border-[#293B50] bg-gradient-to-br from-[#192B40] via-[#132238] to-[#0B1524] p-6 sm:p-8 flex flex-col justify-between text-[#F1F0EB]">
-                    <div className="flex items-center justify-between font-mono text-[10px] tracking-[0.16em] text-[#779AB8] uppercase">
-                      <span>GEOPOLITIC.IN · VISUAL BRIEFING</span>
-                      <span>{article.region || article.theater || "GLOBAL"}</span>
-                    </div>
-                    <div className="max-w-xl">
-                      <p className="font-mono text-[11px] text-[#E6BD72] uppercase font-semibold tracking-wider mb-2">
-                        {article.category || "Geopolitics"} · {article.locationLabel}
-                      </p>
-                      <p className="font-serif text-xl sm:text-2xl font-bold leading-snug text-[#F1F0EB]">
-                        {article.title}
-                      </p>
-                    </div>
-                    <div className="font-mono text-[10px] text-[#B2BDCA] uppercase tracking-[0.14em]">
-                      BEYOND THE HEADLINES. INTO THE INTELLIGENCE.
-                    </div>
-                  </div>
-                )}
+                <div className="w-full rounded-lg overflow-hidden border border-[#D5DDE6] dark:border-[#293B50] bg-[#132238]">
+                  <EditorialImage
+                    src={article.image_url}
+                    alt={article.title}
+                    variant="article"
+                    aspectClass="aspect-[16/9]"
+                    priority
+                    fallbackKicker="GEOPOLITIC.IN · VISUAL BRIEFING"
+                    fallbackRegion={article.region || article.theater || "GLOBAL"}
+                    fallbackTitle={article.title}
+                  />
+                </div>
                 <figcaption className="mt-2 font-mono text-[11px] text-[#475A72] dark:text-[#779AB8] flex items-center justify-between gap-2">
                   <span>GEOPOLITIC.IN Editorial Dispatch · {article.locationLabel}</span>
                   <span className="uppercase">{article.region || "Global"}</span>
@@ -625,7 +608,7 @@ export default function ArticlePageClient({
                   </div>
 
                   {dossier?.introduction && (
-                    <p className="text-[16px] sm:text-[17px] leading-[1.8] text-[#0B1524] dark:text-[#F1F0EB] font-normal mb-5 first-letter:text-4xl first-letter:font-serif first-letter:font-bold first-letter:text-[#9E762A] dark:first-letter:text-[#E6BD72] first-letter:float-left first-letter:mr-2.5 first-letter:mt-1 first-letter:leading-none">
+                    <p className="text-[16px] sm:text-[17.5px] leading-[1.8] text-[#0B1524] dark:text-[#F1F0EB] font-normal mb-5">
                       {dossier.introduction}
                     </p>
                   )}

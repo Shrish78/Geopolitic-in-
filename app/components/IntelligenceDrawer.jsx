@@ -33,6 +33,7 @@ import {
   History
 } from "lucide-react";
 import { getCountrySlug, getCountryProfile } from "../lib/countries";
+import GeopoliticBrand from "./GeopoliticBrand";
 
 const REGION_OPTIONS = [
   { id: "Indo-Pacific", label: "Indo-Pacific" },
@@ -269,14 +270,9 @@ export default function IntelligenceDrawer({
                 onNavigate("global-overview");
                 onClose();
               }}
-              className="text-left focus-visible:outline-none"
+              className="text-left min-w-0 focus-visible:outline-none"
             >
-              <div className="text-[17px] font-black tracking-[0.06em] text-[#F1F0EB] leading-none">
-                GEOPOLITIC<span className="text-[#E6BD72]">.IN</span>
-              </div>
-              <p className="mt-1.5 font-mono text-[9px] tracking-[0.14em] text-[#B2BDCA] uppercase leading-snug">
-                BEYOND THE HEADLINES. INTO THE INTELLIGENCE.
-              </p>
+              <GeopoliticBrand size="sm" showTagline forceDark />
             </button>
 
             <button

@@ -34,6 +34,7 @@ import {
   HISTORICAL_GEOPOLITICAL_TIMELINE,
   DAILY_GEOPOLITICAL_QUIZ
 } from "../lib/intelligenceTools";
+import GeopoliticBrand from "./GeopoliticBrand";
 
 const TABS = [
   { id: "briefing", label: "Daily Briefing", icon: FileText },
@@ -246,8 +247,8 @@ export default function IntelligenceSuiteClient({
         <div className="max-w-7xl mx-auto bg-[#FFFFFF] dark:bg-[#0B1524] border-x border-[#D5DDE6] dark:border-[#293B50] min-h-screen shadow-sm">
           {/* Top Command Header */}
           <header className="sticky top-0 z-40 bg-[#FFFFFF]/95 dark:bg-[#0B1524]/95 backdrop-blur-md border-b border-[#D5DDE6] dark:border-[#293B50]">
-            <div className="px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
+            <div className="px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
                 <Link
                   href="/"
                   aria-label="Back to GEOPOLITIC.IN Portal"
@@ -255,34 +256,26 @@ export default function IntelligenceSuiteClient({
                 >
                   <ArrowLeft size={16} />
                 </Link>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <Link
-                      href="/"
-                      className="text-lg sm:text-xl font-black tracking-tight text-[#0B1524] dark:text-[#F1F0EB]"
-                    >
-                      GEOPOLITIC<span className="text-[#9E762A] dark:text-[#E6BD72]">.IN</span>
-                    </Link>
-                    <span className="hidden sm:inline font-mono text-[10px] uppercase tracking-[0.14em] px-2 py-0.5 rounded bg-[#EBF0F5] dark:bg-[#132238] text-[#3B6282] dark:text-[#779AB8] border border-[#D5DDE6] dark:border-[#293B50]">
-                      Intelligence Suite
-                    </span>
-                  </div>
-                  <p className="font-mono text-[10px] tracking-[0.14em] text-[#475A72] dark:text-[#779AB8] uppercase truncate">
-                    BEYOND THE HEADLINES. INTO THE INTELLIGENCE.
-                  </p>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Link href="/" className="min-w-0 focus-visible:outline-none">
+                    <GeopoliticBrand size="sm" showTagline taglineClassName="hidden sm:block" />
+                  </Link>
+                  <span className="hidden md:inline font-mono text-[10px] uppercase tracking-[0.14em] px-2 py-0.5 rounded bg-[#EBF0F5] dark:bg-[#132238] text-[#3B6282] dark:text-[#779AB8] border border-[#D5DDE6] dark:border-[#293B50] shrink-0">
+                    Intelligence Suite
+                  </span>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                 <Link
                   href="/exam-essentials"
-                  className="px-3 py-1.5 rounded-md bg-[#EBF0F5] dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] hover:border-[#9E762A] dark:hover:border-[#E6BD72] font-mono text-[11px] font-semibold text-[#0B1524] dark:text-[#F1F0EB] transition-colors"
+                  className="px-2.5 sm:px-3 py-1.5 rounded-md bg-[#EBF0F5] dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] hover:border-[#9E762A] dark:hover:border-[#E6BD72] font-mono text-[11px] font-semibold text-[#0B1524] dark:text-[#F1F0EB] transition-colors whitespace-nowrap"
                 >
-                  Exam Essentials
+                  Exams
                 </Link>
                 <Link
                   href="/pricing"
-                  className="px-3 py-1.5 rounded-md bg-[#9E762A] dark:bg-[#E6BD72] hover:bg-[#8A6522] dark:hover:bg-[#F1D293] font-mono text-[11px] font-bold text-[#FFFFFF] dark:text-[#0B1524] transition-colors"
+                  className="px-2.5 sm:px-3 py-1.5 rounded-md bg-[#9E762A] dark:bg-[#E6BD72] hover:bg-[#8A6522] dark:hover:bg-[#F1D293] font-mono text-[11px] font-bold text-[#FFFFFF] dark:text-[#0B1524] transition-colors whitespace-nowrap"
                 >
                   Pro / Elite
                 </Link>

@@ -8,6 +8,7 @@ import {
 import { classifyDeterministic, cleanSnippet } from "./classifier.js";
 import { getSupabaseClient, fetchLatestArticles, saveIngestedArticles } from "./supabase.js";
 import { getCountryProfile, articleMatchesCountry } from "./countries.js";
+import { pickBestRssImage } from "./imageQuality.js";
 
 const COUNTRY_FETCH_TTL_MS = 5 * 60 * 1000; // Refresh per-country targeted feeds at most every 5 minutes
 const COUNTRY_FEED_TIMEOUT_MS = 7500;
@@ -131,26 +132,7 @@ function parsePublisherAndTitle(item, source) {
 }
 
 function extractImageUrl(item) {
-  const candidates = [
-    item.mediaContent?.$?.url,
-    Array.isArray(item.mediaContent) ? item.mediaContent[0]?.$?.url : null,
-    item.mediaThumb?.$?.url,
-    Array.isArray(item.mediaThumb) ? item.mediaThumb[0]?.$?.url : null,
-    item.enclosure?.url,
-    typeof item.content === "string"
-      ? item.content.match(/<img[^>]+src=["']([^"']+)["']/i)?.[1]
-      : null
-  ];
-  for (const c of candidates) {
-    if (!c || typeof c !== "string") continue;
-    try {
-      const u = new URL(c.trim());
-      if (u.protocol === "https:" || u.protocol === "http:") return u.toString();
-    } catch {
-      // ignore invalid URLs
-    }
-  }
-  return null;
+  return pickBestRssImage(item);
 }
 
 function parsePublishedAt(item) {

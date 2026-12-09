@@ -1,6 +1,7 @@
 import Parser from "rss-parser";
 import { classifyArticlesBatch, cleanSnippet } from "./classifier.js";
 import { getSupabaseClient, saveIngestedArticles } from "./supabase.js";
+import { pickBestRssImage } from "./imageQuality.js";
 
 export const INGESTION_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
 const MAX_ARTICLE_AGE_MS = 14 * 24 * 60 * 60 * 1000; // Ignore stale items older than 14 days
@@ -307,28 +308,7 @@ export function isNearDuplicateHeadline(title, existingTokenSets) {
 }
 
 function extractImageUrl(item) {
-  const candidates = [
-    item.mediaContent?.$?.url,
-    Array.isArray(item.mediaContent) ? item.mediaContent[0]?.$?.url : null,
-    item.mediaThumb?.$?.url,
-    Array.isArray(item.mediaThumb) ? item.mediaThumb[0]?.$?.url : null,
-    item.enclosure?.url,
-    typeof item.content === "string" ? item.content.match(/<img[^>]+src=["']([^"']+)["']/i)?.[1] : null
-  ];
-
-  for (const candidate of candidates) {
-    if (!candidate || typeof candidate !== "string") continue;
-    const trimmed = candidate.trim();
-    try {
-      const u = new URL(trimmed);
-      if (u.protocol === "https:" || u.protocol === "http:") {
-        return u.toString();
-      }
-    } catch {
-      // ignore invalid image URLs
-    }
-  }
-  return null;
+  return pickBestRssImage(item);
 }
 
 function parsePublisherAndTitle(item, source) {
@@ -391,8 +371,10 @@ export function createRssParser() {
     },
     customFields: {
       item: [
-        ["media:thumbnail", "mediaThumb"],
-        ["media:content", "mediaContent"],
+        ["media:thumbnail", "mediaThumb", { keepArray: true }],
+        ["media:content", "mediaContent", { keepArray: true }],
+        ["media:group", "mediaGroup"],
+        ["content:encoded", "contentEncoded"],
         ["enclosure", "enclosure"],
         ["source", "sourceTag"],
         ["dc:date", "dcDate"]

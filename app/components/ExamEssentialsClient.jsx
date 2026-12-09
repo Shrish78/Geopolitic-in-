@@ -19,6 +19,7 @@ import {
   Award,
   Search
 } from "lucide-react";
+import GeopoliticBrand from "./GeopoliticBrand";
 
 const EXAM_TOPICS = [
   "All",
@@ -164,11 +165,8 @@ export default function ExamEssentialsClient({
                   )}
                 </button>
 
-                <Link href="/" className="flex items-center gap-2 shrink-0">
-                  <span className="w-2 h-2 rounded-full bg-[#9E762A] dark:bg-[#E6BD72]" />
-                  <span className="text-lg sm:text-xl font-black tracking-tight text-[#0B1524] dark:text-[#F1F0EB]">
-                    GEOPOLITIC<span className="text-[#9E762A] dark:text-[#E6BD72]">.IN</span>
-                  </span>
+                <Link href="/" className="shrink-0 focus-visible:outline-none">
+                  <GeopoliticBrand size="sm" />
                 </Link>
               </div>
 

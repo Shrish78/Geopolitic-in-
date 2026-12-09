@@ -35,6 +35,7 @@ import {
 } from "../lib/countries";
 import { generateArticleSlug, estimateReadingMinutes } from "../lib/articles";
 import CountryActionPopup from "./CountryActionPopup";
+import GeopoliticBrand from "./GeopoliticBrand";
 
 const CATEGORY_ICONS = {
   All: Layers,
@@ -456,11 +457,11 @@ export default function CountryIntelligenceClient({
 
   return (
     <div className={darkMode ? "dark" : ""}>
-      <div className="min-h-screen overflow-x-hidden bg-[#F4F2EC] dark:bg-[#0B1524] text-[#0B1524] dark:text-[#F1F0EB] transition-colors">
+      <div className="min-h-screen overflow-x-clip bg-[#F4F2EC] dark:bg-[#0B1524] text-[#0B1524] dark:text-[#F1F0EB] transition-colors">
         <div className="max-w-6xl mx-auto bg-[#FFFFFF] dark:bg-[#0B1524] border-x border-[#D5DDE6] dark:border-[#293B50] min-h-screen shadow-sm">
           {/* STICKY TOP NAVIGATION BAR */}
           <header className="px-4 sm:px-6 py-3 border-b border-[#D5DDE6] dark:border-[#293B50] sticky top-0 z-40 bg-[#FFFFFF]/95 dark:bg-[#0B1524]/95 backdrop-blur-md">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
               {/* Zone 1: Back + Brand */}
               <div className="flex items-center gap-2.5 min-w-0">
                 <Link
@@ -473,14 +474,14 @@ export default function CountryIntelligenceClient({
 
                 <Link
                   href="/"
-                  className="text-base sm:text-xl font-black tracking-tight whitespace-nowrap shrink-0 text-[#0B1524] dark:text-[#F1F0EB]"
+                  className="shrink-0 focus-visible:outline-none"
                 >
-                  GEOPOLITIC<span className="text-[#9E762A] dark:text-[#E6BD72]">.IN</span>
+                  <GeopoliticBrand size="sm" />
                 </Link>
 
-                <span className="hidden sm:inline text-[#D5DDE6] dark:text-[#293B50]">/</span>
+                <span className="hidden md:inline text-[#D5DDE6] dark:text-[#293B50]">/</span>
 
-                <span className="hidden sm:inline font-mono text-xs text-[#475A72] dark:text-[#779AB8] truncate">
+                <span className="hidden md:inline font-mono text-xs text-[#475A72] dark:text-[#779AB8] truncate">
                   Country Intelligence
                 </span>
               </div>

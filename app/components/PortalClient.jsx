@@ -46,6 +46,8 @@ import IntelligenceDrawer from "./IntelligenceDrawer";
 import CountryActionPopup from "./CountryActionPopup";
 import CountryProfileModal from "./CountryProfileModal";
 import SubscriptionModal from "./SubscriptionModal";
+import GeopoliticBrand from "./GeopoliticBrand";
+import EditorialImage from "./EditorialImage";
 
 function parseSubscriptionTier(planCode) {
   const raw = String(planCode || "").trim().toUpperCase();
@@ -1238,7 +1240,7 @@ export default function PortalClient({
 
   return (
     <div className={darkMode ? "dark" : ""}>
-      <div className="min-h-screen overflow-x-hidden bg-[#F4F2EC] dark:bg-[#0B1524] text-[#0B1524] dark:text-[#F1F0EB] transition-colors duration-200">
+      <div className="min-h-screen overflow-x-clip bg-[#F4F2EC] dark:bg-[#0B1524] text-[#0B1524] dark:text-[#F1F0EB] transition-colors duration-200">
         {/* SUBTLE CHAMPAGNE GOLD READING PROGRESS INDICATOR */}
         <div
           aria-hidden="true"
@@ -1338,18 +1340,19 @@ export default function PortalClient({
             </div>
           </div>
 
-          {/* TIER 2: PREMIUM STICKY INTELLIGENCE PUBLICATION HEADER (ALL CONTROLS PRESERVED) */}
-          <header className="sticky top-0 z-40 px-4 sm:px-6 lg:px-8 py-3 border-b border-[#D5DDE6] dark:border-[#293B50] bg-white/95 dark:bg-[#0B1524]/95 backdrop-blur-md">
-            <div className="flex items-center justify-between gap-2.5">
-              {/* ZONE 1: Refined Animated Hamburger + Prominent Brand Wordmark */}
-              <div className="flex items-center gap-3 min-w-0">
+          {/* TIER 2: RESPONSIVE STICKY INTELLIGENCE PUBLICATION HEADER (ZERO MOBILE OVERLAP, ALL FEATURES PRESERVED) */}
+          <header className="sticky top-0 z-40 px-3.5 sm:px-6 lg:px-8 py-2.5 lg:py-3 border-b border-[#D5DDE6] dark:border-[#293B50] bg-white/95 dark:bg-[#0B1524]/95 backdrop-blur-md">
+            {/* PRIMARY ROW: Brand + Desktop Nav + Desktop Actions (Mobile puts clean Theme + Hamburger on right) */}
+            <div className="flex items-center justify-between gap-2 sm:gap-3">
+              {/* ZONE 1: Desktop Hamburger + Custom Globe Brand Mark & Wordmark */}
+              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
                 <button
                   type="button"
                   onClick={() => setMenuOpen((prev) => !prev)}
                   aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
                   aria-expanded={menuOpen}
                   aria-controls="geopolitic-nav-drawer"
-                  className={`w-10 h-10 shrink-0 rounded-lg flex items-center justify-center border transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E6BD72] ${
+                  className={`hidden lg:flex w-10 h-10 shrink-0 rounded-lg items-center justify-center border transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E6BD72] ${
                     menuOpen
                       ? "bg-[#EBF0F5] dark:bg-[#192B40] border-[#9E762A] dark:border-[#E6BD72]"
                       : "bg-[#F4F2EC] dark:bg-[#132238] border-[#D5DDE6] dark:border-[#293B50] hover:border-[#9E762A] dark:hover:border-[#E6BD72]"
@@ -1379,21 +1382,67 @@ export default function PortalClient({
                   onClick={() => handleDrawerNavigate("global-overview")}
                   className="text-left min-w-0 focus-visible:outline-none group"
                 >
-                  <div className="flex items-center gap-2">
-                    <h1 className="font-serif text-xl sm:text-2xl font-bold tracking-[0.02em] whitespace-nowrap leading-none text-[#0B1524] dark:text-[#F1F0EB]">
-                      GEOPOLITIC<span className="text-[#9E762A] dark:text-[#E6BD72]">.IN</span>
-                    </h1>
-                  </div>
-                  <p className="hidden sm:block mt-1 font-mono text-[9px] tracking-[0.18em] text-[#5C6E85] dark:text-[#779AB8] uppercase truncate">
-                    BEYOND THE HEADLINES. INTO THE INTELLIGENCE.
-                  </p>
+                  <GeopoliticBrand
+                    as="h1"
+                    size="md"
+                    showTagline
+                    taglineClassName="hidden sm:block"
+                  />
+                </button>
+              </div>
+
+              {/* MOBILE-ONLY RIGHT CONTROLS (Row 1: Theme + Hamburger — Guaranteed Zero Overlap on 320px+) */}
+              <div className="flex lg:hidden items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  aria-label="Toggle reading theme"
+                  title={darkMode ? "Switch to Daytime Editorial Mode" : "Switch to Midnight Navy Mode"}
+                  className="w-9 h-9 rounded-lg flex items-center justify-center bg-[#F4F2EC] dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] text-[#475A72] dark:text-[#B2BDCA] hover:border-[#9E762A] dark:hover:border-[#E6BD72] transition-colors"
+                >
+                  {darkMode ? (
+                    <Sun size={15} strokeWidth={1.75} aria-hidden="true" />
+                  ) : (
+                    <Moon size={15} strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setMenuOpen((prev) => !prev)}
+                  aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
+                  aria-expanded={menuOpen}
+                  aria-controls="geopolitic-nav-drawer"
+                  className={`w-9 h-9 shrink-0 rounded-lg flex items-center justify-center border transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E6BD72] ${
+                    menuOpen
+                      ? "bg-[#EBF0F5] dark:bg-[#192B40] border-[#9E762A] dark:border-[#E6BD72]"
+                      : "bg-[#F4F2EC] dark:bg-[#132238] border-[#D5DDE6] dark:border-[#293B50] hover:border-[#9E762A] dark:hover:border-[#E6BD72]"
+                  }`}
+                >
+                  <span className="relative w-4 h-3 flex flex-col justify-between items-center">
+                    <span
+                      className={`block h-[1.5px] w-4 rounded-full bg-[#0B1524] dark:bg-[#F1F0EB] transition-transform duration-200 ease-out origin-center ${
+                        menuOpen ? "translate-y-[5.25px] rotate-45" : ""
+                      }`}
+                    />
+                    <span
+                      className={`block h-[1.5px] w-4 rounded-full bg-[#0B1524] dark:bg-[#F1F0EB] transition-opacity duration-150 ${
+                        menuOpen ? "opacity-0" : "opacity-100"
+                      }`}
+                    />
+                    <span
+                      className={`block h-[1.5px] w-4 rounded-full bg-[#0B1524] dark:bg-[#F1F0EB] transition-transform duration-200 ease-out origin-center ${
+                        menuOpen ? "-translate-y-[5.25px] -rotate-45" : ""
+                      }`}
+                    />
+                  </span>
                 </button>
               </div>
 
               {/* ZONE 2: Primary Desktop Navigation + Intelligence Hub Dropdown */}
               <nav
                 aria-label="Primary sections"
-                className="hidden xl:flex items-center gap-6"
+                className="hidden xl:flex items-center gap-5"
               >
                 <button
                   type="button"
@@ -1480,11 +1529,11 @@ export default function PortalClient({
                 </div>
               </nav>
 
-              {/* ZONE 3: PRESERVED ACTION SUITE (Exam Essentials, Brief Scroll, Search, Theme, Login, PRO/ELITE) */}
-              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              {/* ZONE 3: DESKTOP ACTION SUITE (Exam Essentials, Brief Scroll, Search, Theme, Login, PRO/ELITE) */}
+              <div className="hidden lg:flex items-center gap-1.5 xl:gap-2 shrink-0">
                 <Link
                   href="/exam-essentials"
-                  className="hidden md:inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-[#F4F2EC] dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] hover:border-[#9E762A] dark:hover:border-[#E6BD72] text-[#0B1524] dark:text-[#F1F0EB] font-mono text-[11px] font-semibold tracking-wide transition-all whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 h-9 px-2.5 xl:px-3 rounded-lg bg-[#F4F2EC] dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] hover:border-[#9E762A] dark:hover:border-[#E6BD72] text-[#0B1524] dark:text-[#F1F0EB] font-mono text-[11px] font-semibold tracking-wide transition-all whitespace-nowrap"
                 >
                   <GraduationCap size={14} strokeWidth={1.75} aria-hidden="true" className="text-[#3B6282] dark:text-[#779AB8]" />
                   <span>EXAM ESSENTIALS</span>
@@ -1496,10 +1545,10 @@ export default function PortalClient({
                       ? `/brief-scroll?country=${encodeURIComponent(selectedCountry)}`
                       : "/brief-scroll"
                   }
-                  className="inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-lg bg-[#132238] dark:bg-[#192B40] border border-[#293B50] hover:border-[#E6BD72] text-[#F1F0EB] font-mono text-[11px] font-semibold tracking-wide transition-all whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 h-9 px-2.5 xl:px-3 rounded-lg bg-[#132238] dark:bg-[#192B40] border border-[#293B50] hover:border-[#E6BD72] text-[#F1F0EB] font-mono text-[11px] font-semibold tracking-wide transition-all whitespace-nowrap"
                 >
                   <Zap size={13} strokeWidth={2} aria-hidden="true" className="text-[#E6BD72]" />
-                  <span className="hidden sm:inline">BRIEF SCROLL</span>
+                  <span>BRIEF SCROLL</span>
                 </Link>
 
                 <button
@@ -1542,18 +1591,18 @@ export default function PortalClient({
                     }
                     aria-expanded={user ? accountMenuOpen : undefined}
                     aria-label={user ? "Account options" : "Sign in"}
-                    className="h-9 px-2.5 sm:px-3 rounded-lg bg-[#F4F2EC] dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] hover:border-[#9E762A] dark:hover:border-[#E6BD72] flex items-center gap-1.5 font-mono text-[11px] font-semibold text-[#0B1524] dark:text-[#F1F0EB] transition-colors whitespace-nowrap"
+                    className="h-9 px-2.5 xl:px-3 rounded-lg bg-[#F4F2EC] dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] hover:border-[#9E762A] dark:hover:border-[#E6BD72] flex items-center gap-1.5 font-mono text-[11px] font-semibold text-[#0B1524] dark:text-[#F1F0EB] transition-colors whitespace-nowrap"
                   >
                     {user ? (
                       <>
                         <User size={13} strokeWidth={1.85} aria-hidden="true" className="text-[#779AB8]" />
-                        <span className="hidden sm:inline">ACCOUNT</span>
+                        <span>ACCOUNT</span>
                         <ChevronDown size={12} />
                       </>
                     ) : (
                       <>
                         <LogIn size={13} strokeWidth={1.85} aria-hidden="true" className="text-[#779AB8]" />
-                        <span className="hidden sm:inline">LOGIN</span>
+                        <span>LOGIN</span>
                       </>
                     )}
                   </button>
@@ -1624,6 +1673,85 @@ export default function PortalClient({
                   </span>
                 </button>
               </div>
+            </div>
+
+            {/* MOBILE & TABLET ROW 2: Dedicated Non-Overlapping Quick Action Strip */}
+            <div className="lg:hidden mt-2.5 pt-2.5 border-t border-[#D5DDE6]/80 dark:border-[#293B50]/80 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar min-w-0 py-0.5">
+                <button
+                  type="button"
+                  onClick={() => setShowSearch((prev) => !prev)}
+                  aria-label="Toggle search"
+                  aria-expanded={showSearch}
+                  className={`shrink-0 h-8 px-2.5 rounded-md border inline-flex items-center gap-1.5 font-mono text-[10.5px] font-semibold transition-colors whitespace-nowrap ${
+                    showSearch
+                      ? "bg-[#E6BD72] text-[#0B1524] border-[#E6BD72]"
+                      : "bg-[#F4F2EC] dark:bg-[#132238] border-[#D5DDE6] dark:border-[#293B50] text-[#0B1524] dark:text-[#F1F0EB]"
+                  }`}
+                >
+                  {showSearch ? (
+                    <X size={13} strokeWidth={1.85} aria-hidden="true" />
+                  ) : (
+                    <Search size={13} strokeWidth={1.85} aria-hidden="true" className="text-[#779AB8]" />
+                  )}
+                  <span>Search</span>
+                </button>
+
+                <Link
+                  href={
+                    selectedCountry !== "ALL"
+                      ? `/brief-scroll?country=${encodeURIComponent(selectedCountry)}`
+                      : "/brief-scroll"
+                  }
+                  className="shrink-0 h-8 px-2.5 rounded-md bg-[#132238] dark:bg-[#192B40] border border-[#293B50] hover:border-[#E6BD72] text-[#F1F0EB] font-mono text-[10.5px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+                >
+                  <Zap size={12} strokeWidth={2} aria-hidden="true" className="text-[#E6BD72]" />
+                  <span>Brief Scroll</span>
+                </Link>
+
+                <Link
+                  href="/exam-essentials"
+                  className="shrink-0 h-8 px-2.5 rounded-md bg-[#F4F2EC] dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] hover:border-[#9E762A] dark:hover:border-[#E6BD72] text-[#0B1524] dark:text-[#F1F0EB] font-mono text-[10.5px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+                >
+                  <GraduationCap size={13} strokeWidth={1.75} aria-hidden="true" className="text-[#3B6282] dark:text-[#779AB8]" />
+                  <span>Exams</span>
+                </Link>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    user ? handleDrawerNavigate("saved-articles") : setShowAuthModal(true)
+                  }
+                  className="shrink-0 h-8 px-2.5 rounded-md bg-[#F4F2EC] dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] hover:border-[#9E762A] dark:hover:border-[#E6BD72] text-[#0B1524] dark:text-[#F1F0EB] font-mono text-[10.5px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
+                >
+                  {user ? (
+                    <>
+                      <User size={12} strokeWidth={1.85} aria-hidden="true" className="text-[#779AB8]" />
+                      <span>Account</span>
+                    </>
+                  ) : (
+                    <>
+                      <LogIn size={12} strokeWidth={1.85} aria-hidden="true" className="text-[#779AB8]" />
+                      <span>Login</span>
+                    </>
+                  )}
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowProModal(true)}
+                className="shrink-0 h-8 px-2.5 sm:px-3 rounded-md font-mono text-[10.5px] font-bold tracking-wider uppercase inline-flex items-center gap-1.5 border transition-all whitespace-nowrap bg-[#E6BD72] hover:bg-[#F0CA84] text-[#0B1524] border-[#E6BD72] shadow-sm"
+              >
+                <Crown size={12} strokeWidth={2} aria-hidden="true" />
+                <span>
+                  {subscriptionTier === "ELITE"
+                    ? "ELITE"
+                    : subscriptionTier === "PRO"
+                      ? "PRO"
+                      : "PRO / ELITE"}
+                </span>
+              </button>
             </div>
           </header>
 
@@ -1910,15 +2038,15 @@ export default function PortalClient({
             </div>
           )}
 
-          {/* INTELLIGENCE COMMAND QUICK-LAUNCH & LIVE STATISTICS STRIP (CLEAN GLOBAL VIEW) */}
+          {/* INTELLIGENCE COMMAND QUICK-LAUNCH & LIVE STATISTICS STRIP (STRICT DOCUMENT FLOW, ZERO OVERLAP) */}
           {!hasActiveFilter && (
-            <section className="px-4 sm:px-6 lg:px-8 py-5 border-b border-[#D5DDE6] dark:border-[#293B50] bg-[#F4F2EC]/60 dark:bg-[#132238]/55">
+            <section className="relative z-10 px-4 sm:px-6 lg:px-8 py-5 border-b border-[#D5DDE6] dark:border-[#293B50] bg-[#F4F2EC]/60 dark:bg-[#132238]/55">
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-[#D5DDE6] dark:border-[#293B50]/75">
-                <div>
+                <div className="min-w-0">
                   <p className="font-mono text-[10px] tracking-[0.2em] uppercase text-[#9E762A] dark:text-[#E6BD72] font-semibold">
                     BEYOND THE HEADLINES. INTO THE INTELLIGENCE.
                   </p>
-                  <p className="text-xs sm:text-sm text-[#475A72] dark:text-[#B2BDCA] mt-1 max-w-2xl leading-relaxed">
+                  <p className="text-xs sm:text-sm text-[#475A72] dark:text-[#B2BDCA] mt-1.5 max-w-2xl leading-relaxed">
                     International geopolitical intelligence — multi-source dispatches, country hubs, conflict risk radar, and daily strategic briefings.
                   </p>
                 </div>
@@ -2046,40 +2174,30 @@ export default function PortalClient({
                 const showLeadImg = Boolean(lead.image_url && !failedImages[lead.id]);
 
                 return (
-                  <article className="editorial-card rounded-xl border border-[#D5DDE6] dark:border-[#293B50] bg-white dark:bg-[#192B40] overflow-hidden shadow-card">
-                    <Link href={leadHref} className="block relative overflow-hidden group aspect-[16/9] bg-[#132238]">
-                      {showLeadImg ? (
-                        <>
-                          <img
-                            src={lead.image_url}
-                            alt={lead.title}
-                            loading="eager"
-                            referrerPolicy="no-referrer"
-                            onError={() => markImageFailed(lead.id)}
-                            className="w-full h-full object-cover"
-                          />
-                          <div className="absolute inset-0 bg-gradient-to-t from-[#0B1524]/85 via-[#0B1524]/25 to-transparent" />
-                        </>
-                      ) : (
-                        <div className="w-full h-full bg-gradient-to-br from-[#132238] via-[#192B40] to-[#0B1524] p-6 sm:p-8 flex flex-col justify-between">
-                          <div className="flex items-center justify-between font-mono text-[10px] tracking-[0.18em] text-[#779AB8] uppercase">
-                            <span>GEOPOLITIC.IN · LEAD DISPATCH</span>
-                            <span>{lead.region || "GLOBAL"}</span>
-                          </div>
-                          <div className="w-12 h-[2px] bg-[#E6BD72]/70" />
-                        </div>
-                      )}
-                      <div className="absolute bottom-4 left-5 right-5 flex items-center justify-between gap-3 font-mono text-[10px] tracking-[0.14em] uppercase text-[#F1F0EB]/90">
-                        <span className="text-[#E6BD72] font-semibold">
-                          Lead Intelligence Dispatch
-                        </span>
-                        <span className="tabular-nums text-[#B2BDCA]">
-                          {leadReadMin} min read
-                        </span>
-                      </div>
+                  <article className="editorial-card relative rounded-xl border border-[#D5DDE6] dark:border-[#293B50] bg-white dark:bg-[#192B40] overflow-hidden shadow-card">
+                    <Link href={leadHref} className="block w-full overflow-hidden group">
+                      <EditorialImage
+                        src={showLeadImg ? lead.image_url : null}
+                        alt={lead.title}
+                        variant="hero"
+                        aspectClass="aspect-[16/9]"
+                        priority
+                        fallbackKicker="GEOPOLITIC.IN · LEAD DISPATCH"
+                        fallbackRegion={lead.region || "GLOBAL"}
+                        fallbackTitle={lead.title}
+                      />
                     </Link>
 
                     <div className="p-5 sm:p-7">
+                      <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-[#D5DDE6]/80 dark:border-[#293B50]/80 font-mono text-[10px] tracking-[0.14em] uppercase">
+                        <span className="text-[#9E762A] dark:text-[#E6BD72] font-semibold">
+                          Lead Intelligence Dispatch
+                        </span>
+                        <span className="tabular-nums text-[#5C6E85] dark:text-[#779AB8]">
+                          {leadReadMin} min read
+                        </span>
+                      </div>
+
                       {/* Clean Unboxed Metadata Line */}
                       <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-[#5C6E85] dark:text-[#B2BDCA] mb-3">
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -2226,27 +2344,16 @@ export default function PortalClient({
                         <div>
                           <Link
                             href={itemHref}
-                            className="block aspect-[16/10] overflow-hidden bg-[#132238] relative"
+                            className="block w-full overflow-hidden"
                           >
-                            {showImg ? (
-                              <img
-                                src={item.image_url}
-                                alt={item.title}
-                                loading="lazy"
-                                referrerPolicy="no-referrer"
-                                onError={() => markImageFailed(item.id)}
-                                className="w-full h-full object-cover"
-                              />
-                            ) : (
-                              <div className="w-full h-full bg-gradient-to-br from-[#132238] via-[#192B40] to-[#0B1524] p-5 flex flex-col justify-between">
-                                <span className="font-mono text-[10px] tracking-[0.16em] uppercase text-[#779AB8]">
-                                  {item.region || "Global"} Desk
-                                </span>
-                                <span className="font-mono text-[10px] text-[#E6BD72] uppercase tracking-widest">
-                                  GEOPOLITIC.IN BRIEF
-                                </span>
-                              </div>
-                            )}
+                            <EditorialImage
+                              src={showImg ? item.image_url : null}
+                              alt={item.title}
+                              variant="card"
+                              aspectClass="aspect-[16/10]"
+                              fallbackKicker={`${item.region || "Global"} Desk`}
+                              fallbackRegion={item.category || "GEOPOLITICS"}
+                            />
                           </Link>
 
                           <div className="p-5">
@@ -2371,15 +2478,16 @@ export default function PortalClient({
                             {showImg && (
                               <Link
                                 href={itemHref}
-                                className="sm:w-48 sm:h-36 h-48 shrink-0 block overflow-hidden rounded-lg border border-[#D5DDE6] dark:border-[#293B50] bg-[#132238]"
+                                className="w-full sm:w-48 sm:h-36 shrink-0 block overflow-hidden rounded-lg border border-[#D5DDE6] dark:border-[#293B50] bg-[#132238]"
                               >
-                                <img
+                                <EditorialImage
                                   src={item.image_url}
                                   alt={item.title}
-                                  loading="lazy"
-                                  referrerPolicy="no-referrer"
-                                  onError={() => markImageFailed(item.id)}
-                                  className="w-full h-full object-cover"
+                                  variant="thumbnail"
+                                  aspectClass="aspect-[16/10] sm:aspect-auto sm:h-full"
+                                  fallbackKicker={item.category || "GEOPOLITICS"}
+                                  fallbackRegion={item.region || "GLOBAL"}
+                                  onUnavailable={() => markImageFailed(item.id)}
                                 />
                               </Link>
                             )}
@@ -2910,12 +3018,7 @@ export default function PortalClient({
 
             <div className="pt-6 border-t border-[#D5DDE6] dark:border-[#293B50] flex flex-col sm:flex-row sm:items-end justify-between gap-5">
               <div>
-                <h2 className="font-serif text-2xl font-bold tracking-[0.02em] mb-1 text-[#0B1524] dark:text-[#F1F0EB]">
-                  GEOPOLITIC<span className="text-[#9E762A] dark:text-[#E6BD72]">.IN</span>
-                </h2>
-                <p className="font-mono text-[10px] tracking-[0.18em] text-[#5C6E85] dark:text-[#779AB8] uppercase mb-2.5">
-                  BEYOND THE HEADLINES. INTO THE INTELLIGENCE.
-                </p>
+                <GeopoliticBrand as="h2" size="lg" showTagline className="mb-3" />
                 <p className="text-xs text-[#475A72] dark:text-[#B2BDCA] leading-relaxed max-w-xl">
                   An independent international geopolitical intelligence platform delivering live global reporting, fast country intelligence hubs, risk monitoring, defence tracking, and competitive exam geopolitics briefs.
                 </p>
