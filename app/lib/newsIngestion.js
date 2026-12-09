@@ -8,6 +8,9 @@ const MAX_ITEMS_PER_SOURCE = 6;
 const MAX_NEW_ARTICLES_PER_RUN = 90;
 const FEED_FETCH_TIMEOUT_MS = 8500;
 const MIN_CRON_COOLDOWN_MS = 45 * 1000; // Prevent back-to-back overlapping cron triggers
+const RATE_LIMIT_COOLDOWN_MS = 20 * 60 * 1000; // 20-minute polite backoff when an upstream host returns HTTP 429
+const AGGREGATOR_STAGGER_MS = 900; // Polite delay between sequential requests to shared aggregator hosts
+const MAX_AGGREGATORS_PER_RUN = 2; // Rotate Google News aggregator queries to prevent 429 bursts
 
 // Direct publisher feeds are ordered before aggregator feeds so direct canonical URLs always win deduplication.
 export const NEWS_SOURCES = [
@@ -66,6 +69,36 @@ export const NEWS_SOURCES = [
     aggregator: false
   },
   {
+    id: "nyt-world",
+    name: "The New York Times",
+    url: "https://rss.nytimes.com/services/xml/rss/nyt/World.xml",
+    aggregator: false
+  },
+  {
+    id: "sky-news-world",
+    name: "Sky News",
+    url: "https://feeds.skynews.com/feeds/rss/world.xml",
+    aggregator: false
+  },
+  {
+    id: "cnbc-world",
+    name: "CNBC World",
+    url: "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100727362",
+    aggregator: false
+  },
+  {
+    id: "cbc-world",
+    name: "CBC News",
+    url: "https://www.cbc.ca/webfeed/rss/rss-world",
+    aggregator: false
+  },
+  {
+    id: "cnn-world",
+    name: "CNN World",
+    url: "http://rss.cnn.com/rss/edition_world.rss",
+    aggregator: false
+  },
+  {
     id: "reuters-gnews",
     name: "Reuters",
     url: "https://news.google.com/rss/search?q=site:reuters.com/world&hl=en-US&gl=US&ceid=US:en",
@@ -78,13 +111,6 @@ export const NEWS_SOURCES = [
     url: "https://news.google.com/rss/search?q=site:apnews.com+world+OR+diplomacy+OR+defense+OR+conflict&hl=en-US&gl=US&ceid=US:en",
     aggregator: true,
     defaultPublisher: "Associated Press"
-  },
-  {
-    id: "cnn-gnews",
-    name: "CNN World",
-    url: "https://news.google.com/rss/search?q=site:cnn.com/world&hl=en-US&gl=US&ceid=US:en",
-    aggregator: true,
-    defaultPublisher: "CNN"
   },
   {
     id: "google-news-world",
@@ -254,9 +280,26 @@ function withTimeout(promise, ms, label) {
   return Promise.race([promise, timeoutPromise]).finally(() => clearTimeout(timerId));
 }
 
+function getSourceHost(rawUrl) {
+  try {
+    return new URL(rawUrl).hostname.toLowerCase();
+  } catch {
+    return "unknown";
+  }
+}
+
+function isRateLimitError(errMessage = "") {
+  const msg = String(errMessage || "");
+  return /\b429\b|too many requests|rate.?limit/i.test(msg);
+}
+
 async function fetchFeedWithRetry(parser, source, maxAttempts = 2) {
   let lastError = null;
+  let rateLimited = false;
+  let attempts = 0;
+
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    attempts = attempt;
     try {
       const feed = await withTimeout(
         parser.parseURL(source.url),
@@ -266,10 +309,16 @@ async function fetchFeedWithRetry(parser, source, maxAttempts = 2) {
       return {
         ok: true,
         items: Array.isArray(feed?.items) ? feed.items : [],
-        attempts: attempt
+        attempts,
+        rateLimited: false
       };
     } catch (err) {
       lastError = err?.message || String(err);
+      // Never hammer a rate-limited host with immediate retries
+      if (isRateLimitError(lastError)) {
+        rateLimited = true;
+        break;
+      }
       if (attempt < maxAttempts) {
         await sleep(500 * Math.pow(2, attempt - 1));
       }
@@ -278,7 +327,8 @@ async function fetchFeedWithRetry(parser, source, maxAttempts = 2) {
   return {
     ok: false,
     items: [],
-    attempts: maxAttempts,
+    attempts,
+    rateLimited,
     error: lastError || "Unknown RSS error"
   };
 }
@@ -294,8 +344,16 @@ function getIngestionState() {
       lastSuccessAt: null,
       nextRunAt: null,
       lastSummary: null,
-      runCount: 0
+      runCount: 0,
+      hostCooldownUntil: {},
+      aggregatorCursor: 0
     };
+  }
+  if (!globalThis.__geopoliticIngestionState.hostCooldownUntil) {
+    globalThis.__geopoliticIngestionState.hostCooldownUntil = {};
+  }
+  if (typeof globalThis.__geopoliticIngestionState.aggregatorCursor !== "number") {
+    globalThis.__geopoliticIngestionState.aggregatorCursor = 0;
   }
   return globalThis.__geopoliticIngestionState;
 }
@@ -413,13 +471,64 @@ export async function runNewsIngestion({
         }
       }
 
-      // Fetch all sources concurrently with isolated retry/timeout handling
-      const settled = await Promise.all(
-        NEWS_SOURCES.map(async (source) => {
-          const result = await fetchFeedWithRetry(parser, source, 2);
-          return { source, result };
-        })
+      // Fetch direct publisher feeds concurrently (distinct domains), then politely stagger rotated aggregator feeds
+      const directSources = NEWS_SOURCES.filter((s) => !s.aggregator);
+      const aggregatorSources = NEWS_SOURCES.filter((s) => s.aggregator);
+
+      const rotatedAggregators = [];
+      if (aggregatorSources.length > 0) {
+        const count = Math.min(MAX_AGGREGATORS_PER_RUN, aggregatorSources.length);
+        for (let i = 0; i < count; i++) {
+          const idx = (state.aggregatorCursor + i) % aggregatorSources.length;
+          rotatedAggregators.push(aggregatorSources[idx]);
+        }
+        state.aggregatorCursor =
+          (state.aggregatorCursor + count) % aggregatorSources.length;
+      }
+
+      const fetchWithHostCooldown = async (source, retries) => {
+        const host = getSourceHost(source.url);
+        const cooldownUntil = state.hostCooldownUntil[host] || 0;
+        if (cooldownUntil > Date.now()) {
+          return {
+            source,
+            result: {
+              ok: false,
+              items: [],
+              attempts: 0,
+              rateLimited: true,
+              skippedCooldown: true,
+              error: `Skipped during polite rate-limit cooldown (${host})`
+            }
+          };
+        }
+
+        const result = await fetchFeedWithRetry(parser, source, retries);
+        if (result.rateLimited) {
+          state.hostCooldownUntil[host] = Date.now() + RATE_LIMIT_COOLDOWN_MS;
+        }
+        return { source, result };
+      };
+
+      const directSettled = await Promise.all(
+        directSources.map((source) => fetchWithHostCooldown(source, 2))
       );
+
+      // Sequential polite fetch for shared aggregator host (news.google.com) to avoid HTTP 429 bursts
+      const aggregatorSettled = [];
+      for (let i = 0; i < rotatedAggregators.length; i++) {
+        if (i > 0) {
+          await sleep(AGGREGATOR_STAGGER_MS);
+        }
+        const entry = await fetchWithHostCooldown(rotatedAggregators[i], 1);
+        aggregatorSettled.push(entry);
+        // Stop remaining requests to the same host immediately if 429 occurred
+        if (entry.result.rateLimited) {
+          break;
+        }
+      }
+
+      const settled = [...directSettled, ...aggregatorSettled];
 
       const sourceTelemetry = [];
       const candidates = [];
@@ -436,11 +545,20 @@ export async function runNewsIngestion({
           fetched: result.items.length,
           queued: 0,
           duplicatesSkipped: 0,
+          rateLimited: Boolean(result.rateLimited),
           error: result.error || null
         };
 
         if (!result.ok) {
-          console.warn(`[Ingestion] Source failed (${source.name}): ${result.error}`);
+          if (result.rateLimited) {
+            if (!result.skippedCooldown) {
+              console.log(
+                `[Ingestion] Rate-limit backoff applied for ${source.name} (${RATE_LIMIT_COOLDOWN_MS / 60000}m cooldown).`
+              );
+            }
+          } else {
+            console.log(`[Ingestion] Source temporarily unreachable (${source.name}): ${result.error}`);
+          }
           sourceTelemetry.push(stats);
           continue;
         }
