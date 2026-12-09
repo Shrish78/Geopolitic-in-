@@ -11,14 +11,36 @@ import PortalClient from "./components/PortalClient";
 
 export const dynamic = "force-dynamic";
 
+const ALLOWED_CATEGORIES = new Set([
+  "ALL",
+  "CONFLICT",
+  "DEFENSE",
+  "DIPLOMACY",
+  "ECONOMY",
+  "ELECTIONS",
+  "SANCTIONS",
+  "GEOPOLITICS",
+  "SAVED"
+]);
+
 export default async function Home({ searchParams }) {
-  // Ensure the server-side 3-minute ingestion scheduler is running
+  // Ensure the server-side 5-minute ingestion scheduler is running
   startNewsScheduler();
 
   const resolvedParams = searchParams ? await searchParams : {};
   const initialCountry = resolvedParams?.country
     ? normalizeCountryName(String(resolvedParams.country)) || "ALL"
     : "ALL";
+
+  const rawCategory = resolvedParams?.category
+    ? String(resolvedParams.category).trim().toUpperCase()
+    : "ALL";
+  const initialCategory = ALLOWED_CATEGORIES.has(rawCategory) ? rawCategory : "ALL";
+
+  const initialRegion =
+    resolvedParams?.region && String(resolvedParams.region).trim()
+      ? String(resolvedParams.region).trim()
+      : "ALL";
 
   let articles = await fetchLatestArticles({ limit: 100 });
   let status = getIngestionStatus();
@@ -41,6 +63,8 @@ export default async function Home({ searchParams }) {
     <PortalClient
       articles={articles}
       initialCountry={initialCountry}
+      initialCategory={initialCategory}
+      initialRegion={initialRegion}
       initialLastUpdated={status.lastSuccessAt || latestArticleTs}
       initialNextUpdate={status.nextRunAt}
       paymentsEnabled={paymentsEnabled}

@@ -49,22 +49,25 @@ export async function GET(req) {
 
     const latestArticleTs = allArticles[0]?.published_at || allArticles[0]?.created_at || null;
 
-    return NextResponse.json({
-      articles: filteredArticles,
-      selectedCountry: country,
-      totalArticles: allArticles.length,
-      countryCounts,
-      lastUpdated: status.lastSuccessAt || latestArticleTs,
-      nextScheduledUpdate: status.nextRunAt,
-      schedulerActive: status.schedulerStarted,
-      intervalSeconds: Math.round(status.intervalMs / 1000),
-      usingSupabase: isSupabaseConfigured()
-    });
+    return NextResponse.json(
+      {
+        articles: filteredArticles,
+        selectedCountry: country,
+        totalArticles: allArticles.length,
+        countryCounts,
+        lastUpdated: status.lastSuccessAt || latestArticleTs,
+        nextScheduledUpdate: status.nextRunAt,
+        schedulerActive: status.schedulerStarted,
+        intervalSeconds: Math.round(status.intervalMs / 1000),
+        usingSupabase: isSupabaseConfigured()
+      },
+      { headers: { "Cache-Control": "no-store" } }
+    );
   } catch (err) {
     console.error("[API /api/articles] Failed:", err?.message || err);
     return NextResponse.json(
       { error: "Unable to load live articles", articles: [] },
-      { status: 500 }
+      { status: 500, headers: { "Cache-Control": "no-store" } }
     );
   }
 }

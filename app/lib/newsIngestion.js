@@ -2,10 +2,12 @@ import Parser from "rss-parser";
 import { classifyArticlesBatch, cleanSnippet } from "./classifier.js";
 import { getSupabaseClient, saveIngestedArticles } from "./supabase.js";
 
-export const INGESTION_INTERVAL_MS = 3 * 60 * 1000; // 3 minutes
+export const INGESTION_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
 const MAX_ARTICLE_AGE_MS = 14 * 24 * 60 * 60 * 1000; // Ignore stale items older than 14 days
 const MAX_ITEMS_PER_SOURCE = 6;
 const MAX_NEW_ARTICLES_PER_RUN = 90;
+const FEED_FETCH_TIMEOUT_MS = 8500;
+const MIN_CRON_COOLDOWN_MS = 45 * 1000; // Prevent back-to-back overlapping cron triggers
 
 // Direct publisher feeds are ordered before aggregator feeds so direct canonical URLs always win deduplication.
 export const NEWS_SOURCES = [
@@ -242,11 +244,25 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function fetchFeedWithRetry(parser, source, maxAttempts = 3) {
+function withTimeout(promise, ms, label) {
+  let timerId;
+  const timeoutPromise = new Promise((_, reject) => {
+    timerId = setTimeout(() => {
+      reject(new Error(`${label} timed out after ${ms}ms`));
+    }, ms);
+  });
+  return Promise.race([promise, timeoutPromise]).finally(() => clearTimeout(timerId));
+}
+
+async function fetchFeedWithRetry(parser, source, maxAttempts = 2) {
   let lastError = null;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
-      const feed = await parser.parseURL(source.url);
+      const feed = await withTimeout(
+        parser.parseURL(source.url),
+        FEED_FETCH_TIMEOUT_MS,
+        source.name
+      );
       return {
         ok: true,
         items: Array.isArray(feed?.items) ? feed.items : [],
@@ -309,11 +325,46 @@ export async function waitForInitialIngestion() {
   }
 }
 
-export async function runNewsIngestion({ trigger = "manual" } = {}) {
+export async function runNewsIngestion({
+  trigger = "manual",
+  skipIfRunning = false,
+  force = false
+} = {}) {
   const state = getIngestionState();
 
   if (state.isRunning && state.activePromise) {
+    if (skipIfRunning) {
+      return {
+        status: "ok",
+        skipped: true,
+        reason: "already-running",
+        trigger,
+        startedAt: state.lastRunAt,
+        finishedAt: new Date().toISOString(),
+        nextScheduledRunAt: state.nextRunAt,
+        newArticlesInserted: 0,
+        duplicatesSkipped: 0
+      };
+    }
     return state.activePromise;
+  }
+
+  // Prevent accidental rapid duplicate cron invocations within cooldown window
+  if (!force && skipIfRunning && state.lastSuccessAt) {
+    const elapsedMs = Date.now() - new Date(state.lastSuccessAt).getTime();
+    if (Number.isFinite(elapsedMs) && elapsedMs >= 0 && elapsedMs < MIN_CRON_COOLDOWN_MS) {
+      return {
+        status: "ok",
+        skipped: true,
+        reason: "cooldown-active",
+        cooldownRemainingSeconds: Math.ceil((MIN_CRON_COOLDOWN_MS - elapsedMs) / 1000),
+        trigger,
+        lastSuccessAt: state.lastSuccessAt,
+        nextScheduledRunAt: state.nextRunAt,
+        newArticlesInserted: 0,
+        duplicatesSkipped: 0
+      };
+    }
   }
 
   const runPromise = (async () => {
@@ -362,10 +413,10 @@ export async function runNewsIngestion({ trigger = "manual" } = {}) {
         }
       }
 
-      // Fetch all sources concurrently with isolated retry/error handling
+      // Fetch all sources concurrently with isolated retry/timeout handling
       const settled = await Promise.all(
         NEWS_SOURCES.map(async (source) => {
-          const result = await fetchFeedWithRetry(parser, source, 3);
+          const result = await fetchFeedWithRetry(parser, source, 2);
           return { source, result };
         })
       );
@@ -545,8 +596,9 @@ export async function runNewsIngestion({ trigger = "manual" } = {}) {
 }
 
 /**
- * Starts the server-side 3-minute news ingestion scheduler independently of user traffic.
- * Safe to call multiple times (idempotent singleton on globalThis).
+ * Starts the server-side 5-minute news ingestion scheduler on persistent Node.js runtimes.
+ * On Vercel serverless deployments, Cloudflare Workers Cron Triggers invoke `/api/fetch-news`
+ * every 5 minutes instead of relying on in-memory timers.
  */
 export function startNewsScheduler() {
   const state = getIngestionState();
@@ -554,11 +606,17 @@ export function startNewsScheduler() {
     return state;
   }
 
+  // On Vercel serverless functions, Cloudflare Workers handles the 5-minute cron trigger
+  if (process.env.VERCEL === "1") {
+    state.nextRunAt = new Date(Date.now() + INGESTION_INTERVAL_MS).toISOString();
+    return state;
+  }
+
   state.schedulerStarted = true;
   state.nextRunAt = new Date(Date.now() + INGESTION_INTERVAL_MS).toISOString();
 
   console.log(
-    `[Ingestion] Server-side 3-minute news scheduler started (interval: ${INGESTION_INTERVAL_MS / 1000}s).`
+    `[Ingestion] Server-side 5-minute news scheduler started (interval: ${INGESTION_INTERVAL_MS / 1000}s).`
   );
 
   // Trigger initial boot ingestion immediately (non-blocking)
@@ -566,10 +624,10 @@ export function startNewsScheduler() {
     console.error("[Ingestion] Initial boot run failed:", err?.message || err);
   });
 
-  // Schedule recurring ingestion every 3 minutes regardless of visitor traffic
+  // Schedule recurring ingestion every 5 minutes regardless of visitor traffic
   const timer = setInterval(() => {
-    runNewsIngestion({ trigger: "server-scheduler-3m" }).catch((err) => {
-      console.error("[Ingestion] Scheduled 3-minute run failed:", err?.message || err);
+    runNewsIngestion({ trigger: "server-scheduler-5m", skipIfRunning: true }).catch((err) => {
+      console.error("[Ingestion] Scheduled 5-minute run failed:", err?.message || err);
     });
   }, INGESTION_INTERVAL_MS);
 

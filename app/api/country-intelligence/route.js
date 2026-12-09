@@ -64,22 +64,25 @@ export async function GET(req) {
     const latestArticleTs =
       summary.articles[0]?.published_at || summary.articles[0]?.created_at || null;
 
-    return NextResponse.json({
-      profile,
-      articles: summary.articles,
-      categoryCounts: summary.categoryCounts,
-      publishers: summary.publishers,
-      importantDevelopments: summary.importantDevelopments,
-      relatedCountries: summary.relatedCountries,
-      ai,
-      lastUpdated: status.lastSuccessAt || latestArticleTs,
-      nextScheduledUpdate: status.nextRunAt
-    });
+    return NextResponse.json(
+      {
+        profile,
+        articles: summary.articles,
+        categoryCounts: summary.categoryCounts,
+        publishers: summary.publishers,
+        importantDevelopments: summary.importantDevelopments,
+        relatedCountries: summary.relatedCountries,
+        ai,
+        lastUpdated: status.lastSuccessAt || latestArticleTs,
+        nextScheduledUpdate: status.nextRunAt
+      },
+      { headers: { "Cache-Control": "no-store" } }
+    );
   } catch (err) {
     console.error("[API /api/country-intelligence] Error:", err?.message || err);
     return NextResponse.json(
       { error: "Unable to load Country Intelligence right now." },
-      { status: 500 }
+      { status: 500, headers: { "Cache-Control": "no-store" } }
     );
   }
 }

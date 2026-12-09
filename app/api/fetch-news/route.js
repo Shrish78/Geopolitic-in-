@@ -5,47 +5,81 @@ import { runNewsIngestion, getIngestionStatus } from "../../lib/newsIngestion.js
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-function isAuthorized(req) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) return true;
+function verifyCronAuth(req) {
+  const secret = typeof process.env.CRON_SECRET === "string" ? process.env.CRON_SECRET.trim() : "";
+
+  // On Vercel production/preview deployments, always fail closed if CRON_SECRET is missing
+  if (!secret) {
+    if (process.env.VERCEL === "1" || process.env.NODE_ENV === "production") {
+      return {
+        ok: false,
+        status: 503,
+        error: "CRON_SECRET is not configured on the server."
+      };
+    }
+    return { ok: true };
+  }
 
   const authHeader = req.headers.get("authorization") || "";
   const bearerToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
   const headerToken = (req.headers.get("x-cron-secret") || "").trim();
   const candidate = bearerToken || headerToken;
 
-  if (!candidate) return false;
+  if (!candidate) {
+    return { ok: false, status: 401, error: "Unauthorized" };
+  }
 
   const expectedBuf = Buffer.from(secret, "utf8");
   const candidateBuf = Buffer.from(candidate, "utf8");
-  if (expectedBuf.length !== candidateBuf.length) return false;
+  if (expectedBuf.length !== candidateBuf.length) {
+    return { ok: false, status: 401, error: "Unauthorized" };
+  }
 
-  return crypto.timingSafeEqual(expectedBuf, candidateBuf);
+  if (!crypto.timingSafeEqual(expectedBuf, candidateBuf)) {
+    return { ok: false, status: 401, error: "Unauthorized" };
+  }
+
+  return { ok: true };
 }
 
 async function handleIngestionRequest(req) {
-  if (!isAuthorized(req)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = verifyCronAuth(req);
+  if (!auth.ok) {
+    return NextResponse.json(
+      { error: auth.error },
+      { status: auth.status, headers: { "Cache-Control": "no-store" } }
+    );
   }
 
-  const trigger = req.headers.get("x-vercel-cron")
-    ? "vercel-cron"
-    : req.headers.get("x-cron-trigger") || "api-fetch-news";
+  const { searchParams } = new URL(req.url);
+  const force = searchParams.get("force") === "1";
 
-  const summary = await runNewsIngestion({ trigger });
+  const trigger =
+    (req.headers.get("x-cron-trigger") || "").trim() ||
+    (req.headers.get("x-vercel-cron") ? "vercel-cron" : "api-fetch-news");
+
+  const summary = await runNewsIngestion({
+    trigger,
+    skipIfRunning: !force,
+    force
+  });
   const status = getIngestionStatus();
 
   return NextResponse.json(
     {
       ...summary,
       scheduler: {
-        active: status.schedulerStarted,
+        provider: process.env.VERCEL === "1" ? "cloudflare-workers-cron" : "node-scheduler",
+        active: process.env.VERCEL === "1" ? true : status.schedulerStarted,
         intervalSeconds: Math.round(status.intervalMs / 1000),
         lastUpdated: status.lastSuccessAt,
         nextScheduledUpdate: status.nextRunAt
       }
     },
-    { status: summary.status === "ok" ? 200 : 500 }
+    {
+      status: summary.status === "ok" ? 200 : 500,
+      headers: { "Cache-Control": "no-store" }
+    }
   );
 }
 

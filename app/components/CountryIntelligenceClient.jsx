@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -29,6 +29,7 @@ import {
   getCountryProfile,
   getArticleCountries
 } from "../lib/countries";
+import { generateArticleSlug } from "../lib/articles";
 import CountryActionPopup from "./CountryActionPopup";
 
 const CATEGORY_ICONS = {
@@ -119,6 +120,8 @@ export default function CountryIntelligenceClient({
     articleCountUsed: 0
   });
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const isFetchingRef = useRef(false);
+  const lastSyncRef = useRef(Date.now());
 
   // Country Action Popup state for related countries & article tags
   const [popupTarget, setPopupTarget] = useState(null);
@@ -149,11 +152,17 @@ export default function CountryIntelligenceClient({
 
   // Fetch AI briefing + freshest country dispatches from /api/country-intelligence
   const fetchCountryIntelligence = useCallback(
-    async ({ forceRefresh = false } = {}) => {
+    async ({ forceRefresh = false, silent = false } = {}) => {
+      if (isFetchingRef.current) return;
+      isFetchingRef.current = true;
       setIsRefreshing(true);
-      if (forceRefresh || aiState.status !== "ready") {
+
+      if (!silent && (forceRefresh || aiState.status !== "ready")) {
         setAiState((prev) => ({ ...prev, status: "loading", error: null }));
       }
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 25000);
 
       try {
         const query = new URLSearchParams({
@@ -162,18 +171,21 @@ export default function CountryIntelligenceClient({
           ...(forceRefresh ? { refresh: "1" } : {})
         });
         const res = await fetch(`/api/country-intelligence?${query.toString()}`, {
-          cache: "no-store"
+          cache: "no-store",
+          signal: controller.signal
         });
         const payload = await res.json();
 
         if (!res.ok) {
-          setAiState({
-            status: "unavailable",
-            briefing: null,
-            error: payload?.error || "Unable to refresh Country Intelligence right now.",
-            generatedAt: null,
-            articleCountUsed: 0
-          });
+          if (!silent) {
+            setAiState({
+              status: "unavailable",
+              briefing: null,
+              error: payload?.error || "Unable to refresh Country Intelligence right now.",
+              generatedAt: null,
+              articleCountUsed: 0
+            });
+          }
           return;
         }
 
@@ -188,23 +200,50 @@ export default function CountryIntelligenceClient({
         }
         if (payload.lastUpdated) setLastUpdated(payload.lastUpdated);
         if (payload.ai) setAiState(payload.ai);
-      } catch {
-        setAiState({
-          status: "unavailable",
-          briefing: null,
-          error: "Network error while fetching live AI briefing. Verified dispatches remain below.",
-          generatedAt: null,
-          articleCountUsed: 0
-        });
+        lastSyncRef.current = Date.now();
+      } catch (err) {
+        if (!silent && err?.name !== "AbortError") {
+          setAiState({
+            status: "unavailable",
+            briefing: null,
+            error: "Network error while fetching live AI briefing. Verified dispatches remain below.",
+            generatedAt: null,
+            articleCountUsed: 0
+          });
+        }
       } finally {
+        clearTimeout(timeoutId);
+        isFetchingRef.current = false;
         setIsRefreshing(false);
       }
     },
     [profile.slug]
   );
 
+  // Initial load + automatic 5-minute background refresh while page stays open
   useEffect(() => {
-    fetchCountryIntelligence({ forceRefresh: false });
+    const AUTO_REFRESH_MS = 5 * 60 * 1000;
+    fetchCountryIntelligence({ forceRefresh: false, silent: false });
+
+    const timer = setInterval(() => {
+      fetchCountryIntelligence({ forceRefresh: false, silent: true });
+    }, AUTO_REFRESH_MS);
+
+    const onVisibility = () => {
+      if (
+        document.visibilityState === "visible" &&
+        Date.now() - lastSyncRef.current >= AUTO_REFRESH_MS
+      ) {
+        fetchCountryIntelligence({ forceRefresh: false, silent: true });
+      }
+    };
+
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [fetchCountryIntelligence]);
 
   // Filtered country articles by category & search query
@@ -598,29 +637,6 @@ export default function CountryIntelligenceClient({
                       ))}
                     </div>
                   </div>
-
-                  {publishers.length > 0 && (
-                    <div className="p-4 rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-950/50">
-                      <h3 className="font-mono text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider mb-3">
-                        Active International Publishers
-                      </h3>
-                      <div className="space-y-1.5 font-mono text-xs tabular-nums">
-                        {publishers.map((pub) => (
-                          <div
-                            key={pub.name}
-                            className="flex items-center justify-between py-1 border-b border-zinc-200/70 dark:border-zinc-800/70 last:border-b-0"
-                          >
-                            <span className="text-zinc-700 dark:text-zinc-300 truncate pr-2">
-                              {pub.name}
-                            </span>
-                            <span className="font-semibold text-zinc-950 dark:text-white shrink-0">
-                              {pub.count}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
                 </div>
               </div>
             </section>
@@ -712,12 +728,12 @@ export default function CountryIntelligenceClient({
                                 {developments.slice(0, 3).map((dev) => (
                                   <li key={dev.id} className="flex items-start gap-2">
                                     <span className="text-red-500 font-mono shrink-0">—</span>
-                                    <span>
-                                      {dev.title}{" "}
-                                      <span className="text-zinc-400 font-mono text-[10px]">
-                                        ({dev.source_name || "Wire"})
-                                      </span>
-                                    </span>
+                                    <Link
+                                      href={`/news/${generateArticleSlug(dev)}`}
+                                      className="hover:text-sky-300 transition-colors"
+                                    >
+                                      {dev.title}
+                                    </Link>
                                   </li>
                                 ))}
                               </ul>
@@ -877,7 +893,7 @@ export default function CountryIntelligenceClient({
                       </p>
                       <p className="text-xs text-zinc-600 dark:text-zinc-400 max-w-md mx-auto leading-relaxed">
                         {articles.length === 0
-                          ? `No articles currently in the live 3-minute wire mention ${profile.name}. GEOPOLITIC.IN never fabricates news — fresh coverage appears automatically when international publishers report on ${profile.name}.`
+                          ? `No articles currently in the live 5-minute wire mention ${profile.name}. GEOPOLITIC.IN never fabricates news — fresh coverage appears automatically when international publishers report on ${profile.name}.`
                           : `No ${profile.name} dispatches currently match the "${activeCategory}" filter${
                               searchQuery ? ` and "${searchQuery}"` : ""
                             }.`}
@@ -898,9 +914,7 @@ export default function CountryIntelligenceClient({
                   ) : (
                     <div className="space-y-4">
                       {filteredArticles.map((item) => {
-                        const safeUrl = getSafeExternalUrl(
-                          item.source_url || item.canonical_url
-                        );
+                        const articleHref = `/news/${generateArticleSlug(item)}`;
                         const pubTime = formatPublishedTimestamp(
                           item.published_at || item.created_at
                         );
@@ -919,7 +933,7 @@ export default function CountryIntelligenceClient({
                             <div className="flex items-center justify-between gap-2 font-mono text-[11px] text-zinc-500 dark:text-zinc-400 mb-2">
                               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
                                 <span className="text-red-600 dark:text-red-500 font-semibold uppercase">
-                                  {item.source_name || "International Wire"}
+                                  GEOPOLITIC.IN · {profile.name} Desk
                                 </span>
                                 {pubTime && (
                                   <>
@@ -956,18 +970,12 @@ export default function CountryIntelligenceClient({
 
                             {/* Headline */}
                             <h3 className="font-serif text-lg sm:text-xl font-bold leading-snug text-zinc-950 dark:text-white mb-2">
-                              {safeUrl ? (
-                                <a
-                                  href={safeUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="hover:text-red-600 dark:hover:text-red-400 transition-colors"
-                                >
-                                  {item.title}
-                                </a>
-                              ) : (
-                                item.title
-                              )}
+                              <Link
+                                href={articleHref}
+                                className="hover:text-red-600 dark:hover:text-red-400 transition-colors"
+                              >
+                                {item.title}
+                              </Link>
                             </h3>
 
                             {/* Summary */}
@@ -977,7 +985,7 @@ export default function CountryIntelligenceClient({
                               </p>
                             )}
 
-                            {/* Footer: Related Countries + Original Source Link */}
+                            {/* Footer: Related Countries + Internal Full Report Link */}
                             <div className="pt-3 border-t border-zinc-100 dark:border-zinc-800/80 flex flex-wrap items-center justify-between gap-2">
                               <div className="flex flex-wrap items-center gap-1.5">
                                 {itemCountries.map((countryName) => {
@@ -999,19 +1007,12 @@ export default function CountryIntelligenceClient({
                                 })}
                               </div>
 
-                              {safeUrl && (
-                                <a
-                                  href={safeUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-red-600 dark:text-red-400 hover:underline whitespace-nowrap"
-                                >
-                                  <span>
-                                    Read Original at {item.source_name || "Publisher"}
-                                  </span>
-                                  <ExternalLink size={12} strokeWidth={1.75} aria-hidden="true" />
-                                </a>
-                              )}
+                              <Link
+                                href={articleHref}
+                                className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-red-600 dark:text-red-400 hover:underline whitespace-nowrap"
+                              >
+                                <span>Read Full Report →</span>
+                              </Link>
                             </div>
                           </article>
                         );
@@ -1055,39 +1056,26 @@ export default function CountryIntelligenceClient({
                       </ol>
                     ) : developments.length > 0 ? (
                       <ol className="space-y-3">
-                        {developments.map((dev, idx) => {
-                          const safeUrl = getSafeExternalUrl(
-                            dev.source_url || dev.canonical_url
-                          );
-                          return (
-                            <li
-                              key={dev.id}
-                              className="pb-3 border-b border-zinc-200/70 dark:border-zinc-800/70 last:border-b-0 last:pb-0"
+                        {developments.map((dev, idx) => (
+                          <li
+                            key={dev.id}
+                            className="pb-3 border-b border-zinc-200/70 dark:border-zinc-800/70 last:border-b-0 last:pb-0"
+                          >
+                            <div className="font-mono text-[10px] text-zinc-500 mb-1 tabular-nums">
+                              <span className="text-red-600 font-semibold mr-1.5">
+                                0{idx + 1}.
+                              </span>
+                              GEOPOLITIC.IN ·{" "}
+                              {formatPublishedTimestamp(dev.published_at || dev.created_at)}
+                            </div>
+                            <Link
+                              href={`/news/${generateArticleSlug(dev)}`}
+                              className="text-xs font-semibold text-zinc-950 dark:text-zinc-100 hover:text-red-600 transition-colors leading-snug block"
                             >
-                              <div className="font-mono text-[10px] text-zinc-500 mb-1 tabular-nums">
-                                <span className="text-red-600 font-semibold mr-1.5">
-                                  0{idx + 1}.
-                                </span>
-                                {dev.source_name || "Wire"} ·{" "}
-                                {formatPublishedTimestamp(dev.published_at || dev.created_at)}
-                              </div>
-                              {safeUrl ? (
-                                <a
-                                  href={safeUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="text-xs font-semibold text-zinc-950 dark:text-zinc-100 hover:text-red-600 transition-colors leading-snug block"
-                                >
-                                  {dev.title}
-                                </a>
-                              ) : (
-                                <p className="text-xs font-semibold text-zinc-950 dark:text-zinc-100 leading-snug">
-                                  {dev.title}
-                                </p>
-                              )}
-                            </li>
-                          );
-                        })}
+                              {dev.title}
+                            </Link>
+                          </li>
+                        ))}
                       </ol>
                     ) : (
                       <p className="text-xs text-zinc-500 dark:text-zinc-400">
@@ -1145,30 +1133,30 @@ export default function CountryIntelligenceClient({
                     )}
                   </div>
 
-                  {/* SOURCE BREAKDOWN */}
-                  {publishers.length > 0 && (
-                    <div className="p-4 rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-950/60">
-                      <h2 className="font-mono text-[11px] font-bold tracking-wider uppercase text-zinc-900 dark:text-zinc-100 pb-2.5 mb-3 border-b border-zinc-200 dark:border-zinc-800">
-                        <span className="text-red-600 mr-1.5">■</span>
-                        Verified Publishers
-                      </h2>
-                      <div className="space-y-1.5 font-mono text-xs tabular-nums">
-                        {publishers.map((pub) => (
-                          <div
-                            key={pub.name}
-                            className="flex items-center justify-between py-1 border-b border-zinc-200/70 dark:border-zinc-800/70 last:border-b-0"
-                          >
-                            <span className="text-zinc-700 dark:text-zinc-300 truncate pr-2">
-                              {pub.name}
-                            </span>
-                            <span className="font-semibold text-zinc-950 dark:text-white shrink-0">
-                              {pub.count}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
+                  {/* DESK COVERAGE BREAKDOWN */}
+                  <div className="p-4 rounded-md border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-950/60">
+                    <h2 className="font-mono text-[11px] font-bold tracking-wider uppercase text-zinc-900 dark:text-zinc-100 pb-2.5 mb-3 border-b border-zinc-200 dark:border-zinc-800">
+                      <span className="text-red-600 mr-1.5">■</span>
+                      Desk Coverage Breakdown
+                    </h2>
+                    <div className="space-y-1.5 font-mono text-xs tabular-nums">
+                      {INTEL_CATEGORIES.map((cat) => (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => setActiveCategory(cat)}
+                          className="w-full flex items-center justify-between py-1 border-b border-zinc-200/70 dark:border-zinc-800/70 last:border-b-0 hover:text-red-600 transition-colors text-left"
+                        >
+                          <span className="text-zinc-700 dark:text-zinc-300 truncate pr-2">
+                            {cat}
+                          </span>
+                          <span className="font-semibold text-zinc-950 dark:text-white shrink-0">
+                            {categoryCounts[cat] || 0}
+                          </span>
+                        </button>
+                      ))}
                     </div>
-                  )}
+                  </div>
                 </aside>
               </div>
             </>

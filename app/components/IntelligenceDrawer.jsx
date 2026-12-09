@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
+import Link from "next/link";
 import {
   Globe,
   Activity,
@@ -14,6 +15,7 @@ import {
   Compass,
   Map,
   Bookmark,
+  GraduationCap,
   Info,
   Mail,
   FileText,
@@ -120,6 +122,12 @@ export default function IntelligenceDrawer({
       badge: selectedRegion !== "ALL" ? selectedRegion : null
     },
     { id: "interactive-world-map", label: "Interactive World Map", Icon: Map },
+    {
+      id: "exam-essentials",
+      label: "Govt Exam Essentials",
+      Icon: GraduationCap,
+      href: "/exam-essentials"
+    },
     {
       id: "saved-articles",
       label: "Saved Articles",
@@ -395,6 +403,28 @@ export default function IntelligenceDrawer({
 
                 return (
                   <div key={item.id}>
+                    {item.href ? (
+                      <Link
+                        href={item.href}
+                        onClick={onClose}
+                        className={getRowClasses(isActive)}
+                      >
+                        <span className="flex items-center gap-3 min-w-0">
+                          <span className="w-5 flex items-center justify-center shrink-0 text-zinc-400 group-hover:text-zinc-200 transition-colors">
+                            <Icon {...ICON_PROPS} />
+                          </span>
+                          <span className="text-[13px] font-medium tracking-[0.005em] truncate">
+                            {item.label}
+                          </span>
+                        </span>
+                        <ChevronRight
+                          size={14}
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                          className="text-zinc-500 shrink-0"
+                        />
+                      </Link>
+                    ) : (
                     <button
                       type="button"
                       onClick={() => handleExploreItemClick(item)}
@@ -441,6 +471,7 @@ export default function IntelligenceDrawer({
                         )}
                       </span>
                     </button>
+                    )}
 
                     {/* INLINE REGION SELECTOR */}
                     {item.expandable === "region" && regionPanelOpen && (

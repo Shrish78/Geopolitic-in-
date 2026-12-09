@@ -7,21 +7,9 @@ import {
   getIngestionStatus
 } from "../lib/newsIngestion";
 import { getArticleCountries, normalizeCountryName, getCountrySlug } from "../lib/countries";
+import { generateArticleSlug } from "../lib/articles";
 
 export const dynamic = "force-dynamic";
-
-function getSafeExternalUrl(rawUrl) {
-  if (!rawUrl || typeof rawUrl !== "string") return null;
-  try {
-    const parsed = new URL(rawUrl);
-    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
-      return parsed.toString();
-    }
-  } catch {
-    return null;
-  }
-  return null;
-}
 
 function formatDate(isoString) {
   if (!isoString) return "";
@@ -111,7 +99,8 @@ export default async function BriefScroll({ searchParams }) {
       ) : (
         articles.map((item, idx) => {
           const itemCountries = getArticleCountries(item);
-          const safeUrl = getSafeExternalUrl(item.source_url || item.canonical_url);
+          const itemSlug = generateArticleSlug(item);
+          const itemHref = `/news/${itemSlug}`;
           const pubTime = formatDate(item.published_at || item.created_at);
 
           return (
@@ -119,13 +108,16 @@ export default async function BriefScroll({ searchParams }) {
               key={item.id}
               className="h-[100dvh] w-full snap-start flex flex-col justify-between max-w-md mx-auto bg-white text-zinc-950 border-x border-zinc-200 overflow-hidden"
             >
-              <div className={`${item.image_url ? "h-[40%]" : "h-[24%]"} w-full relative bg-zinc-900`}>
+              <Link
+                href={itemHref}
+                className={`${item.image_url ? "h-[40%]" : "h-[24%]"} w-full relative bg-zinc-900 block`}
+              >
                 {item.image_url ? (
                   <img src={item.image_url} alt={item.title} className="w-full h-full object-cover" />
                 ) : (
                   <div className="w-full h-full bg-gradient-to-br from-zinc-900 via-zinc-800 to-zinc-950 flex items-center justify-center px-6">
                     <span className="font-mono text-xs text-zinc-400 uppercase tracking-widest">
-                      {item.source_name || "GLOBAL WIRE"}
+                      GEOPOLITIC.IN BRIEF
                     </span>
                   </div>
                 )}
@@ -140,19 +132,21 @@ export default async function BriefScroll({ searchParams }) {
                 <span className="absolute bottom-3 right-4 bg-white/90 text-zinc-900 font-mono text-[10px] font-bold px-2 py-0.5">
                   {idx + 1} / {articles.length}
                 </span>
-              </div>
+              </Link>
 
               <div className="p-5 flex-1 flex flex-col justify-between">
                 <div>
                   <div className="flex items-center justify-between gap-2 font-mono text-[10px] mb-2">
                     <span className="text-red-600 font-bold uppercase truncate">
-                      ■ {item.source_name || "INTERNATIONAL WIRE"}
+                      ■ GEOPOLITIC.IN DESK
                     </span>
                     {pubTime && <span className="text-zinc-500 shrink-0">{pubTime}</span>}
                   </div>
 
                   <h2 className="font-serif text-xl sm:text-2xl font-bold leading-snug text-zinc-950 mb-3">
-                    {item.title}
+                    <Link href={itemHref} className="hover:text-red-600 transition-colors">
+                      {item.title}
+                    </Link>
                   </h2>
 
                   <p className="text-zinc-700 text-sm leading-relaxed mb-3">{item.summary}</p>
@@ -173,22 +167,16 @@ export default async function BriefScroll({ searchParams }) {
                 </div>
 
                 <div className="pt-3 border-t border-zinc-200 flex items-center justify-between gap-2 font-mono text-[11px]">
-                  {safeUrl ? (
-                    <a
-                      href={safeUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-red-600 font-bold hover:underline truncate"
-                    >
-                      Read on {item.source_name || "Publisher"} ↗
-                    </a>
-                  ) : (
-                    <span className="text-zinc-500">Swipe up for next ↑</span>
-                  )}
+                  <Link
+                    href={itemHref}
+                    className="text-red-600 font-bold hover:underline truncate"
+                  >
+                    Read Full Report →
+                  </Link>
 
                   <a
                     href={`${waHost}${encodeURIComponent(
-                      `${item.title} (${item.source_name || "GEOPOLITIC.IN"})${safeUrl ? ` — ${safeUrl}` : ""}`
+                      `${item.title} — Read on GEOPOLITIC.IN: https://geopolitic.in${itemHref}`
                     )}`}
                     target="_blank"
                     rel="noopener noreferrer"

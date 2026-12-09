@@ -14,7 +14,8 @@ import {
 } from "lucide-react";
 import {
   articleMatchesCountry,
-  getRelatedCountriesForArticles
+  getRelatedCountriesForArticles,
+  mapArticleToIntelCategories
 } from "../lib/countries";
 
 export default function CountryProfileModal({
@@ -42,20 +43,20 @@ export default function CountryProfileModal({
   }, [profile, onClose]);
 
   const liveMetrics = useMemo(() => {
-    if (!profile) return { count: 0, publishers: [], related: [] };
+    if (!profile) return { count: 0, categories: [], related: [] };
     const matched = articles.filter((a) => articleMatchesCountry(a, profile.name));
-    const pubCounts = new Map();
+    const catCounts = new Map();
     for (const a of matched) {
-      const name = (a.source_name || "International Wire").trim();
-      pubCounts.set(name, (pubCounts.get(name) || 0) + 1);
+      for (const cat of mapArticleToIntelCategories(a)) {
+        catCounts.set(cat, (catCounts.get(cat) || 0) + 1);
+      }
     }
-    const publishers = Array.from(pubCounts.entries())
+    const categories = Array.from(catCounts.entries())
       .sort((a, b) => b[1] - a[1])
-      .slice(0, 6)
       .map(([name, count]) => ({ name, count }));
 
     const related = getRelatedCountriesForArticles(matched, profile.name, 6);
-    return { count: matched.length, publishers, related };
+    return { count: matched.length, categories, related };
   }, [profile, articles]);
 
   if (!profile) return null;
@@ -193,17 +194,17 @@ export default function CountryProfileModal({
             </div>
           )}
 
-          {/* Live Sources Covering This Country */}
-          {liveMetrics.publishers.length > 0 && (
+          {/* Desk Coverage Breakdown */}
+          {liveMetrics.categories.length > 0 && (
             <div className="pt-4 border-t border-zinc-200/80 dark:border-white/[0.08]">
               <h4 className="font-mono text-[10px] tracking-[0.14em] text-zinc-500 dark:text-zinc-400 uppercase mb-2">
-                Active Source Coverage
+                Active Desk Coverage
               </h4>
               <div className="flex flex-wrap gap-x-4 gap-y-1.5 font-mono text-[11px] text-zinc-700 dark:text-zinc-300 tabular-nums">
-                {liveMetrics.publishers.map((pub) => (
-                  <span key={pub.name}>
-                    {pub.name}{" "}
-                    <span className="text-zinc-400 dark:text-zinc-500">({pub.count})</span>
+                {liveMetrics.categories.map((cat) => (
+                  <span key={cat.name}>
+                    {cat.name}{" "}
+                    <span className="text-zinc-400 dark:text-zinc-500">({cat.count})</span>
                   </span>
                 ))}
               </div>

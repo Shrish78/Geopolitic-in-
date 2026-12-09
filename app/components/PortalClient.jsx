@@ -13,6 +13,7 @@ import {
   getMapCountryPins
 } from "../lib/countries";
 import { Search, Sun, Moon, X } from "lucide-react";
+import { generateArticleSlug } from "../lib/articles";
 import IntelligenceDrawer from "./IntelligenceDrawer";
 import CountryActionPopup from "./CountryActionPopup";
 import CountryProfileModal from "./CountryProfileModal";
@@ -156,6 +157,8 @@ function formatPublishedTimestamp(isoString) {
 export default function PortalClient({
   articles,
   initialCountry = "ALL",
+  initialCategory = "ALL",
+  initialRegion = "ALL",
   initialLastUpdated = null,
   initialNextUpdate = null,
   paymentsEnabled = false
@@ -170,9 +173,15 @@ export default function PortalClient({
   const [countryPopup, setCountryPopup] = useState(null);
   const [profileModalCountry, setProfileModalCountry] = useState(null);
   const [activeNavId, setActiveNavId] = useState(
-    initialCountry && initialCountry !== "ALL" ? "country-intelligence" : "global-overview"
+    initialCountry && initialCountry !== "ALL"
+      ? "country-intelligence"
+      : initialCategory === "DEFENSE"
+      ? "defence-security"
+      : initialCategory === "ECONOMY"
+      ? "world-economy"
+      : "global-overview"
   );
-  const [selectedRegion, setSelectedRegion] = useState("ALL");
+  const [selectedRegion, setSelectedRegion] = useState(initialRegion || "ALL");
   const [infoModal, setInfoModal] = useState(null);
   const [contactName, setContactName] = useState("");
   const [contactEmail, setContactEmail] = useState("");
@@ -184,13 +193,15 @@ export default function PortalClient({
   const [nextScheduledUpdate, setNextScheduledUpdate] = useState(initialNextUpdate);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [clock, setClock] = useState("");
-  const [countdown, setCountdown] = useState(60);
+  const [countdown, setCountdown] = useState(300);
+  const isRefreshingRef = useRef(false);
+  const lastClientSyncRef = useRef(Date.now());
   const [darkMode, setDarkMode] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [showSearch, setShowSearch] = useState(false);
   const [selectedTheater, setSelectedTheater] = useState("ALL");
   const [selectedCountry, setSelectedCountry] = useState(initialCountry || "ALL");
-  const [selectedCategory, setSelectedCategory] = useState("ALL");
+  const [selectedCategory, setSelectedCategory] = useState(initialCategory || "ALL");
   const [hotspotFilter, setHotspotFilter] = useState("All");
   const [activeSpot, setActiveSpot] = useState(HOTSPOTS[0]);
   const [savedIds, setSavedIds] = useState([]);
@@ -213,12 +224,21 @@ export default function PortalClient({
 
   // Fetch latest server-ingested articles from /api/articles without reloading the page.
   const refreshArticles = useCallback(async () => {
+    if (isRefreshingRef.current) return;
+    isRefreshingRef.current = true;
     setIsRefreshing(true);
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 15000);
+
     try {
-      const res = await fetch("/api/articles?limit=100", { cache: "no-store" });
+      const res = await fetch("/api/articles?limit=100", {
+        cache: "no-store",
+        signal: controller.signal
+      });
       if (!res.ok) return;
       const payload = await res.json();
-      if (Array.isArray(payload.articles)) {
+      if (Array.isArray(payload.articles) && payload.articles.length > 0) {
         setLiveArticles(payload.articles);
       }
       if (payload.lastUpdated) {
@@ -227,11 +247,16 @@ export default function PortalClient({
       if (payload.nextScheduledUpdate) {
         setNextScheduledUpdate(payload.nextScheduledUpdate);
       }
+      lastClientSyncRef.current = Date.now();
     } catch (err) {
-      console.error("Article refresh failed:", err);
+      if (err?.name !== "AbortError") {
+        console.warn("Article refresh skipped due to transient network error:", err?.message || err);
+      }
     } finally {
+      clearTimeout(timeoutId);
+      isRefreshingRef.current = false;
       setIsRefreshing(false);
-      setCountdown(60);
+      setCountdown(300);
     }
   }, []);
 
@@ -433,8 +458,10 @@ export default function PortalClient({
     };
   }, []);
 
-  // Clock and automatic 60-second client feed refresh (reads latest server-ingested news).
+  // Clock and automatic 5-minute client feed refresh (reads latest server-ingested news without manual reload).
   useEffect(() => {
+    const AUTO_REFRESH_MS = 5 * 60 * 1000;
+
     const updateClock = () => {
       const now = new Date();
 
@@ -461,17 +488,29 @@ export default function PortalClient({
     const clockTimer = setInterval(updateClock, 1000);
 
     const countdownTimer = setInterval(() => {
-      setCountdown((prev) => (prev <= 1 ? 60 : prev - 1));
+      setCountdown((prev) => (prev <= 1 ? 300 : prev - 1));
     }, 1000);
 
     const articleTimer = setInterval(() => {
       refreshArticles();
-    }, 60000);
+    }, AUTO_REFRESH_MS);
+
+    const handleVisibilityChange = () => {
+      if (
+        document.visibilityState === "visible" &&
+        Date.now() - lastClientSyncRef.current >= AUTO_REFRESH_MS
+      ) {
+        refreshArticles();
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
       clearInterval(clockTimer);
       clearInterval(countdownTimer);
       clearInterval(articleTimer);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, [refreshArticles]);
 
@@ -601,10 +640,25 @@ export default function PortalClient({
     }
   };
 
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("geopolitic_saved") || "[]");
+      if (Array.isArray(saved)) setSavedIds(saved);
+    } catch {
+      // ignore storage access issues
+    }
+  }, []);
+
   const toggleSave = (id) => {
-    setSavedIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-    );
+    setSavedIds((prev) => {
+      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
+      try {
+        localStorage.setItem("geopolitic_saved", JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
   };
 
   // Compute live country counts across all loaded articles
@@ -850,16 +904,24 @@ export default function PortalClient({
                 )}
               </div>
 
-              <Link
-                href={
-                  selectedCountry !== "ALL"
-                    ? `/brief-scroll?country=${encodeURIComponent(selectedCountry)}`
-                    : "/brief-scroll"
-                }
-                className="shrink-0 bg-yellow-400 hover:bg-yellow-300 text-zinc-950 font-mono text-[10px] font-extrabold px-3 py-1 rounded-full border border-zinc-900"
-              >
-                ⚡ BRIEF SCROLL
-              </Link>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <Link
+                  href="/exam-essentials"
+                  className="shrink-0 bg-zinc-950 dark:bg-zinc-100 hover:bg-red-600 dark:hover:bg-red-600 text-white dark:text-zinc-950 dark:hover:text-white font-mono text-[10px] font-bold px-2.5 py-1 rounded-full transition-colors"
+                >
+                  EXAM ESSENTIALS
+                </Link>
+                <Link
+                  href={
+                    selectedCountry !== "ALL"
+                      ? `/brief-scroll?country=${encodeURIComponent(selectedCountry)}`
+                      : "/brief-scroll"
+                  }
+                  className="shrink-0 bg-yellow-400 hover:bg-yellow-300 text-zinc-950 font-mono text-[10px] font-extrabold px-3 py-1 rounded-full border border-zinc-900"
+                >
+                  ⚡ BRIEF SCROLL
+                </Link>
+              </div>
             </div>
 
             {showSearch && (
@@ -969,7 +1031,7 @@ export default function PortalClient({
 
             <div className="flex items-center gap-2">
               <span className="bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 px-2 py-0.5 text-[10px] font-bold">
-                ● 3M AUTO-FEED
+                ● 5M AUTO-FEED
               </span>
               <span className="bg-amber-100 dark:bg-amber-950 text-amber-900 dark:text-amber-300 border border-amber-300 dark:border-amber-800 px-2 py-0.5 text-[10px] font-bold">
                 DEFCON 3 · ELEVATED
@@ -1032,164 +1094,162 @@ export default function PortalClient({
           )}
 
           {/* LEAD ARTICLE */}
-          {lead ? (
-            <>
-              <div className="px-4 py-2 bg-zinc-950 text-white flex items-center gap-2.5 overflow-hidden font-mono text-xs">
-                <span className="bg-red-600 text-white text-[10px] font-bold px-2 py-0.5 shrink-0">
-                  ■ BREAKING
-                </span>
+          {lead ? (() => {
+            const leadSlug = generateArticleSlug(lead);
+            const leadHref = `/news/${leadSlug}`;
 
-                <p className="truncate">
-                  {lead.title}
-                  {lead.source_name ? ` — ${lead.source_name}` : ""}
-                </p>
-              </div>
-
-              <section className="p-4 border-b border-zinc-200 dark:border-zinc-800">
-                <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] mb-3">
-                  <span className="font-bold">
-                    <span className="text-red-600 mr-1.5">■</span>
-                    LEAD{" "}
-                    {selectedCountry !== "ALL"
-                      ? selectedCountry.toUpperCase()
-                      : selectedTheater === "ALL"
-                      ? "INTERNATIONAL"
-                      : selectedTheater}
+            return (
+              <>
+                <div className="px-4 py-2 bg-zinc-950 text-white flex items-center gap-2.5 overflow-hidden font-mono text-xs">
+                  <span className="bg-red-600 text-white text-[10px] font-bold px-2 py-0.5 shrink-0">
+                    ■ BREAKING
                   </span>
 
-                  <button
-                    type="button"
-                    onClick={refreshArticles}
-                    disabled={isRefreshing}
-                    className="text-zinc-500 dark:text-zinc-400 hover:text-red-600 disabled:opacity-60"
-                    title={
-                      nextScheduledUpdate
-                        ? `Next server ingestion scheduled at ${formatPublishedTimestamp(nextScheduledUpdate)}`
-                        : "Refresh live feed"
-                    }
-                  >
-                    {isRefreshing ? (
-                      <strong className="text-red-600">SYNCING LIVE WIRE...</strong>
-                    ) : (
-                      <>
-                        AUTO-REFRESH:{" "}
-                        <strong className="text-red-600">
-                          {mins}:{secs}
-                        </strong>{" "}
-                        ↻
-                      </>
-                    )}
-                  </button>
+                  <Link href={leadHref} className="truncate hover:text-yellow-300 transition-colors">
+                    {lead.title}
+                  </Link>
                 </div>
 
-                <article className="border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 overflow-hidden">
-                  {lead.image_url && (
-                    <div className="relative overflow-hidden">
-                      <img
-                        src={lead.image_url}
-                        alt={lead.title}
-                        className="w-full h-60 object-cover"
-                      />
-
-                      <span className="absolute top-3 right-3 bg-white/95 text-zinc-950 font-mono text-[10px] font-bold px-2.5 py-1 border border-zinc-300 uppercase">
-                        {lead.source_name || "GLOBAL WIRE"}
-                      </span>
-                    </div>
-                  )}
-
-                  <div className="px-4 py-2 bg-zinc-50 dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 font-mono text-[10px] flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-red-600 font-bold uppercase">
-                      PUBLISHER: {lead.source_name || "INTERNATIONAL WIRE"}
+                <section className="p-4 border-b border-zinc-200 dark:border-zinc-800">
+                  <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] mb-3">
+                    <span className="font-bold">
+                      <span className="text-red-600 mr-1.5">■</span>
+                      LEAD{" "}
+                      {selectedCountry !== "ALL"
+                        ? selectedCountry.toUpperCase()
+                        : selectedTheater === "ALL"
+                        ? "INTERNATIONAL"
+                        : selectedTheater}
                     </span>
-                    <span className="text-zinc-500 dark:text-zinc-400">
-                      {formatPublishedTimestamp(lead.published_at || lead.created_at)}
-                    </span>
+
+                    <button
+                      type="button"
+                      onClick={refreshArticles}
+                      disabled={isRefreshing}
+                      className="text-zinc-500 dark:text-zinc-400 hover:text-red-600 disabled:opacity-60"
+                      title={
+                        nextScheduledUpdate
+                          ? `Next server ingestion scheduled at ${formatPublishedTimestamp(nextScheduledUpdate)}`
+                          : "Refresh live feed"
+                      }
+                    >
+                      {isRefreshing ? (
+                        <strong className="text-red-600">SYNCING LIVE WIRE...</strong>
+                      ) : (
+                        <>
+                          AUTO-REFRESH:{" "}
+                          <strong className="text-red-600">
+                            {mins}:{secs}
+                          </strong>{" "}
+                          ↻
+                        </>
+                      )}
+                    </button>
                   </div>
 
-                  <div className="p-4">
-                    <div className="font-mono text-[11px] uppercase mb-2 flex flex-wrap items-center gap-2">
-                      <span className="text-red-600 font-bold">
-                        {lead.category || "GEOPOLITICS"}
-                      </span>
+                  <article className="border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 overflow-hidden">
+                    {lead.image_url && (
+                      <Link href={leadHref} className="block relative overflow-hidden group">
+                        <img
+                          src={lead.image_url}
+                          alt={lead.title}
+                          className="w-full h-60 object-cover group-hover:scale-[1.01] transition-transform duration-300"
+                        />
 
-                      <span className="text-zinc-400">·</span>
-
-                      <span className="text-zinc-500">
-                        {lead.region || lead.theater || "GLOBAL"}
-                      </span>
-
-                      {lead.priority === "critical" && (
-                        <span className="bg-red-600 text-white text-[9px] font-bold px-1.5 py-0.5">
-                          HIGH PRIORITY
+                        <span className="absolute top-3 right-3 bg-zinc-950/90 text-white font-mono text-[10px] font-bold px-2.5 py-1 border border-white/20 uppercase">
+                          GEOPOLITIC.IN
                         </span>
-                      )}
-                    </div>
-
-                    <h2 className="font-serif text-2xl sm:text-3xl font-bold leading-tight mb-3">
-                      {highlightFirstWord(lead.title)}
-                    </h2>
-
-                    {renderCountryBadges(lead)}
-
-                    <p className="text-zinc-700 dark:text-zinc-300 text-sm leading-relaxed mb-4">
-                      {lead.summary}
-                    </p>
-
-                    {Array.isArray(lead.takeaways) && lead.takeaways.length > 0 && (
-                      <div className="bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-3.5 mb-4">
-                        <p className="font-mono text-[11px] font-bold text-red-600 uppercase mb-2">
-                          ✦ INTELLIGENCE BRIEF
-                        </p>
-
-                        <ol className="space-y-1.5 text-xs text-zinc-800 dark:text-zinc-200">
-                          {lead.takeaways.map((t, idx) => (
-                            <li key={idx}>
-                              <span className="font-mono font-bold text-red-600 mr-1.5">
-                                0{idx + 1}.
-                              </span>
-                              {t}
-                            </li>
-                          ))}
-                        </ol>
-                      </div>
+                      </Link>
                     )}
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-zinc-100 dark:border-zinc-800 font-mono text-xs">
-                      {getSafeExternalUrl(lead.source_url || lead.canonical_url) ? (
-                        <a
-                          href={getSafeExternalUrl(lead.source_url || lead.canonical_url)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-red-600 font-bold hover:underline"
-                        >
-                          Read Original at {lead.source_name || "Publisher"} ↗
-                        </a>
-                      ) : (
-                        <span className="text-zinc-600 dark:text-zinc-400 font-semibold">
-                          {lead.source_name || "GEOPOLITIC.IN WIRE"}
+                    <div className="px-4 py-2 bg-zinc-50 dark:bg-zinc-900 border-b border-zinc-200 dark:border-zinc-800 font-mono text-[10px] flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-red-600 font-bold uppercase">
+                        GEOPOLITIC.IN DESK · {lead.category || "GEOPOLITICS"}
+                      </span>
+                      <span className="text-zinc-500 dark:text-zinc-400">
+                        {formatPublishedTimestamp(lead.published_at || lead.created_at)}
+                      </span>
+                    </div>
+
+                    <div className="p-4">
+                      <div className="font-mono text-[11px] uppercase mb-2 flex flex-wrap items-center gap-2">
+                        <span className="text-red-600 font-bold">
+                          {lead.category || "GEOPOLITICS"}
                         </span>
+
+                        <span className="text-zinc-400">·</span>
+
+                        <span className="text-zinc-500">
+                          {lead.region || lead.theater || "GLOBAL"}
+                        </span>
+
+                        {lead.priority === "critical" && (
+                          <span className="bg-red-600 text-white text-[9px] font-bold px-1.5 py-0.5">
+                            HIGH PRIORITY
+                          </span>
+                        )}
+                      </div>
+
+                      <h2 className="font-serif text-2xl sm:text-3xl font-bold leading-tight mb-3">
+                        <Link href={leadHref} className="hover:text-red-600 transition-colors">
+                          {highlightFirstWord(lead.title)}
+                        </Link>
+                      </h2>
+
+                      {renderCountryBadges(lead)}
+
+                      <p className="text-zinc-700 dark:text-zinc-300 text-sm leading-relaxed mb-4">
+                        {lead.summary}
+                      </p>
+
+                      {Array.isArray(lead.takeaways) && lead.takeaways.length > 0 && (
+                        <div className="bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-3.5 mb-4">
+                          <p className="font-mono text-[11px] font-bold text-red-600 uppercase mb-2">
+                            ✦ INTELLIGENCE BRIEF
+                          </p>
+
+                          <ol className="space-y-1.5 text-xs text-zinc-800 dark:text-zinc-200">
+                            {lead.takeaways.map((t, idx) => (
+                              <li key={idx}>
+                                <span className="font-mono font-bold text-red-600 mr-1.5">
+                                  0{idx + 1}.
+                                </span>
+                                {t}
+                              </li>
+                            ))}
+                          </ol>
+                        </div>
                       )}
 
-                      <button
-                        type="button"
-                        onClick={() => toggleSave(lead.id)}
-                        className="text-zinc-700 dark:text-zinc-300 hover:text-red-600 font-bold"
-                      >
-                        {savedIds.includes(lead.id)
-                          ? "★ Saved Dossier"
-                          : "☆ Save Dossier"}
-                      </button>
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-zinc-100 dark:border-zinc-800 font-mono text-xs">
+                        <Link
+                          href={leadHref}
+                          className="text-red-600 font-bold hover:underline"
+                        >
+                          Read Full Geopolitic.in Report →
+                        </Link>
+
+                        <button
+                          type="button"
+                          onClick={() => toggleSave(lead.id)}
+                          className="text-zinc-700 dark:text-zinc-300 hover:text-red-600 font-bold"
+                        >
+                          {savedIds.includes(lead.id)
+                            ? "★ Saved Dossier"
+                            : "☆ Save Dossier"}
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                </article>
-              </section>
-            </>
-          ) : (
+                  </article>
+                </section>
+              </>
+            );
+          })() : (
             <div className="p-8 text-center font-mono text-xs text-zinc-500 border-b border-zinc-200 dark:border-zinc-800">
               <p className="mb-3">
                 {selectedCountry !== "ALL"
                   ? `No live geopolitical dispatches currently match ${selectedCountry}.`
-                  : `No dispatches matched ${selectedTheater} yet. The server refreshes global news automatically every 3 minutes.`}
+                  : `No dispatches matched ${selectedTheater} yet. The server refreshes global news automatically every 5 minutes.`}
               </p>
               {selectedCountry !== "ALL" && (
                 <button
@@ -1264,7 +1324,8 @@ export default function PortalClient({
             <div className="space-y-4">
               {filteredAll.slice(1).map((item) => {
                 const locked = item.is_exclusive && !isPro;
-                const safeUrl = getSafeExternalUrl(item.source_url || item.canonical_url);
+                const itemSlug = generateArticleSlug(item);
+                const itemHref = `/news/${itemSlug}`;
                 const pubTime = formatPublishedTimestamp(item.published_at || item.created_at);
 
                 return (
@@ -1273,17 +1334,19 @@ export default function PortalClient({
                     className="border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 p-3.5"
                   >
                     {item.image_url && (
-                      <img
-                        src={item.image_url}
-                        alt={item.title}
-                        className="w-full h-44 object-cover mb-3 border border-zinc-200 dark:border-zinc-800"
-                      />
+                      <Link href={itemHref} className="block overflow-hidden mb-3 group">
+                        <img
+                          src={item.image_url}
+                          alt={item.title}
+                          className="w-full h-44 object-cover border border-zinc-200 dark:border-zinc-800 group-hover:scale-[1.01] transition-transform duration-300"
+                        />
+                      </Link>
                     )}
 
                     <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-zinc-500 mb-1.5">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="text-red-600 font-bold uppercase">
-                          {item.source_name || "GLOBAL WIRE"}
+                          GEOPOLITIC.IN WIRE
                         </span>
                         {pubTime && (
                           <>
@@ -1316,18 +1379,12 @@ export default function PortalClient({
                     </div>
 
                     <h4 className="font-serif text-lg font-bold leading-snug mb-2">
-                      {safeUrl ? (
-                        <a
-                          href={safeUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="hover:text-red-600 transition"
-                        >
-                          {highlightFirstWord(item.title)}
-                        </a>
-                      ) : (
-                        highlightFirstWord(item.title)
-                      )}
+                      <Link
+                        href={itemHref}
+                        className="hover:text-red-600 transition-colors"
+                      >
+                        {highlightFirstWord(item.title)}
+                      </Link>
                     </h4>
 
                     {renderCountryBadges(item)}
@@ -1387,20 +1444,16 @@ export default function PortalClient({
                       </span>
 
                       <div className="flex items-center gap-3">
-                        {safeUrl && (
-                          <a
-                            href={safeUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-red-600 font-bold hover:underline"
-                          >
-                            Source ↗
-                          </a>
-                        )}
+                        <Link
+                          href={itemHref}
+                          className="text-red-600 font-bold hover:underline"
+                        >
+                          Read Full Report →
+                        </Link>
 
                         <a
                           href={`${waBase}${encodeURIComponent(
-                            `${item.title} (${item.source_name || "GEOPOLITIC.IN"})${safeUrl ? ` — ${safeUrl}` : ""}`
+                            `${item.title} — Read on GEOPOLITIC.IN: https://geopolitic.in${itemHref}`
                           )}`}
                           target="_blank"
                           rel="noopener noreferrer"
@@ -1737,8 +1790,53 @@ export default function PortalClient({
                 THE WORLD, DECODED.
               </p>
 
-              <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
-                An independent Indian geopolitical intelligence portal delivering automated multi-source global news synthesis, defense telemetry, and country-specific strategic briefs with full publisher attribution.
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed mb-4">
+                An independent international geopolitical publication delivering live global reporting, country intelligence hubs, defence tracking, and competitive exam geopolitics briefs.
+              </p>
+
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[11px] text-zinc-600 dark:text-zinc-400 pb-3 border-b border-zinc-200 dark:border-zinc-800">
+                <button
+                  type="button"
+                  onClick={() => setInfoModal("about")}
+                  className="hover:text-red-600 transition-colors"
+                >
+                  About Us
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInfoModal("contact")}
+                  className="hover:text-red-600 transition-colors"
+                >
+                  Contact Us
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInfoModal("privacy")}
+                  className="hover:text-red-600 transition-colors"
+                >
+                  Privacy Policy
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInfoModal("terms")}
+                  className="hover:text-red-600 transition-colors"
+                >
+                  Terms &amp; Conditions
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setInfoModal("editorial")}
+                  className="hover:text-red-600 transition-colors"
+                >
+                  Editorial Policy
+                </button>
+                <Link href="/exam-essentials" className="hover:text-red-600 transition-colors">
+                  Govt Exam Essentials
+                </Link>
+              </div>
+
+              <p className="font-mono text-[10px] text-zinc-500 mt-3">
+                © {new Date().getFullYear()} GEOPOLITIC.IN. All rights reserved.
               </p>
             </div>
           </footer>
@@ -1879,9 +1977,13 @@ export default function PortalClient({
                     </p>
                     <h3 className="font-serif text-xl font-bold text-white mt-0.5">
                       {infoModal === "about"
-                        ? "About Geopolitica"
+                        ? "About Geopolitic.in"
                         : infoModal === "contact"
                         ? "Contact Editorial Desk"
+                        : infoModal === "terms"
+                        ? "Terms & Conditions"
+                        : infoModal === "editorial"
+                        ? "Editorial Policy"
                         : "Privacy Policy"}
                     </h3>
                   </div>
@@ -1899,14 +2001,14 @@ export default function PortalClient({
                 {infoModal === "about" && (
                   <div className="space-y-3 text-xs text-zinc-300 leading-relaxed">
                     <p>
-                      <strong className="text-white">GEOPOLITIC.IN (Geopolitica)</strong> is an automated global geopolitical intelligence platform tracking international relations, conflicts, defence developments, sanctions, elections, and macroeconomic shifts in real time.
+                      <strong className="text-white">GEOPOLITIC.IN</strong> is an independent global geopolitical intelligence publication tracking international relations, conflicts, defence developments, sanctions, elections, and macroeconomic shifts in real time.
                     </p>
                     <p>
-                      Our server-side ingestion system continuously monitors 14 international news sources—including BBC News, Reuters, Associated Press, Al Jazeera, The Guardian, France 24, DW News, CNN World, The Hindu, Euronews, NPR, and UN News—every 3 minutes, classifying primary nations and geopolitical regions while preserving original publisher attribution and direct links.
+                      Every report on GEOPOLITIC.IN opens directly on our own domain with structured factual briefings, geopolitical context, and transparent source references at the bottom of each article.
                     </p>
                     <div className="pt-2 border-t border-white/[0.08] flex items-center justify-between font-mono text-[10px] text-sky-300/90">
                       <span>THE WORLD, DECODED</span>
-                      <span>3-MIN LIVE WIRE</span>
+                      <span>5-MIN LIVE WIRE</span>
                     </div>
                   </div>
                 )}
@@ -1977,13 +2079,35 @@ export default function PortalClient({
                 {infoModal === "privacy" && (
                   <div className="space-y-3 text-xs text-zinc-300 leading-relaxed">
                     <p>
-                      <strong className="text-white">Data Minimization:</strong> GEOPOLITIC.IN collects only the email address you choose to provide when creating an optional account. No personal browsing profiles are sold to third parties.
+                      <strong className="text-white">Data Minimization:</strong> GEOPOLITIC.IN collects only the email address you choose to provide when creating an optional account. Bookmarks and exam quiz scores are stored locally in your browser.
                     </p>
                     <p>
-                      <strong className="text-white">Source Attribution &amp; External Links:</strong> Headlines and brief excerpts link directly to original international publishers. Visiting an external news source is governed by that publisher&apos;s privacy policy.
+                      <strong className="text-white">Reference Links:</strong> Every GEOPOLITIC.IN article includes transparent source references at the bottom of the report. Opening an external reference is governed by that publisher&apos;s privacy policy.
                     </p>
                     <p>
                       <strong className="text-white">Payment Security:</strong> Optional PRO subscriptions are processed exclusively through the site owner&apos;s configured payment gateway; card or UPI credentials are never stored on GEOPOLITIC.IN servers.
+                    </p>
+                  </div>
+                )}
+
+                {infoModal === "terms" && (
+                  <div className="space-y-3 text-xs text-zinc-300 leading-relaxed">
+                    <p>
+                      <strong className="text-white">Informational Purpose:</strong> Reports, timelines, and country intelligence briefs published on GEOPOLITIC.IN are provided for informational, educational, and strategic analysis purposes only.
+                    </p>
+                    <p>
+                      <strong className="text-white">Intellectual Property:</strong> Original summaries, structure, and analytical synthesis on GEOPOLITIC.IN belong to GEOPOLITIC.IN. Third-party reference sources remain the intellectual property of their respective publishers.
+                    </p>
+                  </div>
+                )}
+
+                {infoModal === "editorial" && (
+                  <div className="space-y-3 text-xs text-zinc-300 leading-relaxed">
+                    <p>
+                      <strong className="text-white">Fact-First Synthesis:</strong> GEOPOLITIC.IN produces original summaries grounded strictly in verified international reporting without copying copyrighted third-party full text or fabricating quotes or statistics.
+                    </p>
+                    <p>
+                      <strong className="text-white">Reporting vs. Analysis:</strong> Every article clearly separates verified factual reporting from AI-assisted geopolitical analysis and includes transparent source references at the bottom of each page.
                     </p>
                   </div>
                 )}

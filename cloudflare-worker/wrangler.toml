@@ -1,0 +1,16 @@
+name = "geopolitic-news-cron"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+workers_dev = true
+
+[triggers]
+# Runs automatically every 5 minutes on Cloudflare Workers Free / Paid plans
+crons = ["*/5 * * * *"]
+
+[vars]
+# Production Geopolitic.in ingestion endpoint hosted on Vercel
+TARGET_URL = "https://geopolitic.in/api/fetch-news"
+
+# Secret required (DO NOT put secrets in wrangler.toml):
+# Run: wrangler secret put CRON_SECRET
+# Use the exact same CRON_SECRET value configured in your Vercel project Environment Variables.

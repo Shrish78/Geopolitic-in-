@@ -1,8 +1,13 @@
 {
-  "crons": [
-    {
-      "path": "/api/fetch-news",
-      "schedule": "*/3 * * * *"
+  "functions": {
+    "app/api/fetch-news/route.js": {
+      "maxDuration": 60
+    },
+    "app/api/country-intelligence/route.js": {
+      "maxDuration": 60
+    },
+    "app/api/article-report/route.js": {
+      "maxDuration": 60
     }
-  ]
+  }
 }
