@@ -6,7 +6,7 @@ const sans = Inter({ subsets: ["latin"], variable: "--font-sans" });
 const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono" });
 
 export const metadata = {
-  title: "GEOPOLITIC.IN — Global Strategic Intelligence & Live Wire",
+  title: "GEOPOLITIC.IN — The World, Decoded",
   description: "AI-powered geopolitical intelligence, defense doctrine telemetry, maritime chokepoints, and 60-word strategic briefs."
 };
 
