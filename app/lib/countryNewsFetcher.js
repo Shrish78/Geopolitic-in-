@@ -8,7 +8,7 @@ import {
 import { classifyDeterministic, cleanSnippet } from "./classifier.js";
 import { getSupabaseClient, fetchLatestArticles, saveIngestedArticles } from "./supabase.js";
 import { getCountryProfile, articleMatchesCountry } from "./countries.js";
-import { pickBestRssImage } from "./imageQuality.js";
+import { pickBestRssImage, enrichArticlesWithMetadataImages } from "./imageQuality.js";
 
 const COUNTRY_FETCH_TTL_MS = 5 * 60 * 1000; // Refresh per-country targeted feeds at most every 5 minutes
 const COUNTRY_FEED_TIMEOUT_MS = 7500;
@@ -368,6 +368,11 @@ export async function ensureCountryCoverage(countryInput, { force = false } = {}
 
       let inserted = 0;
       if (rowsToInsert.length > 0) {
+        await enrichArticlesWithMetadataImages(rowsToInsert, {
+          maxToEnrich: 16,
+          concurrency: 6,
+          timeoutMs: 3800
+        });
         rowsToInsert.sort(
           (a, b) => new Date(b.published_at).getTime() - new Date(a.published_at).getTime()
         );

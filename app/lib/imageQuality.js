@@ -19,7 +19,14 @@ const LOW_VALUE_IMAGE_PATTERNS = [
   /scorecardresearch\.com/i,
   /feeds\.feedburner\.com\/~r\//i,
   /\/(icon|icons|avatar|avatars|badge|emoji)\//i,
-  /\.ico(\?|$)/i
+  /\.ico(\?|$)/i,
+  /\/theme\/images\/og[-_]?image/i,
+  /thehindu\.com\/theme\//i,
+  /default[-_]?(og|share|social|thumb|image)/i,
+  /(og|social|share)[-_]?default/i,
+  /(site|brand|publisher|fallback)[-_]?(logo|image|og)/i,
+  /placeholder\.(png|jpe?g|webp|svg|gif)(\?|$)/i,
+  /news\.google\.com\/api\/attachments/i
 ];
 
 const SIGNED_QUERY_KEYS = [
@@ -362,6 +369,15 @@ export function pickBestRssImage(item) {
 
   pushMediaNodes(candidates, item.mediaThumb);
 
+  if (item.image?.url) {
+    candidates.push({ url: item.image.url, width: 0, height: 0 });
+  } else if (typeof item.image === "string") {
+    candidates.push({ url: item.image, width: 0, height: 0 });
+  }
+  if (item.itunes?.image) {
+    candidates.push({ url: item.itunes.image, width: 0, height: 0 });
+  }
+
   if (item.enclosure?.url) {
     const encType = String(item.enclosure.type || "").toLowerCase();
     if (!encType || encType.startsWith("image/")) {
@@ -374,8 +390,17 @@ export function pickBestRssImage(item) {
   }
 
   for (const htmlField of [item.contentEncoded, item.content, item.description, item.summary]) {
-    if (typeof htmlField === "string" && htmlField.includes("<img")) {
-      candidates.push(...extractHtmlImages(htmlField));
+    if (typeof htmlField !== "string") continue;
+    const decoded = htmlField.includes("&lt;img")
+      ? htmlField
+          .replace(/&lt;/g, "<")
+          .replace(/&gt;/g, ">")
+          .replace(/&quot;/g, '"')
+          .replace(/&#39;/g, "'")
+          .replace(/&amp;/g, "&")
+      : htmlField;
+    if (decoded.includes("<img")) {
+      candidates.push(...extractHtmlImages(decoded));
     }
   }
 
@@ -399,3 +424,385 @@ export function pickBestRssImage(item) {
   if (!bestUrl) return null;
   return upgradePublisherImageUrl(bestUrl, 1200);
 }
+
+/* ==========================================================================
+   Server-side OpenGraph / Twitter / JSON-LD Article Image Extraction
+   ========================================================================== */
+
+const OG_CACHE_HIT_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
+const OG_CACHE_MISS_TTL_MS = 30 * 60 * 1000; // 30 minutes
+const OG_CACHE_MAX_ENTRIES = 1500;
+const OG_MAX_HTML_BYTES = 72 * 1024; // Read only <head> / initial 72KB
+
+function getOgImageCache() {
+  if (!globalThis.__geopoliticOgImageCache) {
+    globalThis.__geopoliticOgImageCache = new Map();
+  }
+  return globalThis.__geopoliticOgImageCache;
+}
+
+/**
+ * Validates that a URL is a public http(s) URL (blocks localhost, private
+ * RFC1918/link-local IPs, metadata endpoints, and non-HTTP schemes).
+ */
+export function isSafePublicHttpUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== "string") return false;
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return false;
+    const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+    if (!host || !host.includes(".")) return false;
+    if (
+      host === "localhost" ||
+      host.endsWith(".localhost") ||
+      host.endsWith(".local") ||
+      host.endsWith(".internal") ||
+      host === "0.0.0.0" ||
+      host === "::1" ||
+      host.startsWith("127.") ||
+      host.startsWith("10.") ||
+      host.startsWith("192.168.") ||
+      host.startsWith("169.254.") ||
+      host.startsWith("0.") ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
+      /^(fc|fd|fe80:)/i.test(host)
+    ) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function canEnrichArticleUrl(articleUrl) {
+  if (!isSafePublicHttpUrl(articleUrl)) return false;
+  try {
+    const host = new URL(articleUrl).hostname.toLowerCase();
+    // Skip Google News JS-redirect wrapper pages (no direct HTML og:image, triggers 429)
+    if (host === "news.google.com" || host.endsWith(".news.google.com")) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function resolveCandidateImageUrl(rawCandidate, baseUrl) {
+  if (!rawCandidate || typeof rawCandidate !== "string") return null;
+  const cleaned = rawCandidate.trim().replace(/&amp;/g, "&");
+  if (!cleaned || cleaned.startsWith("data:")) return null;
+  try {
+    const resolved = new URL(cleaned, baseUrl).toString();
+    const normalized = normalizeImageUrl(resolved);
+    if (!normalized || isLowValueImageUrl(normalized)) return null;
+    if (!isSafePublicHttpUrl(normalized)) return null;
+    return normalized;
+  } catch {
+    return null;
+  }
+}
+
+function extractMetaContent(html, attrName, attrValues) {
+  const results = [];
+  const metaTagRegex = /<meta\b[^>]*>/gi;
+  let match;
+  while ((match = metaTagRegex.exec(html)) !== null) {
+    const tag = match[0];
+    const keyMatch = tag.match(new RegExp(`\\b${attrName}=["']([^"']+)["']`, "i"));
+    if (!keyMatch) continue;
+    const keyVal = keyMatch[1].trim().toLowerCase();
+    if (!attrValues.includes(keyVal)) continue;
+    const contentMatch = tag.match(/\bcontent=["']([^"']+)["']/i);
+    if (contentMatch && contentMatch[1]) {
+      results.push({ key: keyVal, url: contentMatch[1] });
+    }
+  }
+  return results;
+}
+
+function extractJsonLdImages(html) {
+  const found = [];
+  const scriptRegex = /<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+  let match;
+  while ((match = scriptRegex.exec(html)) !== null) {
+    const raw = (match[1] || "").trim();
+    if (!raw || raw.length > 50_000) continue;
+    try {
+      const parsed = JSON.parse(raw);
+      const nodes = Array.isArray(parsed)
+        ? parsed
+        : Array.isArray(parsed?.["@graph"])
+          ? parsed["@graph"]
+          : [parsed];
+      for (const node of nodes) {
+        if (!node || typeof node !== "object") continue;
+        const img = node.image || node.thumbnailUrl;
+        if (!img) continue;
+        if (typeof img === "string") {
+          found.push(img);
+        } else if (Array.isArray(img)) {
+          for (const entry of img) {
+            if (typeof entry === "string") found.push(entry);
+            else if (entry?.url) found.push(entry.url);
+          }
+        } else if (typeof img === "object" && img.url) {
+          found.push(img.url);
+        }
+      }
+    } catch {
+      // Ignore malformed JSON-LD blocks
+    }
+  }
+  return found;
+}
+
+/**
+ * Extracts the best genuine article photograph from HTML metadata
+ * (og:image:secure_url, og:image, twitter:image, link rel=image_src, JSON-LD).
+ */
+export function extractOgImageFromHtml(html, baseUrl) {
+  if (!html || typeof html !== "string") return null;
+
+  const rawCandidates = [];
+
+  // 1. OpenGraph image tags (highest priority)
+  for (const m of extractMetaContent(html, "property", [
+    "og:image:secure_url",
+    "og:image",
+    "og:image:url"
+  ])) {
+    rawCandidates.push(m.url);
+  }
+  for (const m of extractMetaContent(html, "name", [
+    "og:image:secure_url",
+    "og:image",
+    "twitter:image",
+    "twitter:image:src"
+  ])) {
+    rawCandidates.push(m.url);
+  }
+  for (const m of extractMetaContent(html, "property", ["twitter:image", "twitter:image:src"])) {
+    rawCandidates.push(m.url);
+  }
+
+  // 2. <link rel="image_src" href="...">
+  const linkMatch = html.match(/<link\b[^>]*rel=["']image_src["'][^>]*href=["']([^"']+)["']/i)
+    || html.match(/<link\b[^>]*href=["']([^"']+)["'][^>]*rel=["']image_src["']/i);
+  if (linkMatch?.[1]) {
+    rawCandidates.push(linkMatch[1]);
+  }
+
+  // 3. JSON-LD NewsArticle / Article image
+  rawCandidates.push(...extractJsonLdImages(html));
+
+  for (const raw of rawCandidates) {
+    const resolved = resolveCandidateImageUrl(raw, baseUrl);
+    if (resolved) {
+      return upgradePublisherImageUrl(resolved, 1200);
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Fetches an article HTML page (reading only the head / first 72KB) to extract
+ * a genuine OpenGraph/Twitter/JSON-LD photograph when RSS XML omits images.
+ */
+export async function fetchArticleImageFromPage(articleUrl, { timeoutMs = 4200 } = {}) {
+  if (!canEnrichArticleUrl(articleUrl)) return null;
+
+  const cache = getOgImageCache();
+  const cached = cache.get(articleUrl);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.url;
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  let foundUrl = null;
+  try {
+    const response = await fetch(articleUrl, {
+      method: "GET",
+      redirect: "follow",
+      signal: controller.signal,
+      headers: {
+        "User-Agent": "Mozilla/5.0 (compatible; GeopoliticIn/2.0; +https://geopolitic.in)",
+        Accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5"
+      }
+    });
+
+    if (!response.ok || !isSafePublicHttpUrl(response.url || articleUrl)) {
+      return null;
+    }
+
+    const contentType = String(response.headers.get("content-type") || "").toLowerCase();
+    if (!contentType.includes("text/html") && !contentType.includes("xhtml")) {
+      return null;
+    }
+
+    let html = "";
+    if (response.body && typeof response.body.getReader === "function") {
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder("utf-8", { fatal: false });
+      let bytesRead = 0;
+      try {
+        while (bytesRead < OG_MAX_HTML_BYTES) {
+          const { done, value } = await reader.read();
+          if (done || !value) break;
+          bytesRead += value.byteLength;
+          html += decoder.decode(value, { stream: true });
+          if (html.includes("</head>") && bytesRead > 4096) {
+            break;
+          }
+        }
+      } finally {
+        reader.cancel().catch(() => {});
+      }
+    } else {
+      html = (await response.text()).slice(0, OG_MAX_HTML_BYTES);
+    }
+
+    foundUrl = extractOgImageFromHtml(html, response.url || articleUrl);
+  } catch {
+    foundUrl = null;
+  } finally {
+    clearTimeout(timer);
+  }
+
+  if (cache.size >= OG_CACHE_MAX_ENTRIES) {
+    const oldestKey = cache.keys().next().value;
+    if (oldestKey) cache.delete(oldestKey);
+  }
+  cache.set(articleUrl, {
+    url: foundUrl,
+    expiresAt: Date.now() + (foundUrl ? OG_CACHE_HIT_TTL_MS : OG_CACHE_MISS_TTL_MS)
+  });
+
+  return foundUrl;
+}
+
+/**
+ * Concurrently enriches articles missing `image_url` by fetching their genuine
+ * publisher metadata photographs (og:image / twitter:image / JSON-LD).
+ * Mutates `article.image_url` in place and returns the list of updated records.
+ */
+export async function enrichArticlesWithMetadataImages(
+  articles,
+  { maxToEnrich = 35, concurrency = 8, timeoutMs = 4000 } = {}
+) {
+  if (!Array.isArray(articles) || articles.length === 0) return [];
+
+  const targets = [];
+  for (const article of articles) {
+    if (!article) continue;
+    if (article.image_url && !isLowValueImageUrl(article.image_url)) continue;
+    const pageUrl = article.source_url || article.canonical_url;
+    if (!canEnrichArticleUrl(pageUrl)) continue;
+    targets.push({ article, pageUrl });
+    if (targets.length >= maxToEnrich) break;
+  }
+
+  if (targets.length === 0) return [];
+
+  const updated = [];
+  let cursor = 0;
+  const workerCount = Math.min(Math.max(1, concurrency), targets.length);
+
+  await Promise.all(
+    Array.from({ length: workerCount }, async () => {
+      while (cursor < targets.length) {
+        const idx = cursor++;
+        const { article, pageUrl } = targets[idx];
+        const img = await fetchArticleImageFromPage(pageUrl, { timeoutMs });
+        if (img) {
+          article.image_url = img;
+          updated.push({
+            id: article.id,
+            canonical_url: article.canonical_url,
+            source_url: article.source_url,
+            image_url: img
+          });
+        }
+      }
+    })
+  );
+
+  return updated;
+}
+
+/**
+ * Synchronously applies any already-cached OpenGraph/Twitter article images
+ * (0ms, zero network I/O) and returns how many articles still need live lookup.
+ */
+export function applyCachedMetadataImages(articles) {
+  if (!Array.isArray(articles) || articles.length === 0) return 0;
+  const cache = getOgImageCache();
+  const now = Date.now();
+  let uncachedCount = 0;
+
+  for (const article of articles) {
+    if (!article) continue;
+    if (article.image_url && !isLowValueImageUrl(article.image_url)) continue;
+    const pageUrl = article.source_url || article.canonical_url;
+    if (!canEnrichArticleUrl(pageUrl)) continue;
+    const cached = cache.get(pageUrl);
+    if (cached && cached.expiresAt > now) {
+      if (cached.url) article.image_url = cached.url;
+    } else {
+      uncachedCount++;
+    }
+  }
+
+  return uncachedCount;
+}
+
+/**
+ * Fires a single-flight non-blocking background enrichment pass so SSR responses
+ * never block waiting on slow third-party publisher HTML pages.
+ */
+export function scheduleBackgroundImageEnrichment(
+  articles,
+  persistFn,
+  { maxToEnrich = 16, concurrency = 6, timeoutMs = 3200 } = {}
+) {
+  const uncachedCount = applyCachedMetadataImages(articles);
+  if (uncachedCount === 0) return;
+
+  if (globalThis.__geopoliticBgImageEnrichActive) return;
+  globalThis.__geopoliticBgImageEnrichActive = true;
+
+  // Shallow clone targets so mutation during background pass is safe
+  const snapshot = articles
+    .filter((a) => a && !a.image_url && canEnrichArticleUrl(a.source_url || a.canonical_url))
+    .slice(0, maxToEnrich)
+    .map((a) => ({
+      id: a.id,
+      canonical_url: a.canonical_url,
+      source_url: a.source_url,
+      image_url: a.image_url
+    }));
+
+  if (snapshot.length === 0) {
+    globalThis.__geopoliticBgImageEnrichActive = false;
+    return;
+  }
+
+  enrichArticlesWithMetadataImages(snapshot, { maxToEnrich, concurrency, timeoutMs })
+    .then(async (updated) => {
+      if (updated.length > 0 && typeof persistFn === "function") {
+        await persistFn(updated);
+      }
+    })
+    .catch(() => {
+      // Non-fatal background enrichment
+    })
+    .finally(() => {
+      globalThis.__geopoliticBgImageEnrichActive = false;
+    });
+}
+
+

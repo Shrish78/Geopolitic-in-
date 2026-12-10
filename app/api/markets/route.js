@@ -19,7 +19,8 @@ function getMarketCache() {
     globalThis.__geopoliticMarketCache = {
       quotes: [],
       updatedAt: null,
-      fetchedAt: 0
+      fetchedAt: 0,
+      inFlight: null
     };
   }
   return globalThis.__geopoliticMarketCache;
@@ -76,30 +77,49 @@ async function fetchYahooQuote(item) {
   }
 }
 
+const MARKET_CACHE_HEADERS = {
+  "Cache-Control": "public, max-age=60, s-maxage=120, stale-while-revalidate=300"
+};
+
 export async function GET() {
   const cache = getMarketCache();
   const now = Date.now();
 
   if (cache.quotes.length > 0 && now - cache.fetchedAt < CACHE_TTL_MS) {
-    return NextResponse.json({
+    return NextResponse.json(
+      {
+        quotes: cache.quotes,
+        updatedAt: cache.updatedAt,
+        cached: true
+      },
+      { headers: MARKET_CACHE_HEADERS }
+    );
+  }
+
+  if (!cache.inFlight) {
+    cache.inFlight = Promise.all(MARKET_SYMBOLS.map((item) => fetchYahooQuote(item)))
+      .then((results) => {
+        const verifiedQuotes = results.filter(Boolean);
+        if (verifiedQuotes.length > 0) {
+          cache.quotes = verifiedQuotes;
+          cache.updatedAt = new Date().toISOString();
+          cache.fetchedAt = Date.now();
+        }
+        return cache.quotes;
+      })
+      .finally(() => {
+        cache.inFlight = null;
+      });
+  }
+
+  await cache.inFlight;
+
+  return NextResponse.json(
+    {
       quotes: cache.quotes,
       updatedAt: cache.updatedAt,
-      cached: true
-    });
-  }
-
-  const results = await Promise.all(MARKET_SYMBOLS.map((item) => fetchYahooQuote(item)));
-  const verifiedQuotes = results.filter(Boolean);
-
-  if (verifiedQuotes.length > 0) {
-    cache.quotes = verifiedQuotes;
-    cache.updatedAt = new Date().toISOString();
-    cache.fetchedAt = now;
-  }
-
-  return NextResponse.json({
-    quotes: cache.quotes,
-    updatedAt: cache.updatedAt,
-    cached: false
-  });
+      cached: false
+    },
+    { headers: MARKET_CACHE_HEADERS }
+  );
 }

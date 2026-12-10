@@ -1,7 +1,12 @@
 import Parser from "rss-parser";
 import { classifyArticlesBatch, cleanSnippet } from "./classifier.js";
-import { getSupabaseClient, saveIngestedArticles } from "./supabase.js";
-import { pickBestRssImage } from "./imageQuality.js";
+import {
+  getSupabaseClient,
+  saveIngestedArticles,
+  fetchLatestArticles,
+  updateArticleImageUrls
+} from "./supabase.js";
+import { pickBestRssImage, enrichArticlesWithMetadataImages } from "./imageQuality.js";
 
 export const INGESTION_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
 const MAX_ARTICLE_AGE_MS = 14 * 24 * 60 * 60 * 1000; // Ignore stale items older than 14 days
@@ -780,12 +785,39 @@ export async function runNewsIngestion({
         });
       }
 
+      // Enrich articles lacking RSS images with genuine publisher metadata photos (og:image / twitter:image / JSON-LD)
+      if (rowsToInsert.length > 0) {
+        await enrichArticlesWithMetadataImages(rowsToInsert, {
+          maxToEnrich: 45,
+          concurrency: 8,
+          timeoutMs: 4000
+        });
+      }
+
       // Save newest-first
       rowsToInsert.sort(
         (a, b) => new Date(b.published_at).getTime() - new Date(a.published_at).getTime()
       );
 
       const saveResult = await saveIngestedArticles(supabase, rowsToInsert);
+
+      // Non-destructively backfill any existing recent articles still missing image_url
+      try {
+        const recentExisting = await fetchLatestArticles({ limit: 80 });
+        const missingExisting = recentExisting.filter((a) => !a.image_url);
+        if (missingExisting.length > 0) {
+          const backfilled = await enrichArticlesWithMetadataImages(missingExisting, {
+            maxToEnrich: 20,
+            concurrency: 8,
+            timeoutMs: 3500
+          });
+          if (backfilled.length > 0) {
+            await updateArticleImageUrls(supabase, backfilled);
+          }
+        }
+      } catch {
+        // Non-fatal background backfill
+      }
 
       const finishedAt = new Date().toISOString();
       state.lastRunAt = finishedAt;
@@ -891,6 +923,7 @@ export function startNewsScheduler() {
 export async function ensureFreshNews({
   latestRecordTs = null,
   force = false,
+  background = false,
   trigger = "auto-freshness-check"
 } = {}) {
   const state = getIngestionState();
@@ -929,6 +962,12 @@ export async function ensureFreshNews({
   }
 
   if (ageMs >= INGESTION_INTERVAL_MS) {
+    if (background) {
+      runNewsIngestion({ trigger, skipIfRunning: true, force: false }).catch((err) => {
+        console.error("[Ingestion] Background freshness refresh failed:", err?.message || err);
+      });
+      return { triggered: false, backgroundStarted: true, reason: "background-refresh" };
+    }
     const summary = await runNewsIngestion({ trigger, skipIfRunning: true, force: false });
     return { triggered: true, summary };
   }

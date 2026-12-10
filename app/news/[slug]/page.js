@@ -1,5 +1,10 @@
 import { notFound } from "next/navigation";
-import { fetchLatestArticles } from "../../lib/supabase";
+import {
+  fetchLatestArticles,
+  getSupabaseClient,
+  updateArticleImageUrls
+} from "../../lib/supabase";
+import { scheduleBackgroundImageEnrichment } from "../../lib/imageQuality";
 import {
   startNewsScheduler,
   waitForInitialIngestion,
@@ -83,6 +88,14 @@ export default async function NewsArticlePage({ params }) {
   const article = findArticleBySlug(allArticles, resolved?.slug);
   if (!article) {
     notFound();
+  }
+
+  if (!article.image_url) {
+    scheduleBackgroundImageEnrichment(
+      [article],
+      (updated) => updateArticleImageUrls(getSupabaseClient({ serviceRole: true }), updated),
+      { maxToEnrich: 1, concurrency: 1, timeoutMs: 2500 }
+    );
   }
 
   const canonicalSlug = generateArticleSlug(article);

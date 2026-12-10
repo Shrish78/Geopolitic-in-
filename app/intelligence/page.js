@@ -47,7 +47,7 @@ export default async function IntelligencePage({ searchParams }) {
   const resolvedSearch = searchParams ? await searchParams : {};
 
   let status = getIngestionStatus();
-  let articles = await fetchLatestArticles({ limit: 250 });
+  let articles = await fetchLatestArticles({ limit: 140 });
 
   if (articles.length === 0) {
     if (status.isRunning) {
@@ -55,12 +55,13 @@ export default async function IntelligencePage({ searchParams }) {
     } else if (!status.lastRunAt) {
       await runNewsIngestion({ trigger: "intelligence-page-cold-boot" });
     }
-    articles = await fetchLatestArticles({ limit: 250 });
+    articles = await fetchLatestArticles({ limit: 140 });
   } else {
     const latestRecordTs = articles[0]?.created_at || articles[0]?.published_at || null;
     await ensureFreshNews({
       latestRecordTs,
       force: false,
+      background: true,
       trigger: "intelligence-page-auto-5m"
     });
   }

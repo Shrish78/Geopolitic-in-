@@ -1,5 +1,9 @@
 import Link from "next/link";
-import { fetchLatestArticles } from "../lib/supabase";
+import {
+  fetchLatestArticles,
+  getSupabaseClient,
+  updateArticleImageUrls
+} from "../lib/supabase";
 import {
   startNewsScheduler,
   waitForInitialIngestion,
@@ -8,6 +12,7 @@ import {
 } from "../lib/newsIngestion";
 import { getArticleCountries, normalizeCountryName, getCountrySlug } from "../lib/countries";
 import { generateArticleSlug, estimateReadingMinutes } from "../lib/articles";
+import { scheduleBackgroundImageEnrichment } from "../lib/imageQuality";
 import EditorialImage from "../components/EditorialImage";
 
 export const dynamic = "force-dynamic";
@@ -46,6 +51,15 @@ export default async function BriefScroll({ searchParams }) {
       await runNewsIngestion({ trigger: "brief-scroll-cold-boot" });
     }
     articles = await fetchLatestArticles({ limit: 40, country: activeCountry });
+  }
+
+  // Apply cached OG images immediately (0ms) and backfill any uncached direct-publisher images in background
+  if (articles.some((a) => !a.image_url)) {
+    scheduleBackgroundImageEnrichment(
+      articles,
+      (updated) => updateArticleImageUrls(getSupabaseClient({ serviceRole: true }), updated),
+      { maxToEnrich: 16, concurrency: 6, timeoutMs: 3000 }
+    );
   }
 
   const waHost = ["https://api", "whatsapp", "com/send?text="].join(".");
@@ -119,10 +133,9 @@ export default async function BriefScroll({ searchParams }) {
                   alt={item.title}
                   variant="brief"
                   aspectClass="h-full"
-                  priority={idx === 0}
+                  priority={idx < 3}
                   fallbackKicker="GEOPOLITIC.IN · BRIEF"
                   fallbackRegion={item.primary_country || item.region || "GLOBAL"}
-                  fallbackTitle={item.title}
                 >
                   <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#080E15]/85 to-transparent" />
                   <div className="absolute bottom-3 left-4 flex flex-wrap items-center gap-1.5">

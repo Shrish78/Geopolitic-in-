@@ -11,7 +11,8 @@ import { ensureCountryCoverage } from "../../lib/countryNewsFetcher";
 import {
   COUNTRY_CATALOG,
   getCountryProfile,
-  getArticleCountries
+  getArticleCountries,
+  articleMatchesCountry
 } from "../../lib/countries";
 import {
   summarizeCountryArticles,
@@ -82,7 +83,7 @@ export default async function CountryIntelligencePage({ params, searchParams }) 
   }
 
   let status = getIngestionStatus();
-  let allArticles = await fetchLatestArticles({ limit: 250 });
+  let allArticles = await fetchLatestArticles({ limit: 300 });
 
   if (allArticles.length === 0) {
     if (status.isRunning) {
@@ -90,30 +91,32 @@ export default async function CountryIntelligencePage({ params, searchParams }) 
     } else if (!status.lastRunAt) {
       await runNewsIngestion({ trigger: "country-page-cold-boot" });
     }
-    allArticles = await fetchLatestArticles({ limit: 250 });
+    allArticles = await fetchLatestArticles({ limit: 300 });
     status = getIngestionStatus();
   } else {
     const latestRecordTs = allArticles[0]?.created_at || allArticles[0]?.published_at || null;
     await ensureFreshNews({
       latestRecordTs,
       force: false,
+      background: true,
       trigger: "country-page-auto-5m"
     });
     status = getIngestionStatus();
   }
 
-  let countryArticles = await fetchLatestArticles({
-    limit: 120,
-    country: profile.name
-  });
+  let countryArticles = allArticles
+    .filter((a) => articleMatchesCountry(a, profile.name))
+    .slice(0, 120);
 
-  if (countryArticles.length < 10) {
+  // Only block SSR if zero articles exist for this nation; otherwise let SSE stream / background enrich progressively
+  if (countryArticles.length === 0) {
     await ensureCountryCoverage(profile.name, { force: false });
-    countryArticles = await fetchLatestArticles({
-      limit: 120,
-      country: profile.name
-    });
-    allArticles = await fetchLatestArticles({ limit: 250 });
+    allArticles = await fetchLatestArticles({ limit: 300 });
+    countryArticles = allArticles
+      .filter((a) => articleMatchesCountry(a, profile.name))
+      .slice(0, 120);
+  } else if (countryArticles.length < 10) {
+    ensureCountryCoverage(profile.name, { force: false }).catch(() => {});
   }
 
   const summary = summarizeCountryArticles(profile, countryArticles);

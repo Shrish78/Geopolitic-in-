@@ -276,6 +276,33 @@ function createFallbackSupabaseClient() {
   };
 }
 
+const ARTICLES_CACHE_TTL_MS = 45 * 1000; // 45s hot read cache (instantly invalidated on writes)
+const ARTICLES_CACHE_FETCH_SIZE = 300;
+
+function getSupabaseClientPool() {
+  if (!globalThis.__geopoliticSupabaseClients) {
+    globalThis.__geopoliticSupabaseClients = { anon: null, service: null, keySig: "" };
+  }
+  return globalThis.__geopoliticSupabaseClients;
+}
+
+function getArticlesCacheState() {
+  if (!globalThis.__geopoliticArticlesCache) {
+    globalThis.__geopoliticArticlesCache = {
+      rows: null,
+      fetchedAt: 0,
+      inFlight: null
+    };
+  }
+  return globalThis.__geopoliticArticlesCache;
+}
+
+export function invalidateArticlesCache() {
+  const cache = getArticlesCacheState();
+  cache.rows = null;
+  cache.fetchedAt = 0;
+}
+
 export function getSupabaseClient({ serviceRole = false } = {}) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
   const key = serviceRole
@@ -283,27 +310,32 @@ export function getSupabaseClient({ serviceRole = false } = {}) {
     : process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
   if (url && key) {
-    return createClient(url, key);
+    const pool = getSupabaseClientPool();
+    const sig = `${url}|${process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ""}|${process.env.SUPABASE_SERVICE_KEY || ""}`;
+    if (pool.keySig !== sig) {
+      pool.anon = null;
+      pool.service = null;
+      pool.keySig = sig;
+    }
+    const slot = serviceRole ? "service" : "anon";
+    if (!pool[slot]) {
+      pool[slot] = createClient(url, key, {
+        auth: { persistSession: typeof window !== "undefined" }
+      });
+    }
+    return pool[slot];
   }
 
   return createFallbackSupabaseClient();
 }
 
-/**
- * Fetches latest articles ordered by publication timestamp first (falling back
- * cleanly if `published_at` does not yet exist on an unmigrated Supabase table).
- */
-export async function fetchLatestArticles({ limit = 120, country = null } = {}) {
-  const supabase = getSupabaseClient();
-  const safeLimit = Math.min(Math.max(Number(limit) || 120, 1), 300);
-  const queryLimit = country ? Math.min(Math.max(safeLimit * 4, 400), 500) : safeLimit;
-
+async function fetchUncachedArticlesBatch(supabase, limit) {
   let query = supabase
     .from("articles")
     .select("*")
     .order("published_at", { ascending: false })
     .order("created_at", { ascending: false })
-    .limit(queryLimit);
+    .limit(limit);
 
   let { data, error } = await query;
 
@@ -313,7 +345,7 @@ export async function fetchLatestArticles({ limit = 120, country = null } = {}) 
       .from("articles")
       .select("*")
       .order("created_at", { ascending: false })
-      .limit(queryLimit);
+      .limit(limit);
     data = fallback.data;
     error = fallback.error;
   }
@@ -326,6 +358,57 @@ export async function fetchLatestArticles({ limit = 120, country = null } = {}) 
       new Date(b.published_at || b.created_at || 0).getTime() -
       new Date(a.published_at || a.created_at || 0).getTime()
   );
+
+  return rows;
+}
+
+/**
+ * Fetches latest articles ordered by publication timestamp first (falling back
+ * cleanly if `published_at` does not yet exist on an unmigrated Supabase table).
+ * Uses a 45-second single-flight server read cache that is immediately invalidated
+ * whenever new articles or backfilled images are written.
+ */
+export async function fetchLatestArticles({
+  limit = 120,
+  country = null,
+  bypassCache = false
+} = {}) {
+  const supabase = getSupabaseClient();
+  const safeLimit = Math.min(Math.max(Number(limit) || 120, 1), 300);
+
+  // Fallback in-memory client is already local RAM — no network cache layer needed
+  if (supabase.__isFallback) {
+    const queryLimit = country ? Math.min(Math.max(safeLimit * 4, 400), 500) : safeLimit;
+    const rows = await fetchUncachedArticlesBatch(supabase, queryLimit);
+    return country
+      ? rows.filter((a) => articleMatchesCountry(a, country)).slice(0, safeLimit)
+      : rows.slice(0, safeLimit);
+  }
+
+  const cache = getArticlesCacheState();
+  const now = Date.now();
+  let rows = null;
+
+  if (!bypassCache && Array.isArray(cache.rows) && now - cache.fetchedAt < ARTICLES_CACHE_TTL_MS) {
+    rows = cache.rows;
+  } else if (!bypassCache && cache.inFlight) {
+    rows = await cache.inFlight;
+  } else {
+    const fetchPromise = fetchUncachedArticlesBatch(supabase, ARTICLES_CACHE_FETCH_SIZE)
+      .then((fetched) => {
+        cache.rows = fetched;
+        cache.fetchedAt = Date.now();
+        return fetched;
+      })
+      .finally(() => {
+        if (cache.inFlight === fetchPromise) {
+          cache.inFlight = null;
+        }
+      });
+
+    cache.inFlight = fetchPromise;
+    rows = await fetchPromise;
+  }
 
   if (country) {
     return rows.filter((a) => articleMatchesCountry(a, country)).slice(0, safeLimit);
@@ -350,7 +433,9 @@ export async function saveIngestedArticles(supabase, rows) {
     .select("id");
 
   if (!error) {
-    return { inserted: Array.isArray(data) ? data.length : rows.length, errors: [] };
+    const count = Array.isArray(data) ? data.length : rows.length;
+    if (count > 0) invalidateArticlesCache();
+    return { inserted: count, errors: [] };
   }
 
   // If canonical_url unique index or new columns don't exist yet in user's Supabase DB,
@@ -397,8 +482,10 @@ export async function saveIngestedArticles(supabase, rows) {
 
   const batchRes = await supabase.from("articles").insert(legacyBatch).select("id");
   if (!batchRes.error) {
+    const count = Array.isArray(batchRes.data) ? batchRes.data.length : legacyBatch.length;
+    if (count > 0) invalidateArticlesCache();
     return {
-      inserted: Array.isArray(batchRes.data) ? batchRes.data.length : legacyBatch.length,
+      inserted: count,
       errors: []
     };
   }
@@ -416,5 +503,70 @@ export async function saveIngestedArticles(supabase, rows) {
     }
   }
 
+  if (inserted > 0) invalidateArticlesCache();
   return { inserted, errors };
 }
+
+/**
+ * Non-destructively backfills missing `image_url` values on existing articles.
+ * Never overwrites an existing non-null `image_url` or any other column.
+ */
+export async function updateArticleImageUrls(supabase, updates) {
+  if (!supabase || !Array.isArray(updates) || updates.length === 0) {
+    return { updated: 0 };
+  }
+
+  let updated = 0;
+
+  if (supabase.__isFallback) {
+    const store = getMemoryStore();
+    for (const item of updates) {
+      if (!item?.image_url) continue;
+      const target = store.articles.find(
+        (a) =>
+          (item.id && a.id === item.id) ||
+          (item.canonical_url && a.canonical_url === item.canonical_url) ||
+          (item.source_url && a.source_url === item.source_url)
+      );
+      if (target && !target.image_url) {
+        target.image_url = item.image_url;
+        updated++;
+      }
+    }
+    return { updated };
+  }
+
+  for (const item of updates) {
+    if (!item?.image_url) continue;
+    try {
+      let query = supabase
+        .from("articles")
+        .update({ image_url: item.image_url })
+        .is("image_url", null);
+
+      if (item.id) {
+        query = query.eq("id", item.id);
+      } else if (item.canonical_url) {
+        query = query.eq("canonical_url", item.canonical_url);
+      } else if (item.source_url) {
+        query = query.eq("source_url", item.source_url);
+      } else {
+        continue;
+      }
+
+      const { error } = await query;
+      if (!error) {
+        updated++;
+      }
+    } catch {
+      // Non-fatal backfill failure
+    }
+  }
+
+  if (updated > 0) {
+    invalidateArticlesCache();
+  }
+
+  return { updated };
+}
+

@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef, memo } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { getSupabaseClient } from "../lib/supabase";
 import {
   COUNTRY_CATALOG,
@@ -42,10 +43,6 @@ import {
   ShieldAlert
 } from "lucide-react";
 import { generateArticleSlug, estimateReadingMinutes } from "../lib/articles";
-import IntelligenceDrawer from "./IntelligenceDrawer";
-import CountryActionPopup from "./CountryActionPopup";
-import CountryProfileModal from "./CountryProfileModal";
-import SubscriptionModal from "./SubscriptionModal";
 import GeopoliticBrand from "./GeopoliticBrand";
 import EditorialImage from "./EditorialImage";
 import HighlightedHeadline from "./HighlightedHeadline";
@@ -59,6 +56,69 @@ import {
   EditorialFooter,
   PortalModals
 } from "./TheaterAndFooter";
+
+const IntelligenceDrawer = dynamic(() => import("./IntelligenceDrawer"), { ssr: false });
+const CountryActionPopup = dynamic(() => import("./CountryActionPopup"), { ssr: false });
+const CountryProfileModal = dynamic(() => import("./CountryProfileModal"), { ssr: false });
+const SubscriptionModal = dynamic(() => import("./SubscriptionModal"), { ssr: false });
+
+const LiveIstClock = memo(function LiveIstClock() {
+  const [clockText, setClockText] = useState("");
+  useEffect(() => {
+    const updateClock = () => {
+      const now = new Date();
+      setClockText(
+        now.toLocaleTimeString("en-IN", {
+          timeZone: "Asia/Kolkata",
+          hour12: false
+        }) +
+          " IST · " +
+          now
+            .toLocaleDateString("en-GB", {
+              timeZone: "Asia/Kolkata",
+              weekday: "short",
+              day: "2-digit",
+              month: "short",
+              year: "numeric"
+            })
+            .toUpperCase()
+      );
+    };
+    updateClock();
+    const timer = setInterval(updateClock, 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <span className="text-[#111111] dark:text-[#F3F2ED] font-medium">
+      {clockText || "SYNCING IST..."}
+    </span>
+  );
+});
+
+const SyncCountdownLabel = memo(function SyncCountdownLabel({
+  syncCycleKey,
+  nextScheduledUpdateTitle
+}) {
+  const [countdown, setCountdown] = useState(AUTO_REFRESH_SECONDS);
+  useEffect(() => {
+    setCountdown(AUTO_REFRESH_SECONDS);
+    const timer = setInterval(() => {
+      setCountdown((prev) => (prev <= 1 ? AUTO_REFRESH_SECONDS : prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [syncCycleKey]);
+
+  const mins = String(Math.floor(countdown / 60)).padStart(2, "0");
+  const secs = String(countdown % 60).padStart(2, "0");
+  return (
+    <span
+      className="hidden sm:inline text-[#525252] dark:text-[#AAB6C0] text-[10px]"
+      title={nextScheduledUpdateTitle}
+    >
+      Sync {mins}:{secs}
+    </span>
+  );
+});
 
 function parseSubscriptionTier(planCode) {
   const raw = String(planCode || "").trim().toUpperCase();
@@ -431,14 +491,14 @@ export default function PortalClient({
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [countryLoading, setCountryLoading] = useState("");
   const [refreshBanner, setRefreshBanner] = useState(null); // { tone: "info" | "warn", text: string }
-  const [clock, setClock] = useState("");
-  const [countdown, setCountdown] = useState(AUTO_REFRESH_SECONDS);
+  const [syncCycleKey, setSyncCycleKey] = useState(0);
   const isRefreshingRef = useRef(false);
   const lastClientSyncRef = useRef(Date.now());
+  const scrollBarRef = useRef(null);
 
   const [darkMode, setDarkMode] = useState(false);
   const [marketQuotes, setMarketQuotes] = useState([]);
-  const [scrollProgress, setScrollProgress] = useState(0);
+  const [drawerMounted, setDrawerMounted] = useState(false);
   const [failedImages, setFailedImages] = useState({});
   const [hotspotFilter, setHotspotFilter] = useState("All");
   const [activeSpot, setActiveSpot] = useState(HOTSPOTS[0]);
@@ -508,12 +568,12 @@ export default function PortalClient({
       const timeoutId = setTimeout(() => controller.abort(), 20000);
 
       try {
-        const params = new URLSearchParams({ limit: "200" });
+        const params = new URLSearchParams({ limit: "120" });
         if (force) params.set("refresh", "1");
         if (selectedCountry !== "ALL") params.set("country", selectedCountry);
 
         const res = await fetch(`/api/articles?${params.toString()}`, {
-          cache: "no-store",
+          cache: force ? "no-store" : "default",
           signal: controller.signal
         });
 
@@ -578,7 +638,7 @@ export default function PortalClient({
         clearTimeout(timeoutId);
         isRefreshingRef.current = false;
         setIsRefreshing(false);
-        setCountdown(AUTO_REFRESH_SECONDS);
+        setSyncCycleKey((k) => k + 1);
       }
     },
     [selectedCountry]
@@ -873,35 +933,9 @@ export default function PortalClient({
     };
   }, []);
 
-  // Clock + silent 5-minute background refresh without interrupting reading
+  // Silent 5-minute background refresh without interrupting reading (clock & countdown live in isolated leaf components)
   useEffect(() => {
     const AUTO_REFRESH_MS = AUTO_REFRESH_SECONDS * 1000;
-
-    const updateClock = () => {
-      const now = new Date();
-      setClock(
-        now.toLocaleTimeString("en-IN", {
-          timeZone: "Asia/Kolkata",
-          hour12: false
-        }) +
-          " IST · " +
-          now
-            .toLocaleDateString("en-GB", {
-              timeZone: "Asia/Kolkata",
-              weekday: "short",
-              day: "2-digit",
-              month: "short",
-              year: "numeric"
-            })
-            .toUpperCase()
-      );
-    };
-
-    updateClock();
-    const clockTimer = setInterval(updateClock, 1000);
-    const countdownTimer = setInterval(() => {
-      setCountdown((prev) => (prev <= 1 ? AUTO_REFRESH_SECONDS : prev - 1));
-    }, 1000);
 
     const articleTimer = setInterval(() => {
       refreshArticles({ force: false, silent: true });
@@ -919,12 +953,16 @@ export default function PortalClient({
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
-      clearInterval(clockTimer);
-      clearInterval(countdownTimer);
       clearInterval(articleTimer);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, [refreshArticles]);
+
+  useEffect(() => {
+    if (menuOpen && !drawerMounted) {
+      setDrawerMounted(true);
+    }
+  }, [menuOpen, drawerMounted]);
 
   useEffect(() => {
     try {
@@ -944,17 +982,28 @@ export default function PortalClient({
       // ignore
     }
 
-    const onScroll = () => {
+    let rafId = 0;
+    const updateScrollBar = () => {
+      rafId = 0;
+      const el = scrollBarRef.current;
+      if (!el) return;
       const doc = document.documentElement;
       const maxScroll = doc.scrollHeight - window.innerHeight;
-      if (maxScroll <= 0) {
-        setScrollProgress(0);
-        return;
-      }
-      setScrollProgress(Math.min(1, Math.max(0, window.scrollY / maxScroll)));
+      const progress = maxScroll <= 0 ? 0 : Math.min(1, Math.max(0, window.scrollY / maxScroll));
+      el.style.transform = `scaleX(${progress})`;
     };
+
+    const onScroll = () => {
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(updateScrollBar);
+      }
+    };
+
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
   }, []);
 
   // Fetch verified real-time market quotes (hides cleanly if none available; never fabricates data)
@@ -962,7 +1011,7 @@ export default function PortalClient({
     let active = true;
     const loadMarkets = async () => {
       try {
-        const res = await fetch("/api/markets", { cache: "no-store" });
+        const res = await fetch("/api/markets");
         if (!res.ok) return;
         const payload = await res.json();
         if (active && Array.isArray(payload.quotes)) {
@@ -1190,8 +1239,6 @@ export default function PortalClient({
       ? HOTSPOTS
       : HOTSPOTS.filter((h) => h.type === hotspotFilter);
 
-  const mins = String(Math.floor(countdown / 60)).padStart(2, "0");
-  const secs = String(countdown % 60).padStart(2, "0");
   const lastUpdatedLabel = formatPublishedTimestamp(lastUpdated);
   const latestStoryLabel = formatPublishedTimestamp(
     latestPublishedAt || liveArticles[0]?.published_at || liveArticles[0]?.created_at
@@ -1326,8 +1373,9 @@ export default function PortalClient({
           className="fixed top-0 left-0 right-0 h-[2px] z-50 bg-transparent pointer-events-none"
         >
           <div
+            ref={scrollBarRef}
             className="h-full bg-[#C81E1E] dark:bg-[#E99A38] origin-left transition-transform duration-100 ease-out"
-            style={{ transform: `scaleX(${scrollProgress})` }}
+            style={{ transform: "scaleX(0)" }}
           />
         </div>
 
@@ -1340,9 +1388,7 @@ export default function PortalClient({
                 LIVE WIRE
               </span>
               <span aria-hidden="true" className="text-[#D1D5DB] dark:text-[#247C83]">|</span>
-              <span className="text-[#111111] dark:text-[#F3F2ED] font-medium">
-                {clock || "SYNCING IST..."}
-              </span>
+              <LiveIstClock />
               {latestStoryLabel && (
                 <>
                   <span aria-hidden="true" className="hidden md:inline text-[#D1D5DB] dark:text-[#247C83]">·</span>
@@ -1391,16 +1437,14 @@ export default function PortalClient({
                 </Link>
               </div>
 
-              <span
-                className="hidden sm:inline text-[#525252] dark:text-[#AAB6C0] text-[10px]"
-                title={
+              <SyncCountdownLabel
+                syncCycleKey={syncCycleKey}
+                nextScheduledUpdateTitle={
                   nextScheduledUpdate
                     ? `Next 5-minute sync around ${formatPublishedTimestamp(nextScheduledUpdate)}`
                     : "Automatic 5-minute refresh active"
                 }
-              >
-                Sync {mins}:{secs}
-              </span>
+              />
 
               <button
                 type="button"
@@ -2944,101 +2988,111 @@ export default function PortalClient({
           />
 
           {/* AUTH & PLATFORM INFO MODALS */}
-          <PortalModals
-            showAuthModal={showAuthModal}
-            setShowAuthModal={setShowAuthModal}
-            email={email}
-            setEmail={setEmail}
-            password={password}
-            setPassword={setPassword}
-            authMsg={authMsg}
-            handleAuth={handleAuth}
-            infoModal={infoModal}
-            setInfoModal={setInfoModal}
-            contactName={contactName}
-            setContactName={setContactName}
-            contactEmail={contactEmail}
-            setContactEmail={setContactEmail}
-            contactMessage={contactMessage}
-            setContactMessage={setContactMessage}
-            contactSubmitted={contactSubmitted}
-            setContactSubmitted={setContactSubmitted}
-          />
+          {(showAuthModal || infoModal) && (
+            <PortalModals
+              showAuthModal={showAuthModal}
+              setShowAuthModal={setShowAuthModal}
+              email={email}
+              setEmail={setEmail}
+              password={password}
+              setPassword={setPassword}
+              authMsg={authMsg}
+              handleAuth={handleAuth}
+              infoModal={infoModal}
+              setInfoModal={setInfoModal}
+              contactName={contactName}
+              setContactName={setContactName}
+              contactEmail={contactEmail}
+              setContactEmail={setContactEmail}
+              contactMessage={contactMessage}
+              setContactMessage={setContactMessage}
+              contactSubmitted={contactSubmitted}
+              setContactSubmitted={setContactSubmitted}
+            />
+          )}
 
           {/* 3-TIER PREMIUM SUBSCRIPTION MODAL */}
-          <SubscriptionModal
-            isOpen={showProModal}
-            onClose={() => setShowProModal(false)}
-            userEmail={user?.email || null}
-            currentTier={subscriptionTier}
-            onRequireLogin={() => {
-              setShowProModal(false);
-              setShowAuthModal(true);
-            }}
-            onSubscriptionActivated={(tier) => {
-              setIsPro(true);
-              setSubscriptionTier(tier || "PRO");
-            }}
-          />
+          {showProModal && (
+            <SubscriptionModal
+              isOpen={showProModal}
+              onClose={() => setShowProModal(false)}
+              userEmail={user?.email || null}
+              currentTier={subscriptionTier}
+              onRequireLogin={() => {
+                setShowProModal(false);
+                setShowAuthModal(true);
+              }}
+              onSubscriptionActivated={(tier) => {
+                setIsPro(true);
+                setSubscriptionTier(tier || "PRO");
+              }}
+            />
+          )}
 
           {/* SLIDE-OUT INTELLIGENCE NAVIGATION DRAWER */}
-          <IntelligenceDrawer
-            isOpen={menuOpen}
-            onClose={() => setMenuOpen(false)}
-            activeNavId={activeNavId}
-            selectedCountry={selectedCountry}
-            selectedRegion={selectedRegion}
-            orderedCountries={orderedCountries}
-            countryCounts={countryCounts}
-            totalArticles={liveArticles.length}
-            savedCount={savedIds.length}
-            lastUpdatedLabel={lastUpdatedLabel}
-            isPro={isPro}
-            user={user}
-            onNavigate={handleDrawerNavigate}
-            onSelectCountry={(country) =>
-              handleSelectCountry(country, { scrollToFeed: true })
-            }
-            onSelectRegion={handleSelectRegion}
-            onOpenModal={handleOpenDrawerModal}
-            onAuthAction={handleAuthToggle}
-            onOpenSearch={() => {
-              setShowSearch(true);
-              if (typeof window !== "undefined") {
-                window.scrollTo({ top: 0, behavior: "smooth" });
+          {drawerMounted && (
+            <IntelligenceDrawer
+              isOpen={menuOpen}
+              onClose={() => setMenuOpen(false)}
+              activeNavId={activeNavId}
+              selectedCountry={selectedCountry}
+              selectedRegion={selectedRegion}
+              orderedCountries={orderedCountries}
+              countryCounts={countryCounts}
+              totalArticles={liveArticles.length}
+              savedCount={savedIds.length}
+              lastUpdatedLabel={lastUpdatedLabel}
+              isPro={isPro}
+              user={user}
+              onNavigate={handleDrawerNavigate}
+              onSelectCountry={(country) =>
+                handleSelectCountry(country, { scrollToFeed: true })
               }
-            }}
-          />
+              onSelectRegion={handleSelectRegion}
+              onOpenModal={handleOpenDrawerModal}
+              onAuthAction={handleAuthToggle}
+              onOpenSearch={() => {
+                setShowSearch(true);
+                if (typeof window !== "undefined") {
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }
+              }}
+            />
+          )}
 
           {/* COMPACT COUNTRY ACTION POPUP */}
-          <CountryActionPopup
-            profile={countryPopup?.profile || null}
-            anchorRect={countryPopup?.anchorRect || null}
-            articleCount={
-              countryPopup?.profile
-                ? countryCounts[countryPopup.profile.name] || 0
-                : 0
-            }
-            onClose={() => setCountryPopup(null)}
-            onViewLatestNews={(profile) =>
-              handleSelectCountry(profile.name, { scrollToFeed: true })
-            }
-            onExploreProfile={(profile) => setProfileModalCountry(profile)}
-          />
+          {countryPopup && (
+            <CountryActionPopup
+              profile={countryPopup?.profile || null}
+              anchorRect={countryPopup?.anchorRect || null}
+              articleCount={
+                countryPopup?.profile
+                  ? countryCounts[countryPopup.profile.name] || 0
+                  : 0
+              }
+              onClose={() => setCountryPopup(null)}
+              onViewLatestNews={(profile) =>
+                handleSelectCountry(profile.name, { scrollToFeed: true })
+              }
+              onExploreProfile={(profile) => setProfileModalCountry(profile)}
+            />
+          )}
 
           {/* COUNTRY PROFILE OVERVIEW MODAL */}
-          <CountryProfileModal
-            profile={profileModalCountry}
-            articles={liveArticles}
-            onClose={() => setProfileModalCountry(null)}
-            onViewLatestNews={(profile) =>
-              handleSelectCountry(profile.name, { scrollToFeed: true })
-            }
-            onSelectRelatedCountry={(countryName) => {
-              setProfileModalCountry(null);
-              openCountryPopup(countryName);
-            }}
-          />
+          {profileModalCountry && (
+            <CountryProfileModal
+              profile={profileModalCountry}
+              articles={liveArticles}
+              onClose={() => setProfileModalCountry(null)}
+              onViewLatestNews={(profile) =>
+                handleSelectCountry(profile.name, { scrollToFeed: true })
+              }
+              onSelectRelatedCountry={(countryName) => {
+                setProfileModalCountry(null);
+                openCountryPopup(countryName);
+              }}
+            />
+          )}
         </div>
       </div>
     </div>

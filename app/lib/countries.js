@@ -636,12 +636,35 @@ export function detectArticleCountries(title = "", summary = "") {
   };
 }
 
+const ARTICLE_COUNTRIES_CACHE = new Map();
+const ARTICLE_INTEL_CATS_CACHE = new Map();
+const COUNTRY_PROFILE_CACHE = new Map();
+let CACHED_MAP_COUNTRY_PINS = null;
+const MAX_ARTICLE_MEMO_CACHE = 1200;
+
+function setBoundedCache(map, key, value) {
+  if (map.size >= MAX_ARTICLE_MEMO_CACHE) {
+    const oldest = map.keys().next().value;
+    if (oldest !== undefined) map.delete(oldest);
+  }
+  map.set(key, value);
+}
+
 /**
  * Returns the canonical list of countries associated with an article,
  * combining stored DB fields with on-the-fly fallback for legacy rows.
+ * Memoized per article to avoid repeating 90+ country regexes on every request/render.
  */
 export function getArticleCountries(article) {
   if (!article) return [];
+
+  const cacheKey = article.id
+    ? `${article.id}|${article.primary_country || ""}|${Array.isArray(article.countries) ? article.countries.length : 0}`
+    : `${article.title || ""}|${article.primary_country || ""}`;
+
+  const cached = ARTICLE_COUNTRIES_CACHE.get(cacheKey);
+  if (cached) return cached;
+
   const collected = new Set();
 
   if (article.primary_country) {
@@ -664,7 +687,9 @@ export function getArticleCountries(article) {
     }
   }
 
-  return Array.from(collected);
+  const result = Array.from(collected);
+  setBoundedCache(ARTICLE_COUNTRIES_CACHE, cacheKey, result);
+  return result;
 }
 
 export function articleMatchesCountry(article, selectedCountry) {
@@ -724,16 +749,25 @@ export function getCountryBySlug(rawSlug) {
 }
 
 export function getCountryProfile(countryNameOrSlug) {
+  if (!countryNameOrSlug || typeof countryNameOrSlug !== "string") return null;
+  const key = countryNameOrSlug.trim().toLowerCase();
+  if (COUNTRY_PROFILE_CACHE.has(key)) {
+    return COUNTRY_PROFILE_CACHE.get(key);
+  }
+
   const meta =
     getCountryBySlug(countryNameOrSlug) ||
     getCountryMeta(countryNameOrSlug);
 
-  if (!meta) return null;
+  if (!meta) {
+    COUNTRY_PROFILE_CACHE.set(key, null);
+    return null;
+  }
 
   const extra = COUNTRY_PROFILES[meta.name] || {};
   const iso2 = extra.iso2 || meta.code.slice(0, 2);
 
-  return {
+  const profile = {
     name: meta.name,
     code: meta.code,
     slug: getCountrySlug(meta.name),
@@ -751,12 +785,18 @@ export function getCountryProfile(countryNameOrSlug) {
       `Geopolitical intelligence coverage tracking politics, defence, economy, diplomacy, and security developments involving ${meta.name}.`,
     mapPos: extra.mapPos || null
   };
+
+  COUNTRY_PROFILE_CACHE.set(key, profile);
+  return profile;
 }
 
 export function getMapCountryPins() {
-  return COUNTRY_CATALOG.map((entry) => getCountryProfile(entry.name)).filter(
-    (profile) => profile && profile.mapPos
-  );
+  if (!CACHED_MAP_COUNTRY_PINS) {
+    CACHED_MAP_COUNTRY_PINS = COUNTRY_CATALOG.map((entry) => getCountryProfile(entry.name)).filter(
+      (profile) => profile && profile.mapPos
+    );
+  }
+  return CACHED_MAP_COUNTRY_PINS;
 }
 
 /**
@@ -765,6 +805,11 @@ export function getMapCountryPins() {
  */
 export function mapArticleToIntelCategories(article) {
   if (!article) return ["Politics"];
+  const cacheKey = article.id
+    ? `${article.id}|${article.category || ""}`
+    : `${article.title || ""}|${article.category || ""}`;
+  const cached = ARTICLE_INTEL_CATS_CACHE.get(cacheKey);
+  if (cached) return cached;
   const cats = new Set();
   const baseCat = String(article.category || "").toLowerCase();
   const text = `${article.title || ""} ${article.summary || ""}`;
@@ -817,7 +862,9 @@ export function mapArticleToIntelCategories(article) {
     cats.add("Politics");
   }
 
-  return INTEL_CATEGORIES.filter((c) => cats.has(c));
+  const result = INTEL_CATEGORIES.filter((c) => cats.has(c));
+  setBoundedCache(ARTICLE_INTEL_CATS_CACHE, cacheKey, result);
+  return result;
 }
 
 /**

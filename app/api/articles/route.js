@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
-import { fetchLatestArticles, isSupabaseConfigured } from "../../lib/supabase.js";
+import {
+  fetchLatestArticles,
+  getSupabaseClient,
+  isSupabaseConfigured,
+  updateArticleImageUrls
+} from "../../lib/supabase.js";
 import {
   getIngestionStatus,
   startNewsScheduler,
@@ -10,9 +15,11 @@ import {
 import {
   getArticleCountries,
   normalizeCountryName,
-  mapArticleToIntelCategories
+  mapArticleToIntelCategories,
+  articleMatchesCountry
 } from "../../lib/countries.js";
 import { ensureCountryCoverage } from "../../lib/countryNewsFetcher.js";
+import { scheduleBackgroundImageEnrichment } from "../../lib/imageQuality.js";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -53,10 +60,11 @@ export async function GET(req) {
       const freshness = await ensureFreshNews({
         latestRecordTs: latestCreatedTs,
         force: wantRefresh,
+        background: !wantRefresh,
         trigger: wantRefresh ? "manual-refresh" : "auto-5m-stale-refresh"
       });
       if (freshness.triggered) {
-        allArticles = await fetchLatestArticles({ limit: 300 });
+        allArticles = await fetchLatestArticles({ limit: 300, bypassCache: wantRefresh });
         status = getIngestionStatus();
       }
     }
@@ -78,7 +86,7 @@ export async function GET(req) {
     }
 
     let filteredArticles = country
-      ? await fetchLatestArticles({ limit, country })
+      ? allArticles.filter((a) => articleMatchesCountry(a, country))
       : [...allArticles];
 
     if (rawCategory && rawCategory.toUpperCase() !== "ALL") {
@@ -109,11 +117,24 @@ export async function GET(req) {
     }
 
     const finalList = filteredArticles.slice(0, limit);
+
+    if (finalList.some((a) => !a.image_url)) {
+      scheduleBackgroundImageEnrichment(
+        finalList.slice(0, 40),
+        (updated) => updateArticleImageUrls(getSupabaseClient({ serviceRole: true }), updated),
+        { maxToEnrich: 12, concurrency: 6, timeoutMs: 2800 }
+      );
+    }
+
     const latestArticleTs =
       finalList[0]?.published_at ||
       allArticles[0]?.published_at ||
       allArticles[0]?.created_at ||
       null;
+
+    const cacheControl = wantRefresh
+      ? "no-store"
+      : "public, max-age=15, s-maxage=30, stale-while-revalidate=120";
 
     return NextResponse.json(
       {
@@ -130,7 +151,7 @@ export async function GET(req) {
         intervalSeconds: Math.round(status.intervalMs / 1000),
         usingSupabase: isSupabaseConfigured()
       },
-      { headers: { "Cache-Control": "no-store" } }
+      { headers: { "Cache-Control": cacheControl } }
     );
   } catch (err) {
     console.error("[API /api/articles] Failed:", err?.message || err);

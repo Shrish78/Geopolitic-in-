@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import Link from "next/link";
 import { Bookmark, Clock, ArrowUpRight, TrendingUp, TrendingDown } from "lucide-react";
 import EditorialImage from "./EditorialImage";
@@ -26,7 +27,7 @@ function formatDateStamp(ts) {
   return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 }
 
-export function VerifiedMarketsBar({ quotes }) {
+export const VerifiedMarketsBar = memo(function VerifiedMarketsBar({ quotes }) {
   if (!Array.isArray(quotes) || quotes.length === 0) return null;
 
   return (
@@ -70,9 +71,9 @@ export function VerifiedMarketsBar({ quotes }) {
       </div>
     </div>
   );
-}
+});
 
-export function LeadAndLatestSection({
+export const LeadAndLatestSection = memo(function LeadAndLatestSection({
   lead,
   latestHeadlines = [],
   savedIds = [],
@@ -316,9 +317,9 @@ export function LeadAndLatestSection({
       </div>
     </section>
   );
-}
+});
 
-export function BroadsheetPillarsAndMonitored({
+export const BroadsheetPillarsAndMonitored = memo(function BroadsheetPillarsAndMonitored({
   worldNews = [],
   geopoliticsStories = [],
   defenceStories = [],
@@ -640,4 +641,4 @@ export function BroadsheetPillarsAndMonitored({
       </section>
     </>
   );
-}
+});

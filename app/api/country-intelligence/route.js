@@ -9,7 +9,7 @@ import {
   INGESTION_INTERVAL_MS
 } from "../../lib/newsIngestion.js";
 import { ensureCountryCoverage } from "../../lib/countryNewsFetcher.js";
-import { getCountryProfile } from "../../lib/countries.js";
+import { getCountryProfile, articleMatchesCountry } from "../../lib/countries.js";
 import {
   summarizeCountryArticles,
   generateCountryAiBriefing
@@ -42,7 +42,7 @@ export async function GET(req) {
     }
 
     let status = getIngestionStatus();
-    let allArticles = await fetchLatestArticles({ limit: 180 });
+    let allArticles = await fetchLatestArticles({ limit: 300 });
 
     if (allArticles.length === 0) {
       if (status.isRunning) {
@@ -50,25 +50,28 @@ export async function GET(req) {
       } else if (!status.lastRunAt) {
         await runNewsIngestion({ trigger: "country-intel-cold-boot" });
       }
-      allArticles = await fetchLatestArticles({ limit: 180 });
+      allArticles = await fetchLatestArticles({ limit: 300 });
       status = getIngestionStatus();
     } else {
       const latestRecordTs = allArticles[0]?.created_at || allArticles[0]?.published_at || null;
       await ensureFreshNews({
         latestRecordTs,
         force: false,
+        background: !forceRefresh,
         trigger: "country-intel-auto-5m"
       });
       status = getIngestionStatus();
     }
 
     // Ensure rich dedicated coverage for this specific country (cached 5m per country, zero Gemini cost)
-    await ensureCountryCoverage(profile.name, { force: forceRefresh });
+    const enriched = await ensureCountryCoverage(profile.name, { force: forceRefresh });
+    if (enriched.inserted > 0) {
+      allArticles = await fetchLatestArticles({ limit: 300 });
+    }
 
-    const countryArticles = await fetchLatestArticles({
-      limit: 120,
-      country: profile.name
-    });
+    const countryArticles = allArticles
+      .filter((a) => articleMatchesCountry(a, profile.name))
+      .slice(0, 120);
 
     const summary = summarizeCountryArticles(profile, countryArticles);
 
@@ -81,6 +84,10 @@ export async function GET(req) {
     const lastUpdated = status.lastSuccessAt || latestPublishedAt || new Date().toISOString();
     const nextScheduledUpdate =
       status.nextRunAt || new Date(Date.now() + INGESTION_INTERVAL_MS).toISOString();
+
+    const cacheControl = forceRefresh
+      ? "no-store"
+      : "public, max-age=30, s-maxage=60, stale-while-revalidate=180";
 
     return NextResponse.json(
       {
@@ -96,7 +103,7 @@ export async function GET(req) {
         lastUpdated,
         nextScheduledUpdate
       },
-      { headers: { "Cache-Control": "no-store" } }
+      { headers: { "Cache-Control": cacheControl } }
     );
   } catch (err) {
     console.error("[API /api/country-intelligence] Error:", err?.message || err);

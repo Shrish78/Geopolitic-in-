@@ -55,12 +55,16 @@ export async function GET(req) {
       forceRefresh
     });
 
+    const cacheControl = forceRefresh
+      ? "no-store"
+      : "public, max-age=60, s-maxage=300, stale-while-revalidate=600";
+
     return NextResponse.json(
       {
         slug,
         ...aiResult
       },
-      { headers: { "Cache-Control": "no-store" } }
+      { headers: { "Cache-Control": cacheControl } }
     );
   } catch (err) {
     console.error("[API /api/article-report] Error:", err?.message || err);

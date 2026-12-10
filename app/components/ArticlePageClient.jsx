@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -24,9 +25,10 @@ import {
 } from "lucide-react";
 import { getCountryProfile } from "../lib/countries";
 import { estimateReadingMinutes } from "../lib/articles";
-import CountryActionPopup from "./CountryActionPopup";
 import GeopoliticBrand from "./GeopoliticBrand";
 import EditorialImage from "./EditorialImage";
+
+const CountryActionPopup = dynamic(() => import("./CountryActionPopup"), { ssr: false });
 
 const NAV_ITEMS = [
   { label: "Home", href: "/" },
@@ -88,7 +90,8 @@ export default function ArticlePageClient({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [readingProgress, setReadingProgress] = useState(0);
+  const progressBarRef = useRef(null);
+  const reportAbortRef = useRef(null);
   const [isBookmarked, setIsBookmarked] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [footerModal, setFooterModal] = useState(null);
@@ -134,29 +137,47 @@ export default function ArticlePageClient({
     }
   }, [article.id]);
 
-  // Smooth reading progress bar tracking
+  // Smooth reading progress bar tracking via RAF ref (zero React re-renders while scrolling)
   useEffect(() => {
-    const onScroll = () => {
+    let rafId = 0;
+    const updateProgress = () => {
+      rafId = 0;
+      const el = progressBarRef.current;
+      if (!el) return;
       const doc = document.documentElement;
       const maxScroll = doc.scrollHeight - window.innerHeight;
-      if (maxScroll <= 0) {
-        setReadingProgress(1);
-        return;
-      }
-      setReadingProgress(Math.min(1, Math.max(0, window.scrollY / maxScroll)));
+      const progress = maxScroll <= 0 ? 1 : Math.min(1, Math.max(0, window.scrollY / maxScroll));
+      el.style.transform = `scaleX(${progress})`;
     };
 
-    onScroll();
+    const onScroll = () => {
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(updateProgress);
+      }
+    };
+
+    updateProgress();
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
   }, []);
 
   // Load original AI-synthesized GEOPOLITIC.IN report & geopolitical analysis asynchronously
   const loadEditorialReport = useCallback(
     async ({ forceRefresh = false } = {}) => {
+      if (reportAbortRef.current) {
+        try {
+          reportAbortRef.current.abort();
+        } catch {
+          // ignore
+        }
+      }
       setAiStatus("loading");
       setAiError(null);
       const controller = new AbortController();
+      reportAbortRef.current = controller;
       const timeoutId = setTimeout(() => controller.abort(), 28000);
 
       try {
@@ -165,10 +186,12 @@ export default function ArticlePageClient({
           ...(forceRefresh ? { refresh: "1" } : {})
         });
         const res = await fetch(`/api/article-report?${params.toString()}`, {
-          cache: "no-store",
+          cache: forceRefresh ? "no-store" : "default",
           signal: controller.signal
         });
         const data = await res.json();
+
+        if (controller.signal.aborted) return;
 
         if (!res.ok) {
           setAiStatus("unavailable");
@@ -196,6 +219,15 @@ export default function ArticlePageClient({
 
   useEffect(() => {
     loadEditorialReport({ forceRefresh: false });
+    return () => {
+      if (reportAbortRef.current) {
+        try {
+          reportAbortRef.current.abort();
+        } catch {
+          // ignore
+        }
+      }
+    };
   }, [loadEditorialReport]);
 
   const toggleBookmark = useCallback(() => {
@@ -298,8 +330,9 @@ export default function ArticlePageClient({
           className="fixed top-0 left-0 right-0 h-[2.5px] z-50 bg-transparent pointer-events-none"
         >
           <div
+            ref={progressBarRef}
             className="h-full bg-[#C81E1E] dark:bg-[#E99A38] origin-left transition-transform duration-100 ease-out"
-            style={{ transform: `scaleX(${readingProgress})` }}
+            style={{ transform: "scaleX(0)" }}
           />
         </div>
 

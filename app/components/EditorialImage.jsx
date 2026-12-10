@@ -48,7 +48,7 @@ const VARIANT_CONFIG = {
   brief: {
     targetWidth: 800,
     sizes: "(max-width: 480px) 100vw, 448px",
-    minFullBleedWidth: 320,
+    minFullBleedWidth: 220,
     defaultAspect: ""
   }
 };
@@ -72,13 +72,15 @@ export default function EditorialImage({
   priority = false,
   fallbackKicker = "GEOPOLITIC.IN · INTELLIGENCE DISPATCH",
   fallbackRegion = "GLOBAL",
-  fallbackTitle = "",
+  fallbackTitle = "", // Retained in props signature for backwards compatibility; never rendered as an image replacement
   className = "",
   imgClassName = "",
   onUnavailable,
   children
 }) {
+  void fallbackTitle;
   const cfg = VARIANT_CONFIG[variant] || VARIANT_CONFIG.card;
+  const isBrief = variant === "brief";
   const imgRef = useRef(null);
 
   const { originalUrl, upgradedUrl, srcSet } = useMemo(() => {
@@ -110,6 +112,17 @@ export default function EditorialImage({
   const activeSrc = stage === 0 ? upgradedUrl : stage === 1 ? originalUrl : null;
   const activeSrcSet = stage === 0 ? srcSet : undefined;
 
+  const handleError = useCallback(() => {
+    if (stage === 0 && originalUrl && (upgradedUrl !== originalUrl || Boolean(srcSet))) {
+      setStage(1);
+      setIsLoaded(false);
+    } else {
+      setStage(2);
+      setIsLoaded(true);
+      if (typeof onUnavailable === "function") onUnavailable();
+    }
+  }, [stage, originalUrl, upgradedUrl, srcSet, onUnavailable]);
+
   const inspectLoadedImage = useCallback(
     (imgEl) => {
       if (!imgEl) return;
@@ -119,7 +132,7 @@ export default function EditorialImage({
 
       // Reject tiny tracking pixels, favicons, or micro-badges
       if (nw < 120 || nh < 75) {
-        if (stage === 0 && originalUrl && upgradedUrl !== originalUrl) {
+        if (stage === 0 && originalUrl && (upgradedUrl !== originalUrl || Boolean(srcSet))) {
           setStage(1);
           setIsLoaded(false);
         } else {
@@ -133,58 +146,80 @@ export default function EditorialImage({
       setNaturalDims({ width: nw, height: nh });
       setIsLoaded(true);
     },
-    [stage, originalUrl, upgradedUrl, onUnavailable]
+    [stage, originalUrl, upgradedUrl, srcSet, onUnavailable]
   );
 
-  // Handle images that are already cached/complete on initial hydration
+  // Handle images that already loaded OR already errored before React hydration completed
   useEffect(() => {
     const el = imgRef.current;
-    if (el && el.complete && el.naturalWidth > 0) {
+    if (!el || !el.complete) return;
+    if (el.naturalWidth > 0) {
       inspectLoadedImage(el);
-    }
-  }, [activeSrc, inspectLoadedImage]);
-
-  const handleError = useCallback(() => {
-    if (stage === 0 && originalUrl && upgradedUrl !== originalUrl) {
-      setStage(1);
-      setIsLoaded(false);
     } else {
-      setStage(2);
-      setIsLoaded(true);
-      if (typeof onUnavailable === "function") onUnavailable();
+      handleError();
     }
-  }, [stage, originalUrl, upgradedUrl, onUnavailable]);
+  }, [activeSrc, activeSrcSet, inspectLoadedImage, handleError]);
 
   // Prevent stretching genuinely small source images across large containers
   const isSmallForSlot =
+    !isBrief &&
     isLoaded &&
     naturalDims.width > 0 &&
     naturalDims.width < cfg.minFullBleedWidth;
 
   const resolvedAspect = aspectClass !== undefined ? aspectClass : cfg.defaultAspect;
-  const wrapperClass = `relative block w-full overflow-hidden bg-[#F3F3F2] dark:bg-[#101923] isolate ${resolvedAspect} ${className}`.trim();
+  const surfaceBg = isBrief ? "bg-[#080E15]" : "bg-[#F3F3F2] dark:bg-[#101923]";
+  const wrapperClass = `relative block w-full overflow-hidden ${surfaceBg} isolate ${resolvedAspect} ${className}`.trim();
 
   if (stage === 2 || !activeSrc) {
     return (
       <div className={wrapperClass}>
-        <div className="w-full h-full bg-[#F5F5F4] dark:bg-[#101923] border-b border-[#E5E7EB] dark:border-[#12313A] p-5 sm:p-6 flex flex-col justify-between text-[#111111] dark:text-[#F3F2ED]">
-          <div className="flex items-center justify-between gap-2 font-mono text-[10px] tracking-[0.14em] text-[#C81E1E] dark:text-[#E99A38] uppercase font-semibold">
+        <div
+          className={`w-full h-full ${
+            isBrief
+              ? "bg-[#101923] border-b border-[#1E2E3B] text-[#F3F2ED]"
+              : "bg-[#F5F5F4] dark:bg-[#101923] border-b border-[#E5E7EB] dark:border-[#12313A] text-[#111111] dark:text-[#F3F2ED]"
+          } p-4 sm:p-5 flex flex-col justify-between relative`}
+        >
+          <div
+            className={`flex items-center justify-between gap-2 font-mono text-[10px] tracking-[0.14em] uppercase font-semibold ${
+              isBrief ? "text-[#E99A38]" : "text-[#C81E1E] dark:text-[#E99A38]"
+            }`}
+          >
             <span className="truncate">{fallbackKicker}</span>
-            <span className="shrink-0 text-[#525252] dark:text-[#AAB6C0]">{fallbackRegion}</span>
+            <span
+              className={`shrink-0 ${
+                isBrief ? "text-[#AAB6C0]" : "text-[#525252] dark:text-[#AAB6C0]"
+              }`}
+            >
+              {fallbackRegion}
+            </span>
           </div>
 
-          {fallbackTitle ? (
-            <p className="font-serif text-lg sm:text-xl font-bold leading-snug text-[#111111] dark:text-[#F3F2ED] line-clamp-3 max-w-xl my-2">
-              {fallbackTitle}
-            </p>
+          <div className="my-auto flex items-center justify-center py-2" aria-hidden="true">
+            <svg
+              viewBox="0 0 64 64"
+              fill="none"
+              className={`w-10 h-10 sm:w-12 sm:h-12 ${
+                isBrief ? "text-[#247C83]/45" : "text-[#9CA3AF]/55 dark:text-[#247C83]/45"
+              }`}
+            >
+              <circle cx="32" cy="32" r="22" stroke="currentColor" strokeWidth="1.5" />
+              <ellipse cx="32" cy="32" rx="10" ry="22" stroke="currentColor" strokeWidth="1.25" />
+              <line x1="10" y1="32" x2="54" y2="32" stroke="currentColor" strokeWidth="1.25" />
+              <line x1="14" y1="22" x2="50" y2="22" stroke="currentColor" strokeWidth="1" />
+              <line x1="14" y1="42" x2="50" y2="42" stroke="currentColor" strokeWidth="1" />
+            </svg>
+          </div>
+
+          {isBrief ? (
+            <div className="h-6" aria-hidden="true" />
           ) : (
-            <div className="w-10 h-[2px] bg-[#C81E1E] dark:bg-[#E99A38] my-auto" />
+            <div className="flex items-center justify-between font-mono text-[9.5px] tracking-[0.16em] text-[#525252] dark:text-[#AAB6C0] uppercase">
+              <span>GEOPOLITIC.IN</span>
+              <span className="text-[#111111] dark:text-[#247C83]">VERIFIED DISPATCH</span>
+            </div>
           )}
-
-          <div className="flex items-center justify-between font-mono text-[9.5px] tracking-[0.16em] text-[#525252] dark:text-[#AAB6C0] uppercase">
-            <span>GEOPOLITIC.IN</span>
-            <span className="text-[#111111] dark:text-[#247C83]">VERIFIED BRIEF</span>
-          </div>
         </div>
         {children}
       </div>
@@ -197,7 +232,9 @@ export default function EditorialImage({
       {!isLoaded && (
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-[#EFEFED] dark:bg-[#101923] animate-pulse"
+          className={`absolute inset-0 ${
+            isBrief ? "bg-[#101923]" : "bg-[#EFEFED] dark:bg-[#101923]"
+          } animate-pulse`}
         />
       )}
 
