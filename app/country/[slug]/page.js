@@ -1,5 +1,10 @@
 import { notFound } from "next/navigation";
-import { fetchLatestArticles } from "../../lib/supabase";
+import {
+  fetchLatestArticles,
+  getSupabaseClient,
+  updateArticleImageUrls
+} from "../../lib/supabase";
+import { scheduleBackgroundImageEnrichment, isLowValueImageUrl } from "../../lib/imageQuality";
 import {
   startNewsScheduler,
   getIngestionStatus,
@@ -117,6 +122,14 @@ export default async function CountryIntelligencePage({ params, searchParams }) 
       .slice(0, 120);
   } else if (countryArticles.length < 10) {
     ensureCountryCoverage(profile.name, { force: false }).catch(() => {});
+  }
+
+  if (countryArticles.some((a) => !a.image_url || isLowValueImageUrl(a.image_url))) {
+    scheduleBackgroundImageEnrichment(
+      countryArticles.slice(0, 30),
+      (updated) => updateArticleImageUrls(getSupabaseClient({ serviceRole: true }), updated),
+      { maxToEnrich: 12, concurrency: 6, timeoutMs: 2800 }
+    );
   }
 
   const summary = summarizeCountryArticles(profile, countryArticles);

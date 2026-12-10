@@ -17,11 +17,23 @@ const MAX_ITEMS_PER_COUNTRY_FEED = 12;
 const MAX_NEW_PER_COUNTRY_RUN = 24;
 const RATE_LIMIT_COOLDOWN_MS = 20 * 60 * 1000;
 
-// Verified direct regional/national feeds (all verified HTTP 200)
+// Verified direct regional/national feeds (all verified HTTP 200 with direct URLs & photos)
 const COUNTRY_DIRECT_FEEDS = {
   India: [
+    { id: "ndtv-india", name: "NDTV India", url: "https://feeds.feedburner.com/ndtvnews-india-news", domesticCountry: "India" },
+    { id: "ht-india", name: "Hindustan Times", url: "https://www.hindustantimes.com/feeds/rss/india-news/rssfeed.xml", domesticCountry: "India" },
+    { id: "toi-india", name: "The Times of India", url: "https://timesofindia.indiatimes.com/rssfeeds/-2128936835.cms", domesticCountry: "India" },
     { id: "the-hindu-national", name: "The Hindu", url: "https://www.thehindu.com/news/national/feeder/default.rss", domesticCountry: "India" },
     { id: "bbc-asia", name: "BBC Asia", url: "https://feeds.bbci.co.uk/news/world/asia/rss.xml" }
+  ],
+  China: [
+    { id: "scmp-asia", name: "South China Morning Post", url: "https://www.scmp.com/rss/3/feed" },
+    { id: "the-diplomat", name: "The Diplomat", url: "https://thediplomat.com/feed/" },
+    { id: "bbc-asia", name: "BBC Asia", url: "https://feeds.bbci.co.uk/news/world/asia/rss.xml" }
+  ],
+  Taiwan: [
+    { id: "scmp-asia", name: "South China Morning Post", url: "https://www.scmp.com/rss/3/feed" },
+    { id: "the-diplomat", name: "The Diplomat", url: "https://thediplomat.com/feed/" }
   ],
   Pakistan: [
     { id: "dawn-pakistan", name: "Dawn", url: "https://www.dawn.com/feeds/home", domesticCountry: "Pakistan" },
@@ -34,10 +46,12 @@ const COUNTRY_DIRECT_FEEDS = {
     { id: "daily-mirror-lk", name: "Daily Mirror Sri Lanka", url: "https://www.dailymirror.lk/RSS_Feeds/breaking-news", domesticCountry: "Sri Lanka" }
   ],
   Japan: [
-    { id: "nhk-world", name: "NHK World", url: "https://www3.nhk.or.jp/rss/news/cat0.xml", domesticCountry: "Japan" }
+    { id: "nhk-world", name: "NHK World", url: "https://www3.nhk.or.jp/rss/news/cat0.xml", domesticCountry: "Japan" },
+    { id: "the-diplomat", name: "The Diplomat", url: "https://thediplomat.com/feed/" }
   ],
   "South Korea": [
-    { id: "korea-herald", name: "The Korea Herald", url: "https://www.koreaherald.com/common/rss_xml.php?ct=102", domesticCountry: "South Korea" }
+    { id: "korea-herald", name: "The Korea Herald", url: "https://www.koreaherald.com/common/rss_xml.php?ct=102", domesticCountry: "South Korea" },
+    { id: "the-diplomat", name: "The Diplomat", url: "https://thediplomat.com/feed/" }
   ],
   "North Korea": [
     { id: "korea-herald", name: "The Korea Herald", url: "https://www.koreaherald.com/common/rss_xml.php?ct=102" },
@@ -54,19 +68,37 @@ const COUNTRY_DIRECT_FEEDS = {
     { id: "arab-news", name: "Arab News", url: "https://www.arabnews.com/rss.xml" },
     { id: "bbc-middle-east", name: "BBC Middle East", url: "https://feeds.bbci.co.uk/news/world/middle_east/rss.xml" }
   ],
+  Israel: [
+    { id: "bbc-middle-east", name: "BBC Middle East", url: "https://feeds.bbci.co.uk/news/world/middle_east/rss.xml" },
+    { id: "al-jazeera", name: "Al Jazeera", url: "https://www.aljazeera.com/xml/rss/all.xml" }
+  ],
+  Iran: [
+    { id: "bbc-middle-east", name: "BBC Middle East", url: "https://feeds.bbci.co.uk/news/world/middle_east/rss.xml" },
+    { id: "al-jazeera", name: "Al Jazeera", url: "https://www.aljazeera.com/xml/rss/all.xml" }
+  ],
+  Russia: [
+    { id: "bbc-europe", name: "BBC Europe", url: "https://feeds.bbci.co.uk/news/world/europe/rss.xml" },
+    { id: "foreign-policy", name: "Foreign Policy", url: "https://foreignpolicy.com/feed/" }
+  ],
+  Ukraine: [
+    { id: "bbc-europe", name: "BBC Europe", url: "https://feeds.bbci.co.uk/news/world/europe/rss.xml" },
+    { id: "euronews", name: "Euronews", url: "https://www.euronews.com/rss?level=theme&name=news" }
+  ],
   "United Kingdom": [
     { id: "bbc-uk", name: "BBC UK", url: "https://feeds.bbci.co.uk/news/uk/rss.xml", domesticCountry: "United Kingdom" },
     { id: "sky-news-world", name: "Sky News", url: "https://feeds.skynews.com/feeds/rss/world.xml" }
   ],
   USA: [
     { id: "bbc-us-canada", name: "BBC US & Canada", url: "https://feeds.bbci.co.uk/news/world/us_and_canada/rss.xml" },
-    { id: "npr-world", name: "NPR World", url: "https://feeds.npr.org/1004/rss.xml" }
+    { id: "npr-world", name: "NPR World", url: "https://feeds.npr.org/1004/rss.xml" },
+    { id: "foreign-policy", name: "Foreign Policy", url: "https://foreignpolicy.com/feed/" }
   ],
   Canada: [
     { id: "cbc-world", name: "CBC News", url: "https://www.cbc.ca/webfeed/rss/rss-world" },
     { id: "bbc-us-canada", name: "BBC US & Canada", url: "https://feeds.bbci.co.uk/news/world/us_and_canada/rss.xml" }
   ],
   Australia: [
+    { id: "abc-australia-world", name: "ABC News Australia", url: "https://www.abc.net.au/news/feed/51120/rss.xml" },
     { id: "sbs-australia", name: "SBS News", url: "https://www.sbs.com.au/news/topic/world/feed" }
   ],
   France: [
@@ -220,8 +252,13 @@ export async function ensureCountryCoverage(countryInput, { force = false } = {}
       const cooldownMap = getHostCooldownMap();
 
       const sourcesToFetch = [...(COUNTRY_DIRECT_FEEDS[profile.name] || [])];
+      // Use Google News search ONLY as a last resort when a nation has zero direct feeds AND zero existing coverage
       const gnewsCooldownUntil = cooldownMap["news.google.com"] || 0;
-      if (gnewsCooldownUntil <= Date.now()) {
+      if (
+        sourcesToFetch.length === 0 &&
+        existingCountryArticles.length === 0 &&
+        gnewsCooldownUntil <= Date.now()
+      ) {
         sourcesToFetch.push(buildCountrySearchSource(profile));
       }
 
@@ -369,9 +406,10 @@ export async function ensureCountryCoverage(countryInput, { force = false } = {}
       let inserted = 0;
       if (rowsToInsert.length > 0) {
         await enrichArticlesWithMetadataImages(rowsToInsert, {
-          maxToEnrich: 16,
+          maxToEnrich: 20,
           concurrency: 6,
-          timeoutMs: 3800
+          timeoutMs: 3800,
+          enrichText: true
         });
         rowsToInsert.sort(
           (a, b) => new Date(b.published_at).getTime() - new Date(a.published_at).getTime()

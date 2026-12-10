@@ -33,9 +33,15 @@ import {
   getCountryProfile,
   getArticleCountries
 } from "../lib/countries";
-import { generateArticleSlug, estimateReadingMinutes } from "../lib/articles";
+import {
+  generateArticleSlug,
+  estimateReadingMinutes,
+  isDuplicateHeadlineText
+} from "../lib/articles";
+import { isLowValueImageUrl } from "../lib/imageQuality";
 import CountryActionPopup from "./CountryActionPopup";
 import GeopoliticBrand from "./GeopoliticBrand";
+import EditorialImage from "./EditorialImage";
 
 const CATEGORY_ICONS = {
   All: Layers,
@@ -1212,22 +1218,41 @@ export default function CountryIntelligenceClient({
                               </button>
                             </div>
 
-                            {/* Headline */}
-                            <h3 className="font-serif text-lg sm:text-xl font-bold leading-snug text-[#111111] dark:text-[#F3F2ED] mb-2">
-                              <Link
-                                href={articleHref}
-                                className="hover:text-[#C81E1E] dark:hover:text-[#F2A64A] transition-colors"
-                              >
-                                {item.title}
-                              </Link>
-                            </h3>
+                            {/* Headline, Summary & Verified Article Photograph */}
+                            <div className="flex flex-col sm:flex-row gap-3.5 sm:gap-4 items-start mb-3.5">
+                              {item.image_url && !isLowValueImageUrl(item.image_url) && (
+                                <Link
+                                  href={articleHref}
+                                  className="w-full sm:w-40 sm:h-28 shrink-0 block rounded overflow-hidden border border-[#E5E7EB] dark:border-[#1E2E3B] bg-[#F8F8F7] dark:bg-[#080E15]"
+                                >
+                                  <EditorialImage
+                                    src={item.image_url}
+                                    alt={item.title}
+                                    variant="thumbnail"
+                                    aspectClass="aspect-[16/10] sm:aspect-auto sm:h-full"
+                                    fallbackKicker={profile.name}
+                                    fallbackRegion={item.category || "DISPATCH"}
+                                  />
+                                </Link>
+                              )}
 
-                            {/* Summary */}
-                            {item.summary && (
-                              <p className="text-[13.5px] text-[#525252] dark:text-[#AAB6C0] leading-relaxed mb-3.5">
-                                {item.summary}
-                              </p>
-                            )}
+                              <div className="min-w-0 flex-1">
+                                <h3 className="font-serif text-lg sm:text-xl font-bold leading-snug text-[#111111] dark:text-[#F3F2ED] mb-2">
+                                  <Link
+                                    href={articleHref}
+                                    className="hover:text-[#C81E1E] dark:hover:text-[#F2A64A] transition-colors"
+                                  >
+                                    {item.title}
+                                  </Link>
+                                </h3>
+
+                                {item.summary && !isDuplicateHeadlineText(item.title, item.summary) && (
+                                  <p className="text-[13.5px] text-[#525252] dark:text-[#AAB6C0] leading-relaxed">
+                                    {item.summary}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
 
                             {/* Footer */}
                             <div className="pt-3 border-t border-[#E5E7EB]/70 dark:border-[#1E2E3B] flex flex-wrap items-center justify-between gap-2">

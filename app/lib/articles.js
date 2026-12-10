@@ -281,3 +281,41 @@ export function getSafeExternalUrl(rawUrl) {
   }
   return null;
 }
+
+function normalizeHeadlineCompare(value = "") {
+  return String(value || "")
+    .toLowerCase()
+    .replace(/['’"`“”]/g, "")
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function isDuplicateHeadlineText(title = "", candidate = "") {
+  const normTitle = normalizeHeadlineCompare(title);
+  const normCand = normalizeHeadlineCompare(candidate);
+  if (!normCand) return true;
+  if (!normTitle) return false;
+  if (normCand === normTitle) return true;
+  if (normCand.startsWith(normTitle) && normCand.length <= normTitle.length + 42) {
+    return true;
+  }
+  if (normTitle.startsWith(normCand) && normTitle.length <= normCand.length + 20) {
+    return true;
+  }
+  const titleWords = normTitle.split(" ").filter((w) => w.length >= 3);
+  const candWords = normCand.split(" ").filter((w) => w.length >= 3);
+  if (titleWords.length >= 4 && candWords.length >= 4) {
+    const titleSet = new Set(titleWords);
+    let overlap = 0;
+    for (const w of candWords) {
+      if (titleSet.has(w)) overlap++;
+    }
+    const extraWords = candWords.length - overlap;
+    if (overlap / candWords.length >= 0.8 && extraWords <= 4) {
+      return true;
+    }
+  }
+  return false;
+}
+

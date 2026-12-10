@@ -3,7 +3,8 @@ import { getArticleCountries, getCountryProfile } from "./countries.js";
 import {
   generateArticleSlug,
   extractOrganizationsFromArticle,
-  getSafeExternalUrl
+  getSafeExternalUrl,
+  isDuplicateHeadlineText
 } from "./articles.js";
 
 const REPORT_CACHE_TTL_MS = 30 * 60 * 1000;
@@ -172,23 +173,73 @@ export function buildBaselineArticleDossier(article, corroboratingArticles = [])
   const profiles = countries.map((c) => getCountryProfile(c)).filter(Boolean);
   const organizations = extractOrganizationsFromArticle(article);
   const sources = buildArticleSources(article, corroboratingArticles);
+  const pageMeta = article?._pageMeta || null;
 
-  const takeaways = Array.isArray(article.takeaways) && article.takeaways.length > 0
-    ? article.takeaways
-    : [
-        article.summary || article.title,
-        countries.length > 0
-          ? `Key nations involved: ${countries.join(", ")}.`
-          : `Strategic region: ${article.region || article.theater || "Global"}.`,
-        `Categorized under ${article.category || "Geopolitics"} in the ${
-          article.region || article.theater || "Global"
-        } theater.`
-      ];
+  const rawSummary = String(article?.summary || "").trim();
+  const cleanSummary =
+    rawSummary && !isDuplicateHeadlineText(article?.title || "", rawSummary) ? rawSummary : "";
+  const cleanMetaDesc =
+    pageMeta?.description && !isDuplicateHeadlineText(article?.title || "", pageMeta.description)
+      ? String(pageMeta.description).trim()
+      : "";
+  const leadParagraphs = Array.isArray(pageMeta?.leadParagraphs)
+    ? pageMeta.leadParagraphs
+        .map((p) => String(p || "").trim())
+        .filter((p) => p.length >= 45 && !isDuplicateHeadlineText(article?.title || "", p))
+    : [];
+
+  const primarySummary = cleanMetaDesc || cleanSummary || leadParagraphs[0] || "";
+  const regionLabel = article.region || article.theater || "Global";
+  const categoryLabel = (article.category || "Geopolitics").toLowerCase();
+  const countryListLabel =
+    profiles.length > 0
+      ? profiles.map((p) => p.name).join(" and ")
+      : article.region || article.theater || "the international system";
+
+  const honestIntro =
+    primarySummary ||
+    `Verified ${categoryLabel} dispatch reported by ${
+      article.source_name || "an international publisher"
+    } concerning ${countryListLabel} in the ${regionLabel} theater. Full publisher text was restricted at source; refer to the verified reference link below for the complete original report.`;
+
+  const whatHappenedParagraphs = [];
+  const seenPara = new Set();
+  const addPara = (text) => {
+    const t = String(text || "").trim();
+    if (!t || t.length < 35) return;
+    if (isDuplicateHeadlineText(article?.title || "", t)) return;
+    if (isDuplicateHeadlineText(honestIntro, t)) return;
+    const key = t.toLowerCase().slice(0, 70);
+    if (seenPara.has(key)) return;
+    seenPara.add(key);
+    whatHappenedParagraphs.push(t);
+  };
+
+  for (const p of leadParagraphs) addPara(p);
+  if (cleanSummary) addPara(cleanSummary);
+  for (const corr of (corroboratingArticles || []).slice(0, 2)) {
+    if (corr.summary && !isDuplicateHeadlineText(corr.title || "", corr.summary)) {
+      addPara(`${corr.source_name || "Corroborating wire"}: ${corr.summary}`);
+    }
+  }
+
+  const takeaways =
+    Array.isArray(article.takeaways) && article.takeaways.length > 0
+      ? article.takeaways.filter((t) => !isDuplicateHeadlineText(article?.title || "", t))
+      : [
+          ...(primarySummary ? [primarySummary] : []),
+          countries.length > 0
+            ? `Key nations involved: ${countries.join(", ")}.`
+            : `Strategic region: ${regionLabel}.`,
+          `Categorized under ${article.category || "Geopolitics"} in the ${regionLabel} theater (${
+            article.source_name || "International Wire"
+          }).`
+        ];
 
   const timeline = [
     {
       stage: "Latest Reported Development",
-      detail: article.summary || article.title
+      detail: primarySummary || `${article.source_name || "International Wire"} published this ${categoryLabel} dispatch.`
     },
     ...(corroboratingArticles || []).slice(0, 2).map((corr, idx) => ({
       stage: `Related Development ${idx + 1}`,
@@ -200,12 +251,6 @@ export function buildBaselineArticleDossier(article, corroboratingArticles = [])
     .slice(0, 2)
     .map((p) => `${p.name}: ${p.overview}`);
 
-  const countryListLabel =
-    profiles.length > 0
-      ? profiles.map((p) => p.name).join(" and ")
-      : article.region || article.theater || "the international system";
-  const regionLabel = article.region || article.theater || "Global";
-  const categoryLabel = (article.category || "Geopolitics").toLowerCase();
   const combinedDomains = Array.from(
     new Set(profiles.flatMap((p) => p.strategicDomains || []))
   ).slice(0, 4);
@@ -217,16 +262,12 @@ export function buildBaselineArticleDossier(article, corroboratingArticles = [])
   return {
     mode: "verified-wire",
     subheadline:
-      article.summary ||
-      `Verified ${article.category || "Geopolitics"} dispatch from the ${regionLabel} desk.`,
-    introduction: article.summary || article.title,
-    whatHappened: [
-      article.summary || article.title,
-      ...(corroboratingArticles || [])
-        .slice(0, 2)
-        .map((c) => (c.summary && c.summary !== article.summary ? c.summary : null))
-        .filter(Boolean)
-    ],
+      primarySummary ||
+      `Verified ${article.category || "Geopolitics"} dispatch from the ${regionLabel} desk (${
+        article.source_name || "International Wire"
+      }).`,
+    introduction: honestIntro,
+    whatHappened: whatHappenedParagraphs,
     backgroundContext:
       strategicContextParts.length > 0
         ? strategicContextParts.join(" ")

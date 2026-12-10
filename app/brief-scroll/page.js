@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ExternalLink, ShieldAlert, Globe2, Eye, Layers, FileText } from "lucide-react";
 import {
   fetchLatestArticles,
   getSupabaseClient,
@@ -10,9 +11,14 @@ import {
   runNewsIngestion,
   getIngestionStatus
 } from "../lib/newsIngestion";
-import { getArticleCountries, normalizeCountryName, getCountrySlug } from "../lib/countries";
+import { normalizeCountryName, getCountrySlug } from "../lib/countries";
 import { generateArticleSlug, estimateReadingMinutes } from "../lib/articles";
-import { scheduleBackgroundImageEnrichment } from "../lib/imageQuality";
+import {
+  applyCachedMetadataImages,
+  enrichArticlesWithMetadataImages,
+  scheduleBackgroundImageEnrichment
+} from "../lib/imageQuality";
+import { buildStructuredBrief } from "../lib/briefIntelligence";
 import EditorialImage from "../components/EditorialImage";
 
 export const dynamic = "force-dynamic";
@@ -41,175 +47,419 @@ export default async function BriefScroll({ searchParams }) {
     ? normalizeCountryName(String(resolvedParams.country))
     : null;
 
-  let articles = await fetchLatestArticles({ limit: 40, country: activeCountry });
+  let allPool = await fetchLatestArticles({ limit: 120 });
   const status = getIngestionStatus();
 
-  if (articles.length === 0 && !activeCountry) {
+  if (allPool.length === 0) {
     if (status.isRunning) {
       await waitForInitialIngestion();
     } else if (!status.lastRunAt) {
       await runNewsIngestion({ trigger: "brief-scroll-cold-boot" });
     }
-    articles = await fetchLatestArticles({ limit: 40, country: activeCountry });
+    allPool = await fetchLatestArticles({ limit: 120 });
   }
 
-  // Apply cached OG images immediately (0ms) and backfill any uncached direct-publisher images in background
-  if (articles.some((a) => !a.image_url)) {
+  let articles = activeCountry
+    ? await fetchLatestArticles({ limit: 30, country: activeCountry })
+    : allPool.slice(0, 25);
+
+  // 1. Synchronously apply any cached metadata/images (0ms)
+  applyCachedMetadataImages(articles);
+
+  // 2. Enrich top 8 Brief dispatches with verified publisher page metadata (lead paragraphs + genuine og:image)
+  //    cached for 6 hours so warm requests stay near-instant while Briefs carry real article substance.
+  const topTargets = articles.slice(0, 8);
+  const needsLiveMeta = topTargets.some((a) => !a._pageMeta);
+  if (needsLiveMeta) {
+    const updatedImgs = await enrichArticlesWithMetadataImages(topTargets, {
+      maxToEnrich: 8,
+      concurrency: 6,
+      timeoutMs: 2400,
+      enrichText: true
+    });
+    if (updatedImgs.length > 0) {
+      updateArticleImageUrls(getSupabaseClient({ serviceRole: true }), updatedImgs).catch(() => {});
+    }
+  }
+
+  // 3. Continue backfilling remaining Brief cards non-blocking in the background
+  if (articles.slice(8).some((a) => !a.image_url)) {
     scheduleBackgroundImageEnrichment(
-      articles,
+      articles.slice(8),
       (updated) => updateArticleImageUrls(getSupabaseClient({ serviceRole: true }), updated),
-      { maxToEnrich: 16, concurrency: 6, timeoutMs: 3000 }
+      { maxToEnrich: 12, concurrency: 6, timeoutMs: 2800 }
     );
   }
 
   const waHost = ["https://api", "whatsapp", "com/send?text="].join(".");
 
   return (
-    <div className="h-[100dvh] w-full overflow-y-scroll snap-y snap-mandatory bg-[#080E15] text-[#F3F2ED]">
-      <div className="sticky top-0 z-50 max-w-md mx-auto px-4 py-2.5 bg-[#080E15]/95 backdrop-blur-md border-b border-[#1E2E3B] flex items-center justify-between gap-2">
-        <Link
-          href={activeCountry ? `/?country=${encodeURIComponent(activeCountry)}` : "/"}
-          className="bg-[#101923] text-[#F3F2ED] font-mono text-[11px] font-bold px-3 py-1.5 rounded-md border border-[#1E2E3B] hover:border-[#E99A38] transition-colors shrink-0"
-        >
-          ← PORTAL
-        </Link>
-
-        <div className="flex items-center gap-1.5 min-w-0">
-          {activeCountry && (
-            <>
-              <Link
-                href={`/country/${getCountrySlug(activeCountry)}`}
-                className="bg-[#12313A] text-[#F3F2ED] font-mono text-[10px] font-bold px-2.5 py-1 rounded-md border border-[#247C83]/50 hover:border-[#E99A38] shrink-0"
-              >
-                HUB ↗
-              </Link>
-              <Link
-                href="/brief-scroll"
-                className="bg-[#E99A38] text-[#080E15] font-mono text-[10px] font-bold px-2.5 py-1 rounded-md truncate"
-              >
-                {activeCountry.toUpperCase()} ✕
-              </Link>
-            </>
-          )}
-          <span className="inline-flex items-center gap-1.5 bg-[#101923] text-[#E99A38] font-mono text-[10px] font-bold px-2.5 py-1 rounded-md border border-[#E99A38]/40 shrink-0 tracking-wider">
-            <span>GEOPOLITIC.IN · BRIEF</span>
-          </span>
-        </div>
-      </div>
-
-      {articles.length === 0 ? (
-        <section className="h-[calc(100dvh-52px)] w-full flex flex-col items-center justify-center max-w-md mx-auto bg-[#101923] text-[#F3F2ED] border-x border-[#1E2E3B] px-6 text-center">
-          <p className="font-mono text-xs text-[#AAB6C0] mb-4">
-            {activeCountry
-              ? `No live briefs currently matched ${activeCountry}.`
-              : "Syncing live international news feeds..."}
-          </p>
+    <div className="min-h-screen w-full bg-[#080E15] text-[#F3F2ED]">
+      {/* STICKY TOP BAR — PRESERVED EXACT BRANDING & CONTROLS */}
+      <header className="sticky top-0 z-50 w-full bg-[#080E15]/95 backdrop-blur-md border-b border-[#1E2E3B]">
+        <div className="max-w-3xl mx-auto px-4 py-2.5 flex items-center justify-between gap-2">
           <Link
-            href="/brief-scroll"
-            className="bg-[#E99A38] hover:bg-[#F2A64A] text-[#080E15] font-mono text-xs font-bold px-4 py-2 rounded-md transition-colors"
+            href={activeCountry ? `/?country=${encodeURIComponent(activeCountry)}` : "/"}
+            className="bg-[#101923] text-[#F3F2ED] font-mono text-[11px] font-bold px-3 py-1.5 rounded-md border border-[#1E2E3B] hover:border-[#E99A38] transition-colors shrink-0"
           >
-            VIEW ALL COUNTRIES
+            ← PORTAL
           </Link>
-        </section>
-      ) : (
-        articles.map((item, idx) => {
-          const itemCountries = getArticleCountries(item);
-          const itemSlug = generateArticleSlug(item);
-          const itemHref = `/news/${itemSlug}`;
-          const pubTime = formatDate(item.published_at || item.created_at);
-          const readMins = estimateReadingMinutes([item.title, item.summary]);
 
-          return (
-            <section
-              key={item.id}
-              className="h-[calc(100dvh-52px)] w-full snap-start flex flex-col justify-between max-w-md mx-auto bg-[#101923] text-[#F3F2ED] border-x border-[#1E2E3B] overflow-hidden"
-            >
-              <Link
-                href={itemHref}
-                className={`${item.image_url ? "h-[38%]" : "h-[24%]"} w-full relative bg-[#080E15] block overflow-hidden shrink-0`}
-              >
-                <EditorialImage
-                  src={item.image_url}
-                  alt={item.title}
-                  variant="brief"
-                  aspectClass="h-full"
-                  priority={idx < 3}
-                  fallbackKicker="GEOPOLITIC.IN · BRIEF"
-                  fallbackRegion={item.primary_country || item.region || "GLOBAL"}
+          <div className="flex items-center gap-1.5 min-w-0">
+            {activeCountry && (
+              <>
+                <Link
+                  href={`/country/${getCountrySlug(activeCountry)}`}
+                  className="bg-[#12313A] text-[#F3F2ED] font-mono text-[10px] font-bold px-2.5 py-1 rounded-md border border-[#247C83]/50 hover:border-[#E99A38] shrink-0"
                 >
-                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#080E15]/85 to-transparent" />
-                  <div className="absolute bottom-3 left-4 flex flex-wrap items-center gap-1.5">
-                    <span className="bg-[#E99A38] text-[#080E15] font-mono text-[10px] font-bold px-2.5 py-1 rounded uppercase">
-                      {item.primary_country || item.region || item.theater || "GLOBAL"}
-                    </span>
-                    <span className="bg-[#080E15]/90 text-[#F3F2ED] border border-[#247C83]/50 font-mono text-[10px] font-bold px-2.5 py-1 rounded uppercase">
-                      {item.category || "GEOPOLITICS"}
-                    </span>
-                  </div>
-                  <span className="absolute bottom-3 right-4 bg-[#080E15]/85 text-[#AAB6C0] border border-[#1E2E3B] font-mono text-[10px] font-bold px-2 py-0.5 rounded tabular-nums">
-                    {idx + 1} / {articles.length}
-                  </span>
-                </EditorialImage>
-              </Link>
+                  HUB ↗
+                </Link>
+                <Link
+                  href="/brief-scroll"
+                  className="bg-[#E99A38] text-[#080E15] font-mono text-[10px] font-bold px-2.5 py-1 rounded-md truncate"
+                >
+                  {activeCountry.toUpperCase()} ✕
+                </Link>
+              </>
+            )}
+            <span className="inline-flex items-center gap-1.5 bg-[#101923] text-[#E99A38] font-mono text-[10px] font-bold px-2.5 py-1 rounded-md border border-[#E99A38]/40 shrink-0 tracking-wider">
+              <span>GEOPOLITIC.IN · BRIEF</span>
+            </span>
+          </div>
+        </div>
+      </header>
 
-              <div className="p-5 flex-1 flex flex-col justify-between bg-[#101923]">
-                <div>
-                  <div className="flex items-center justify-between gap-2 font-mono text-[10px] mb-2.5">
-                    <span className="text-[#E99A38] font-bold uppercase truncate">
-                      ■ GEOPOLITIC.IN DESK · {readMins}M READ
-                    </span>
-                    {pubTime && (
-                      <span className="text-[#247C83] shrink-0 tabular-nums">{pubTime}</span>
-                    )}
-                  </div>
+      <main className="max-w-3xl mx-auto px-3 sm:px-4 py-5 sm:py-6">
+        {articles.length === 0 ? (
+          <section className="rounded-lg bg-[#101923] text-[#F3F2ED] border border-[#1E2E3B] px-6 py-16 text-center">
+            <p className="font-mono text-xs text-[#AAB6C0] mb-4">
+              {activeCountry
+                ? `No live briefs currently matched ${activeCountry}.`
+                : "Syncing live international news feeds..."}
+            </p>
+            <Link
+              href="/brief-scroll"
+              className="inline-block bg-[#E99A38] hover:bg-[#F2A64A] text-[#080E15] font-mono text-xs font-bold px-4 py-2 rounded-md transition-colors"
+            >
+              VIEW ALL COUNTRIES
+            </Link>
+          </section>
+        ) : (
+          <div className="space-y-6">
+            {articles.map((item, idx) => {
+              const brief = buildStructuredBrief(item, allPool, item._pageMeta || null);
+              const itemSlug = generateArticleSlug(item);
+              const itemHref = `/news/${itemSlug}`;
+              const pubTime = formatDate(item.published_at || item.created_at);
+              const readMins = estimateReadingMinutes([
+                brief.headline,
+                brief.executiveSummary,
+                ...brief.whatHappened,
+                brief.whyItMatters,
+                ...brief.keyDevelopments
+              ]);
 
-                  <h2 className="font-serif text-xl sm:text-2xl font-bold leading-snug text-[#F3F2ED] mb-3">
-                    <Link href={itemHref} className="hover:text-[#F2A64A] transition-colors">
-                      {item.title}
-                    </Link>
-                  </h2>
-
-                  <p className="text-[#AAB6C0] text-sm leading-relaxed mb-3.5">{item.summary}</p>
-
-                  {itemCountries.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 mt-2">
-                      {itemCountries.map((country) => (
-                        <Link
-                          key={country}
-                          href={`/brief-scroll?country=${encodeURIComponent(country)}`}
-                          className="font-mono text-[10px] font-semibold px-2.5 py-1 rounded bg-[#12313A] hover:border-[#E99A38] hover:text-[#F2A64A] border border-[#247C83]/45 text-[#F3F2ED] transition-colors"
-                        >
-                          {country}
-                        </Link>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                <div className="pt-3.5 border-t border-[#1E2E3B] flex items-center justify-between gap-2 font-mono text-[11px]">
+              return (
+                <article
+                  key={item.id}
+                  className="w-full rounded-lg bg-[#101923] text-[#F3F2ED] border border-[#1E2E3B] overflow-hidden shadow-sm"
+                >
+                  {/* HERO PHOTOGRAPH — STRICTLY VERIFIED FOR THIS ARTICLE ONLY */}
                   <Link
                     href={itemHref}
-                    className="text-[#E99A38] hover:text-[#F2A64A] font-bold hover:underline truncate"
+                    className={`w-full relative bg-[#080E15] block overflow-hidden ${
+                      brief.heroImage ? "aspect-[16/9] max-h-[380px]" : "h-36 sm:h-40"
+                    }`}
                   >
-                    Read Full Report →
+                    <EditorialImage
+                      src={brief.heroImage}
+                      alt={brief.headline}
+                      variant="brief"
+                      aspectClass="h-full"
+                      priority={idx < 2}
+                      fallbackKicker="GEOPOLITIC.IN · INTELLIGENCE BRIEF"
+                      fallbackRegion={item.primary_country || item.region || "GLOBAL"}
+                    >
+                      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#080E15]/90 to-transparent" />
+                      <div className="absolute bottom-3 left-4 flex flex-wrap items-center gap-1.5">
+                        <span className="bg-[#E99A38] text-[#080E15] font-mono text-[10px] font-bold px-2.5 py-0.5 rounded uppercase">
+                          {item.primary_country || item.region || item.theater || "GLOBAL"}
+                        </span>
+                        <span className="bg-[#080E15]/90 text-[#F3F2ED] border border-[#247C83]/50 font-mono text-[10px] font-bold px-2.5 py-0.5 rounded uppercase">
+                          {item.category || "GEOPOLITICS"}
+                        </span>
+                      </div>
+                      <span className="absolute bottom-3 right-4 bg-[#080E15]/85 text-[#AAB6C0] border border-[#1E2E3B] font-mono text-[10px] font-bold px-2 py-0.5 rounded tabular-nums">
+                        {idx + 1} / {articles.length}
+                      </span>
+                    </EditorialImage>
                   </Link>
 
-                  <a
-                    href={`${waHost}${encodeURIComponent(
-                      `${item.title} — Read on GEOPOLITIC.IN: https://geopolitic.in${itemHref}`
-                    )}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="shrink-0 bg-[#12313A] hover:bg-[#E99A38] hover:text-[#080E15] text-[#F3F2ED] border border-[#247C83]/50 font-bold px-3.5 py-1.5 rounded-md transition-colors"
-                  >
-                    Share ↗
-                  </a>
-                </div>
-              </div>
-            </section>
-          );
-        })
-      )}
+                  {/* STRUCTURED INTELLIGENCE BODY — NATURAL HEIGHT, ZERO EMPTY GAPS */}
+                  <div className="p-5 sm:p-6 space-y-5">
+                    {/* DESK METADATA BAR */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px]">
+                      <span className="text-[#E99A38] font-bold uppercase tracking-wider">
+                        ■ GEOPOLITIC.IN BRIEF · {readMins}M READ
+                      </span>
+                      <div className="flex items-center gap-2 text-[#247C83] tabular-nums">
+                        {item.source_name && (
+                          <span className="text-[#AAB6C0] font-semibold">{item.source_name}</span>
+                        )}
+                        {pubTime && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span>{pubTime}</span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* 1. ORIGINAL HEADLINE */}
+                    <h2 className="font-serif text-2xl sm:text-[26px] font-bold leading-snug text-[#F3F2ED]">
+                      <Link href={itemHref} className="hover:text-[#F2A64A] transition-colors">
+                        {brief.headline}
+                      </Link>
+                    </h2>
+
+                    {/* 2. EXECUTIVE SUMMARY (2-3 MEANINGFUL SENTENCES, NEVER DUPLICATING HEADLINE) */}
+                    {brief.executiveSummary && (
+                      <div className="p-3.5 sm:p-4 rounded-md bg-[#080E15]/75 border-l-2 border-[#E99A38]">
+                        <p className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#E99A38] mb-1.5">
+                          Executive Summary
+                        </p>
+                        <p className="text-[14.5px] leading-relaxed text-[#F3F2ED]/95">
+                          {brief.executiveSummary}
+                        </p>
+                      </div>
+                    )}
+
+                    {/* 3. WHAT HAPPENED (REPORTED FACTS) */}
+                    {(brief.whatHappened.length > 0 || brief.contentLimitation) && (
+                      <section className="space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <h3 className="font-mono text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#F3F2ED] flex items-center gap-1.5">
+                            <FileText size={12} className="text-[#E99A38]" aria-hidden="true" />
+                            <span>What Happened</span>
+                          </h3>
+                          <span className="font-mono text-[9.5px] uppercase tracking-wider text-[#247C83]">
+                            Reported Facts
+                          </span>
+                        </div>
+
+                        {brief.whatHappened.map((para, pIdx) => (
+                          <p
+                            key={pIdx}
+                            className="text-[14px] leading-relaxed text-[#AAB6C0]"
+                          >
+                            {para}
+                          </p>
+                        ))}
+
+                        {brief.contentLimitation && (
+                          <p className="text-[12px] leading-relaxed text-[#AAB6C0]/85 bg-[#080E15]/60 border border-[#1E2E3B] rounded px-3 py-2 flex items-start gap-2">
+                            <ShieldAlert size={13} className="text-[#247C83] shrink-0 mt-0.5" aria-hidden="true" />
+                            <span>{brief.contentLimitation}</span>
+                          </p>
+                        )}
+                      </section>
+                    )}
+
+                    {/* 4. WHY IT MATTERS (GEOPOLITICAL ANALYSIS) */}
+                    {brief.whyItMatters && (
+                      <section className="pt-4 border-t border-[#1E2E3B] space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <h3 className="font-mono text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#E99A38] flex items-center gap-1.5">
+                            <Layers size={12} aria-hidden="true" />
+                            <span>Why It Matters</span>
+                          </h3>
+                          <span className="font-mono text-[9.5px] uppercase tracking-wider text-[#247C83]">
+                            Geopolitical Analysis
+                          </span>
+                        </div>
+                        <p className="text-[14px] leading-relaxed text-[#AAB6C0]">
+                          {brief.whyItMatters}
+                        </p>
+                      </section>
+                    )}
+
+                    {/* 5. KEY DEVELOPMENTS (VERIFIED DETAILS) */}
+                    {brief.keyDevelopments.length > 0 && (
+                      <section className="pt-4 border-t border-[#1E2E3B] space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <h3 className="font-mono text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#F3F2ED]">
+                            Key Developments
+                          </h3>
+                          <span className="font-mono text-[9.5px] uppercase tracking-wider text-[#247C83]">
+                            Verified Details
+                          </span>
+                        </div>
+                        <ul className="space-y-1.5 text-[13.5px] leading-relaxed text-[#AAB6C0]">
+                          {brief.keyDevelopments.map((point, kIdx) => (
+                            <li key={kIdx} className="flex items-start gap-2">
+                              <span className="font-mono text-[11px] font-bold text-[#E99A38] shrink-0 mt-0.5 tabular-nums">
+                                0{kIdx + 1}.
+                              </span>
+                              <span>{point}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
+                    )}
+
+                    {/* 6. COUNTRIES & STAKEHOLDERS INVOLVED */}
+                    {(brief.countries.length > 0 || brief.organizations.length > 0) && (
+                      <section className="pt-4 border-t border-[#1E2E3B] space-y-2.5">
+                        <h3 className="font-mono text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#F3F2ED] flex items-center gap-1.5">
+                          <Globe2 size={12} className="text-[#247C83]" aria-hidden="true" />
+                          <span>Countries &amp; Stakeholders Involved</span>
+                        </h3>
+
+                        {brief.countries.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {brief.countries.map((c) => (
+                              <Link
+                                key={c.name}
+                                href={`/brief-scroll?country=${encodeURIComponent(c.name)}`}
+                                className="font-mono text-[10.5px] font-semibold px-2.5 py-1 rounded bg-[#12313A] hover:border-[#E99A38] hover:text-[#F2A64A] border border-[#247C83]/45 text-[#F3F2ED] transition-colors inline-flex items-center gap-1.5"
+                              >
+                                <span>{c.flag}</span>
+                                <span>{c.name}</span>
+                              </Link>
+                            ))}
+                          </div>
+                        )}
+
+                        {brief.organizations.length > 0 && (
+                          <p className="text-[12.5px] text-[#AAB6C0] leading-relaxed">
+                            <span className="font-mono text-[10px] uppercase tracking-wider text-[#247C83] mr-2">
+                              Institutions:
+                            </span>
+                            {brief.organizations.join(" · ")}
+                          </p>
+                        )}
+                      </section>
+                    )}
+
+                    {/* 7. ECONOMIC, DIPLOMATIC OR SECURITY IMPLICATIONS (WHERE RELEVANT) */}
+                    {brief.implications.length > 0 && (
+                      <section className="pt-4 border-t border-[#1E2E3B] space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <h3 className="font-mono text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#F3F2ED]">
+                            Strategic Implications
+                          </h3>
+                          <span className="font-mono text-[9.5px] uppercase tracking-wider text-[#247C83]">
+                            Analytical Assessment
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          {brief.implications.map((imp) => (
+                            <div
+                              key={imp.domain}
+                              className="p-3 rounded-md bg-[#080E15]/65 border border-[#1E2E3B]"
+                            >
+                              <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#E99A38] mb-1">
+                                {imp.domain}
+                              </p>
+                              <p className="text-[12.5px] leading-relaxed text-[#AAB6C0]">
+                                {imp.detail}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      </section>
+                    )}
+
+                    {/* 8. WHAT TO WATCH NEXT (OUTLOOK & UNCERTAINTIES) */}
+                    {brief.whatToWatch.length > 0 && (
+                      <section className="pt-4 border-t border-[#1E2E3B] space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <h3 className="font-mono text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#F3F2ED] flex items-center gap-1.5">
+                            <Eye size={12} className="text-[#E99A38]" aria-hidden="true" />
+                            <span>What to Watch Next</span>
+                          </h3>
+                          <span className="font-mono text-[9.5px] uppercase tracking-wider text-[#247C83]">
+                            Outlook &amp; Uncertainties
+                          </span>
+                        </div>
+                        <ul className="space-y-1.5 text-[13px] leading-relaxed text-[#AAB6C0]">
+                          {brief.whatToWatch.map((itemText, wIdx) => (
+                            <li key={wIdx} className="flex items-start gap-2">
+                              <span className="font-mono text-xs text-[#E99A38] mt-0.5">—</span>
+                              <span>{itemText}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
+                    )}
+
+                    {/* 9. ORIGINAL NEWS SOURCES & ARTICLE LINKS */}
+                    {brief.sources.length > 0 && (
+                      <section className="pt-4 border-t border-[#1E2E3B] space-y-2">
+                        <h3 className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#247C83]">
+                          Original Sources &amp; References
+                        </h3>
+                        <ul className="space-y-1.5 text-xs">
+                          {brief.sources.map((src, sIdx) => (
+                            <li
+                              key={sIdx}
+                              className="flex flex-wrap items-center justify-between gap-2 py-1"
+                            >
+                              <div className="min-w-0 flex items-center gap-2">
+                                <span className="font-mono text-[10px] text-[#247C83] shrink-0">
+                                  [{sIdx + 1}]
+                                </span>
+                                <span className="font-medium text-[#F3F2ED] truncate">
+                                  {src.publisher}
+                                </span>
+                                <span className="font-mono text-[10px] text-[#AAB6C0]/80 hidden sm:inline">
+                                  · {src.role}
+                                </span>
+                              </div>
+                              {src.url && (
+                                <a
+                                  href={src.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 font-mono text-[11px] text-[#E99A38] hover:text-[#F2A64A] hover:underline shrink-0"
+                                >
+                                  <span>Original Article</span>
+                                  <ExternalLink size={11} aria-hidden="true" />
+                                </a>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
+                    )}
+
+                    {/* COMPACT ACTION BAR */}
+                    <div className="pt-4 border-t border-[#1E2E3B] flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
+                      <Link
+                        href={itemHref}
+                        className="text-[#E99A38] hover:text-[#F2A64A] font-bold hover:underline"
+                      >
+                        Read Full Report →
+                      </Link>
+
+                      <a
+                        href={`${waHost}${encodeURIComponent(
+                          `${brief.headline} — Read on GEOPOLITIC.IN: https://geopolitic.in${itemHref}`
+                        )}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="shrink-0 bg-[#12313A] hover:bg-[#E99A38] hover:text-[#080E15] text-[#F3F2ED] border border-[#247C83]/50 font-bold px-3.5 py-1.5 rounded-md transition-colors"
+                      >
+                        Share ↗
+                      </a>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </main>
     </div>
   );
 }

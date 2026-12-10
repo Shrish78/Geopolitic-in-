@@ -11,6 +11,7 @@ import {
   findCorroboratingArticles
 } from "../../lib/articles.js";
 import { generateArticleEditorialReport } from "../../lib/articleReport.js";
+import { fetchArticleMetadataFromPage, canEnrichArticleUrl } from "../../lib/imageQuality.js";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -48,6 +49,14 @@ export async function GET(req) {
         { error: "Article not found." },
         { status: 404, headers: { "Cache-Control": "no-store" } }
       );
+    }
+
+    const pageUrl = article.source_url || article.canonical_url;
+    if (canEnrichArticleUrl(pageUrl)) {
+      const pageMeta = await fetchArticleMetadataFromPage(pageUrl, { timeoutMs: 2200 });
+      if (pageMeta) {
+        article._pageMeta = pageMeta;
+      }
     }
 
     const corroborating = findCorroboratingArticles(article, allArticles, 4);

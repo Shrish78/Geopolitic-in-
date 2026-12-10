@@ -5,7 +5,8 @@ import {
   normalizeImageUrl,
   upgradePublisherImageUrl,
   buildResponsiveSrcSet,
-  isLowValueImageUrl
+  isLowValueImageUrl,
+  resolveRenderableImageUrl
 } from "../lib/imageQuality";
 
 const VARIANT_CONFIG = {
@@ -89,10 +90,13 @@ export default function EditorialImage({
       return { originalUrl: null, upgradedUrl: null, srcSet: undefined };
     }
     const upgraded = upgradePublisherImageUrl(clean, cfg.targetWidth) || clean;
-    const computedSrcSet = buildResponsiveSrcSet(clean);
+    const renderOriginal = resolveRenderableImageUrl(clean);
+    const renderUpgraded = resolveRenderableImageUrl(upgraded);
+    const isProxied = renderUpgraded?.startsWith("/api/image-proxy");
+    const computedSrcSet = isProxied ? undefined : buildResponsiveSrcSet(clean);
     return {
-      originalUrl: clean,
-      upgradedUrl: upgraded,
+      originalUrl: renderOriginal,
+      upgradedUrl: renderUpgraded,
       srcSet: computedSrcSet
     };
   }, [src, cfg.targetWidth]);

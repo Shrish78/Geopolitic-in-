@@ -22,11 +22,18 @@ const LOW_VALUE_IMAGE_PATTERNS = [
   /\.ico(\?|$)/i,
   /\/theme\/images\/og[-_]?image/i,
   /thehindu\.com\/theme\//i,
-  /default[-_]?(og|share|social|thumb|image)/i,
+  /default[-_]?(og|share|social|thumb|image|article|news|photo)/i,
   /(og|social|share)[-_]?default/i,
   /(site|brand|publisher|fallback)[-_]?(logo|image|og)/i,
   /placeholder\.(png|jpe?g|webp|svg|gif)(\?|$)/i,
-  /news\.google\.com\/api\/attachments/i
+  /news\.google\.com\/api\/attachments/i,
+  /\/api\/og(\?|$|\/)/i,
+  // Reject forwarded WhatsApp images, screenshots, scanned press releases, and text cards
+  /whatsapp[\s%20_+-]*image/i,
+  /screen[\s%20_+-]*(shot|grab|capture)/i,
+  /screenshot[_-]?\d/i,
+  /(press[\s%20_+-]*release|official[\s%20_+-]*order|scanned[\s%20_+-]*(doc|document|page|letter|notice)|pdf[\s%20_+-]*page|memo[\s%20_+-]*scan|gazette[\s%20_+-]*notice|traffic[\s%20_+-]*advisory[\s%20_+-]*notice)/i,
+  /(quote|text|title|headline|social|promo)[\s%20_+-]*(card|banner|poster|template)/i
 ];
 
 const SIGNED_QUERY_KEYS = [
@@ -48,7 +55,13 @@ export function isLowValueImageUrl(url) {
   const trimmed = url.trim();
   if (!trimmed || trimmed.length < 12) return true;
   if (trimmed.startsWith("data:")) return true;
-  return LOW_VALUE_IMAGE_PATTERNS.some((re) => re.test(trimmed));
+  let decoded = trimmed;
+  try {
+    decoded = decodeURIComponent(trimmed);
+  } catch {
+    decoded = trimmed;
+  }
+  return LOW_VALUE_IMAGE_PATTERNS.some((re) => re.test(trimmed) || re.test(decoded));
 }
 
 export function normalizeImageUrl(rawUrl) {
@@ -199,7 +212,31 @@ export function upgradePublisherImageUrl(rawUrl, targetWidth = 1200) {
       return u.toString();
     }
 
-    // 13. Dawn / Arab News / generic unsigned WordPress thumbnail suffix (-300x169.jpg)
+    // 13. NDTV (c.ndtvimg.com ?downsize=240:180 -> remove tiny downsize or upgrade)
+    if (host.includes("ndtvimg.com")) {
+      if (u.searchParams.has("downsize")) {
+        u.searchParams.set("downsize", `${Math.min(w, 1200)}:*`);
+      }
+      return u.toString();
+    }
+
+    // 14. Times of India (static.toiimg.com ?width=400 / /thumb/width-400,height-225/)
+    if (host.includes("toiimg.com")) {
+      u.pathname = u.pathname.replace(/width-\d+,height-\d+/i, `width-${w},height-${h16x9}`);
+      if (u.searchParams.has("width")) {
+        u.searchParams.set("width", String(w));
+      }
+      return u.toString();
+    }
+
+    // 15. Hindustan Times (www.hindustantimes.com / images.hindustantimes.com)
+    // HT CDN serves /1600x900/ reliably while /550x309/ returns 404 on many paths.
+    if (host.includes("hindustantimes.com")) {
+      u.pathname = u.pathname.replace(/\/\d{3,4}x\d{3,4}\//, "/1600x900/");
+      return u.toString();
+    }
+
+    // 16. Dawn / Arab News / generic unsigned WordPress thumbnail suffix (-300x169.jpg)
     if (/-\d{2,3}x\d{2,3}\.(jpe?g|png|webp)$/i.test(u.pathname)) {
       u.pathname = u.pathname.replace(/-\d{2,3}x\d{2,3}(\.(?:jpe?g|png|webp))$/i, "$1");
       return u.toString();
@@ -209,6 +246,27 @@ export function upgradePublisherImageUrl(rawUrl, targetWidth = 1200) {
   } catch {
     return normalized;
   }
+}
+
+const REFERER_PROXY_HOSTS = new Set(["c.ndtvimg.com", "i.ndtvimg.com", "images.euronews.com"]);
+
+/**
+ * Wraps known Referer-gated publisher image CDNs (e.g., NDTV) through our
+ * allowlisted same-origin image proxy so browsers receive HTTP 200 images
+ * instead of 403 hotlink blocks. All other CDNs load directly.
+ */
+export function resolveRenderableImageUrl(rawUrl) {
+  const clean = normalizeImageUrl(rawUrl);
+  if (!clean) return null;
+  try {
+    const u = new URL(clean);
+    if (u.protocol === "https:" && REFERER_PROXY_HOSTS.has(u.hostname.toLowerCase())) {
+      return `/api/image-proxy?url=${encodeURIComponent(clean)}`;
+    }
+  } catch {
+    return clean;
+  }
+  return clean;
 }
 
 /**
@@ -432,13 +490,20 @@ export function pickBestRssImage(item) {
 const OG_CACHE_HIT_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
 const OG_CACHE_MISS_TTL_MS = 30 * 60 * 1000; // 30 minutes
 const OG_CACHE_MAX_ENTRIES = 1500;
-const OG_MAX_HTML_BYTES = 72 * 1024; // Read only <head> / initial 72KB
+const OG_MAX_HTML_BYTES = 115 * 1024; // Read <head> + lead article body paragraphs
 
 function getOgImageCache() {
   if (!globalThis.__geopoliticOgImageCache) {
     globalThis.__geopoliticOgImageCache = new Map();
   }
   return globalThis.__geopoliticOgImageCache;
+}
+
+function getPageMetaCache() {
+  if (!globalThis.__geopoliticPageMetaCache) {
+    globalThis.__geopoliticPageMetaCache = new Map();
+  }
+  return globalThis.__geopoliticPageMetaCache;
 }
 
 /**
@@ -489,6 +554,26 @@ export function canEnrichArticleUrl(articleUrl) {
   }
 }
 
+function decodeHtmlEntities(str = "") {
+  return String(str || "")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;|&#x27;/gi, "'")
+    .replace(/&lsquo;|&rsquo;/gi, "'")
+    .replace(/&ldquo;|&rdquo;/gi, '"')
+    .replace(/&mdash;/gi, "—")
+    .replace(/&ndash;/gi, "–")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&#(\d+);/g, (_, code) => {
+      const n = Number(code);
+      return Number.isFinite(n) && n >= 32 && n <= 126 ? String.fromCharCode(n) : " ";
+    })
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function resolveCandidateImageUrl(rawCandidate, baseUrl) {
   if (!rawCandidate || typeof rawCandidate !== "string") return null;
   const cleaned = rawCandidate.trim().replace(/&amp;/g, "&");
@@ -522,40 +607,162 @@ function extractMetaContent(html, attrName, attrValues) {
   return results;
 }
 
-function extractJsonLdImages(html) {
-  const found = [];
+function extractJsonLdNodes(html) {
+  const nodes = [];
   const scriptRegex = /<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
   let match;
   while ((match = scriptRegex.exec(html)) !== null) {
     const raw = (match[1] || "").trim();
-    if (!raw || raw.length > 50_000) continue;
+    if (!raw || raw.length > 80_000) continue;
     try {
       const parsed = JSON.parse(raw);
-      const nodes = Array.isArray(parsed)
+      const list = Array.isArray(parsed)
         ? parsed
         : Array.isArray(parsed?.["@graph"])
           ? parsed["@graph"]
           : [parsed];
-      for (const node of nodes) {
-        if (!node || typeof node !== "object") continue;
-        const img = node.image || node.thumbnailUrl;
-        if (!img) continue;
-        if (typeof img === "string") {
-          found.push(img);
-        } else if (Array.isArray(img)) {
-          for (const entry of img) {
-            if (typeof entry === "string") found.push(entry);
-            else if (entry?.url) found.push(entry.url);
-          }
-        } else if (typeof img === "object" && img.url) {
-          found.push(img.url);
-        }
+      for (const node of list) {
+        if (node && typeof node === "object") nodes.push(node);
       }
     } catch {
       // Ignore malformed JSON-LD blocks
     }
   }
+  return nodes;
+}
+
+function extractJsonLdImages(html) {
+  const found = [];
+  for (const node of extractJsonLdNodes(html)) {
+    const img = node.image || node.thumbnailUrl;
+    if (!img) continue;
+    if (typeof img === "string") {
+      found.push(img);
+    } else if (Array.isArray(img)) {
+      for (const entry of img) {
+        if (typeof entry === "string") found.push(entry);
+        else if (entry?.url) found.push(entry.url);
+      }
+    } else if (typeof img === "object" && img.url) {
+      found.push(img.url);
+    }
+  }
   return found;
+}
+
+const BOILERPLATE_PARA_RE =
+  /\b(subscribe|sign up|newsletter|cookie|cookies|privacy policy|terms of (use|service)|all rights reserved|advertisement|follow us on|download our app|read more:|also read:|watch:|click here|enable javascript|login to|already a subscriber|this article is for subscribers|support independent journalism|copyright \d{4})\b/i;
+
+function isCleanEditorialParagraph(text) {
+  if (!text || typeof text !== "string") return false;
+  const t = text.trim();
+  if (t.length < 55 || t.length > 750) return false;
+  if (BOILERPLATE_PARA_RE.test(t)) return false;
+  // Must look like prose (contain spaces and at least 8 words)
+  const words = t.split(/\s+/).filter(Boolean);
+  if (words.length < 9) return false;
+  return true;
+}
+
+function splitCleanParagraphs(text, maxCount = 4) {
+  if (!text || typeof text !== "string") return [];
+  const cleaned = decodeHtmlEntities(text.replace(/<[^>]+>/g, " "));
+  if (!cleaned) return [];
+  // Split into sentences and group cleanly into 2-sentence paragraphs
+  const sentences = cleaned
+    .split(/(?<=[.!?])\s+(?=[A-Z0-9"“‘'])/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 35 && !BOILERPLATE_PARA_RE.test(s));
+  if (sentences.length === 0) {
+    return isCleanEditorialParagraph(cleaned) ? [cleaned] : [];
+  }
+  const paragraphs = [];
+  for (let i = 0; i < sentences.length && paragraphs.length < maxCount; i += 2) {
+    const chunk = sentences.slice(i, i + 2).join(" ").trim();
+    if (isCleanEditorialParagraph(chunk)) {
+      paragraphs.push(chunk);
+    }
+  }
+  return paragraphs;
+}
+
+/**
+ * Extracts genuine article photograph, editorial description, and clean lead
+ * paragraphs from publisher HTML in a single pass.
+ */
+export function extractArticleMetadataFromHtml(html, baseUrl) {
+  if (!html || typeof html !== "string") {
+    return { imageUrl: null, description: null, leadParagraphs: [] };
+  }
+
+  const imageUrl = extractOgImageFromHtml(html, baseUrl);
+
+  // 1. Extract editorial description from og:description / meta description / twitter:description
+  const descCandidates = [
+    ...extractMetaContent(html, "property", ["og:description"]),
+    ...extractMetaContent(html, "name", ["description", "twitter:description", "og:description"]),
+    ...extractMetaContent(html, "property", ["twitter:description"])
+  ].map((m) => decodeHtmlEntities(m.url));
+
+  // 2. Inspect JSON-LD NewsArticle / Article nodes for description & articleBody
+  const jsonLdNodes = extractJsonLdNodes(html);
+  const leadParagraphs = [];
+  const seenParaKeys = new Set();
+
+  const pushPara = (raw) => {
+    const text = decodeHtmlEntities(raw);
+    if (!isCleanEditorialParagraph(text)) return;
+    const key = text.toLowerCase().slice(0, 70);
+    if (seenParaKeys.has(key)) return;
+    seenParaKeys.add(key);
+    leadParagraphs.push(text);
+  };
+
+  for (const node of jsonLdNodes) {
+    const typeVal = Array.isArray(node["@type"]) ? node["@type"].join(" ") : String(node["@type"] || "");
+    if (/Article|NewsArticle|ReportageNewsArticle/i.test(typeVal)) {
+      if (typeof node.description === "string" && node.description.trim()) {
+        descCandidates.push(decodeHtmlEntities(node.description));
+      }
+      if (typeof node.articleBody === "string" && node.articleBody.trim()) {
+        for (const p of splitCleanParagraphs(node.articleBody, 4)) {
+          pushPara(p);
+        }
+      }
+    }
+  }
+
+  let description = null;
+  for (const cand of descCandidates) {
+    if (!cand || cand.length < 40) continue;
+    if (BOILERPLATE_PARA_RE.test(cand)) continue;
+    description = cand.length > 360 ? `${cand.slice(0, 357).trim()}...` : cand;
+    break;
+  }
+
+  // 3. Extract clean <p> lead paragraphs from <article> (or body fallback) if JSON-LD lacked articleBody
+  if (leadParagraphs.length < 3) {
+    const articleMatch = html.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i);
+    const scope = (articleMatch ? articleMatch[1] : html)
+      .replace(/<script\b[\s\S]*?<\/script>/gi, " ")
+      .replace(/<style\b[\s\S]*?<\/style>/gi, " ")
+      .replace(/<nav\b[\s\S]*?<\/nav>/gi, " ")
+      .replace(/<footer\b[\s\S]*?<\/footer>/gi, " ")
+      .replace(/<aside\b[\s\S]*?<\/aside>/gi, " ");
+
+    const pRegex = /<p\b[^>]*>([\s\S]*?)<\/p>/gi;
+    let m;
+    while ((m = pRegex.exec(scope)) !== null && leadParagraphs.length < 4) {
+      const stripped = decodeHtmlEntities(m[1].replace(/<[^>]+>/g, " "));
+      pushPara(stripped);
+    }
+  }
+
+  return {
+    imageUrl,
+    description,
+    leadParagraphs: leadParagraphs.slice(0, 4)
+  };
 }
 
 /**
@@ -607,23 +814,34 @@ export function extractOgImageFromHtml(html, baseUrl) {
   return null;
 }
 
-/**
- * Fetches an article HTML page (reading only the head / first 72KB) to extract
- * a genuine OpenGraph/Twitter/JSON-LD photograph when RSS XML omits images.
- */
-export async function fetchArticleImageFromPage(articleUrl, { timeoutMs = 4200 } = {}) {
-  if (!canEnrichArticleUrl(articleUrl)) return null;
-
-  const cache = getOgImageCache();
+export function getCachedArticleMetadata(articleUrl) {
+  if (!articleUrl || typeof articleUrl !== "string") return null;
+  const cache = getPageMetaCache();
   const cached = cache.get(articleUrl);
   if (cached && cached.expiresAt > Date.now()) {
-    return cached.url;
+    return cached.meta;
+  }
+  return null;
+}
+
+/**
+ * Fetches an article HTML page (reading the first 115KB) once to extract BOTH
+ * a genuine OpenGraph/Twitter/JSON-LD photograph AND verified editorial
+ * description / lead paragraphs for structured Brief intelligence.
+ */
+export async function fetchArticleMetadataFromPage(articleUrl, { timeoutMs = 4200 } = {}) {
+  if (!canEnrichArticleUrl(articleUrl)) return null;
+
+  const metaCache = getPageMetaCache();
+  const cached = metaCache.get(articleUrl);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.meta;
   }
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
-  let foundUrl = null;
+  let extracted = { imageUrl: null, description: null, leadParagraphs: [] };
   try {
     const response = await fetch(articleUrl, {
       method: "GET",
@@ -636,73 +854,102 @@ export async function fetchArticleImageFromPage(articleUrl, { timeoutMs = 4200 }
     });
 
     if (!response.ok || !isSafePublicHttpUrl(response.url || articleUrl)) {
-      return null;
-    }
-
-    const contentType = String(response.headers.get("content-type") || "").toLowerCase();
-    if (!contentType.includes("text/html") && !contentType.includes("xhtml")) {
-      return null;
-    }
-
-    let html = "";
-    if (response.body && typeof response.body.getReader === "function") {
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder("utf-8", { fatal: false });
-      let bytesRead = 0;
-      try {
-        while (bytesRead < OG_MAX_HTML_BYTES) {
-          const { done, value } = await reader.read();
-          if (done || !value) break;
-          bytesRead += value.byteLength;
-          html += decoder.decode(value, { stream: true });
-          if (html.includes("</head>") && bytesRead > 4096) {
-            break;
-          }
-        }
-      } finally {
-        reader.cancel().catch(() => {});
-      }
+      extracted = { imageUrl: null, description: null, leadParagraphs: [] };
     } else {
-      html = (await response.text()).slice(0, OG_MAX_HTML_BYTES);
-    }
+      const contentType = String(response.headers.get("content-type") || "").toLowerCase();
+      if (contentType.includes("text/html") || contentType.includes("xhtml")) {
+        let html = "";
+        if (response.body && typeof response.body.getReader === "function") {
+          const reader = response.body.getReader();
+          const decoder = new TextDecoder("utf-8", { fatal: false });
+          let bytesRead = 0;
+          try {
+            while (bytesRead < OG_MAX_HTML_BYTES) {
+              const { done, value } = await reader.read();
+              if (done || !value) break;
+              bytesRead += value.byteLength;
+              html += decoder.decode(value, { stream: true });
+              if (html.includes("</article>") && bytesRead > 12000) {
+                break;
+              }
+            }
+          } finally {
+            reader.cancel().catch(() => {});
+          }
+        } else {
+          html = (await response.text()).slice(0, OG_MAX_HTML_BYTES);
+        }
 
-    foundUrl = extractOgImageFromHtml(html, response.url || articleUrl);
+        extracted = extractArticleMetadataFromHtml(html, response.url || articleUrl);
+      }
+    }
   } catch {
-    foundUrl = null;
+    extracted = { imageUrl: null, description: null, leadParagraphs: [] };
   } finally {
     clearTimeout(timer);
   }
 
-  if (cache.size >= OG_CACHE_MAX_ENTRIES) {
-    const oldestKey = cache.keys().next().value;
-    if (oldestKey) cache.delete(oldestKey);
+  const hasUsefulData = Boolean(
+    extracted.imageUrl || extracted.description || extracted.leadParagraphs.length > 0
+  );
+  const ttl = hasUsefulData ? OG_CACHE_HIT_TTL_MS : OG_CACHE_MISS_TTL_MS;
+
+  if (metaCache.size >= OG_CACHE_MAX_ENTRIES) {
+    const oldestKey = metaCache.keys().next().value;
+    if (oldestKey) metaCache.delete(oldestKey);
   }
-  cache.set(articleUrl, {
-    url: foundUrl,
-    expiresAt: Date.now() + (foundUrl ? OG_CACHE_HIT_TTL_MS : OG_CACHE_MISS_TTL_MS)
+  metaCache.set(articleUrl, { meta: extracted, expiresAt: Date.now() + ttl });
+
+  const imgCache = getOgImageCache();
+  if (imgCache.size >= OG_CACHE_MAX_ENTRIES) {
+    const oldestKey = imgCache.keys().next().value;
+    if (oldestKey) imgCache.delete(oldestKey);
+  }
+  imgCache.set(articleUrl, {
+    url: extracted.imageUrl,
+    expiresAt: Date.now() + (extracted.imageUrl ? OG_CACHE_HIT_TTL_MS : OG_CACHE_MISS_TTL_MS)
   });
 
-  return foundUrl;
+  return extracted;
 }
 
 /**
- * Concurrently enriches articles missing `image_url` by fetching their genuine
- * publisher metadata photographs (og:image / twitter:image / JSON-LD).
- * Mutates `article.image_url` in place and returns the list of updated records.
+ * Fetches an article HTML page to extract a genuine OpenGraph/Twitter/JSON-LD photograph
+ * when RSS XML omits images (backed by the unified cached page metadata fetcher).
+ */
+export async function fetchArticleImageFromPage(articleUrl, { timeoutMs = 4200 } = {}) {
+  if (!canEnrichArticleUrl(articleUrl)) return null;
+
+  const cache = getOgImageCache();
+  const cached = cache.get(articleUrl);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.url;
+  }
+
+  const meta = await fetchArticleMetadataFromPage(articleUrl, { timeoutMs });
+  return meta?.imageUrl || null;
+}
+
+/**
+ * Concurrently enriches articles missing `image_url` (or carrying a rejected
+ * screenshot/WhatsApp image) AND populates missing summaries from verified
+ * publisher metadata (`og:image`, `og:description`, lead paragraphs).
  */
 export async function enrichArticlesWithMetadataImages(
   articles,
-  { maxToEnrich = 35, concurrency = 8, timeoutMs = 4000 } = {}
+  { maxToEnrich = 35, concurrency = 8, timeoutMs = 4000, enrichText = false } = {}
 ) {
   if (!Array.isArray(articles) || articles.length === 0) return [];
 
   const targets = [];
   for (const article of articles) {
     if (!article) continue;
-    if (article.image_url && !isLowValueImageUrl(article.image_url)) continue;
+    const needsImage = !article.image_url || isLowValueImageUrl(article.image_url);
+    const needsText = enrichText && (!article._pageMeta && (!article.summary || article.summary.length < 85));
+    if (!needsImage && !needsText) continue;
     const pageUrl = article.source_url || article.canonical_url;
     if (!canEnrichArticleUrl(pageUrl)) continue;
-    targets.push({ article, pageUrl });
+    targets.push({ article, pageUrl, needsImage });
     if (targets.length >= maxToEnrich) break;
   }
 
@@ -716,16 +963,24 @@ export async function enrichArticlesWithMetadataImages(
     Array.from({ length: workerCount }, async () => {
       while (cursor < targets.length) {
         const idx = cursor++;
-        const { article, pageUrl } = targets[idx];
-        const img = await fetchArticleImageFromPage(pageUrl, { timeoutMs });
-        if (img) {
-          article.image_url = img;
+        const { article, pageUrl, needsImage } = targets[idx];
+        const meta = await fetchArticleMetadataFromPage(pageUrl, { timeoutMs });
+        if (!meta) continue;
+
+        if (enrichText) {
+          article._pageMeta = meta;
+        }
+        if (needsImage && meta.imageUrl) {
+          article.image_url = meta.imageUrl;
           updated.push({
             id: article.id,
             canonical_url: article.canonical_url,
             source_url: article.source_url,
-            image_url: img
+            image_url: meta.imageUrl
           });
+        }
+        if ((!article.summary || article.summary.length < 40) && meta.description) {
+          article.summary = meta.description;
         }
       }
     })
@@ -741,13 +996,20 @@ export async function enrichArticlesWithMetadataImages(
 export function applyCachedMetadataImages(articles) {
   if (!Array.isArray(articles) || articles.length === 0) return 0;
   const cache = getOgImageCache();
+  const metaCache = getPageMetaCache();
   const now = Date.now();
   let uncachedCount = 0;
 
   for (const article of articles) {
     if (!article) continue;
-    if (article.image_url && !isLowValueImageUrl(article.image_url)) continue;
     const pageUrl = article.source_url || article.canonical_url;
+    if (pageUrl && metaCache.has(pageUrl)) {
+      const m = metaCache.get(pageUrl);
+      if (m && m.expiresAt > now) {
+        article._pageMeta = m.meta;
+      }
+    }
+    if (article.image_url && !isLowValueImageUrl(article.image_url)) continue;
     if (!canEnrichArticleUrl(pageUrl)) continue;
     const cached = cache.get(pageUrl);
     if (cached && cached.expiresAt > now) {
@@ -777,7 +1039,12 @@ export function scheduleBackgroundImageEnrichment(
 
   // Shallow clone targets so mutation during background pass is safe
   const snapshot = articles
-    .filter((a) => a && !a.image_url && canEnrichArticleUrl(a.source_url || a.canonical_url))
+    .filter(
+      (a) =>
+        a &&
+        (!a.image_url || isLowValueImageUrl(a.image_url)) &&
+        canEnrichArticleUrl(a.source_url || a.canonical_url)
+    )
     .slice(0, maxToEnrich)
     .map((a) => ({
       id: a.id,

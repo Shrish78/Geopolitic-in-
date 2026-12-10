@@ -42,7 +42,12 @@ import {
   Sparkles,
   ShieldAlert
 } from "lucide-react";
-import { generateArticleSlug, estimateReadingMinutes } from "../lib/articles";
+import {
+  generateArticleSlug,
+  estimateReadingMinutes,
+  isDuplicateHeadlineText
+} from "../lib/articles";
+import { isLowValueImageUrl } from "../lib/imageQuality";
 import GeopoliticBrand from "./GeopoliticBrand";
 import EditorialImage from "./EditorialImage";
 import HighlightedHeadline from "./HighlightedHeadline";
@@ -1163,15 +1168,35 @@ export default function PortalClient({
     savedIds
   ]);
 
-  const lead = filteredAll[0] || null;
-  const spotlightPair = useMemo(
-    () => (filteredAll.length >= 3 ? filteredAll.slice(1, 3) : []),
-    [filteredAll]
+  const hasVerifiedPhoto = useCallback(
+    (item) => Boolean(item?.image_url && !isLowValueImageUrl(item.image_url) && !failedImages[item.id]),
+    [failedImages]
   );
-  const wireList = useMemo(
-    () => (filteredAll.length >= 3 ? filteredAll.slice(3) : filteredAll.slice(1)),
-    [filteredAll]
+
+  // For the primary visual lead slot, prefer the newest dispatch carrying a genuine article photograph
+  const lead = useMemo(() => {
+    if (filteredAll.length === 0) return null;
+    const photographed = filteredAll.find((a) => hasVerifiedPhoto(a));
+    return photographed || filteredAll[0];
+  }, [filteredAll, hasVerifiedPhoto]);
+
+  const remainingAfterLead = useMemo(
+    () => (lead ? filteredAll.filter((a) => a.id !== lead.id) : filteredAll),
+    [filteredAll, lead]
   );
+
+  const spotlightPair = useMemo(() => {
+    if (remainingAfterLead.length < 2) return [];
+    const withPhotos = remainingAfterLead.filter((a) => hasVerifiedPhoto(a));
+    const withoutPhotos = remainingAfterLead.filter((a) => !hasVerifiedPhoto(a));
+    return [...withPhotos, ...withoutPhotos].slice(0, 2);
+  }, [remainingAfterLead, hasVerifiedPhoto]);
+
+  const wireList = useMemo(() => {
+    if (spotlightPair.length === 0) return remainingAfterLead;
+    const spotIds = new Set(spotlightPair.map((a) => a.id));
+    return remainingAfterLead.filter((a) => !spotIds.has(a.id));
+  }, [remainingAfterLead, spotlightPair]);
   const visibleWire = useMemo(() => wireList.slice(0, visibleCount), [wireList, visibleCount]);
 
   // Real intelligence statistics derived directly from liveArticles
@@ -1323,15 +1348,25 @@ export default function PortalClient({
 
   // Curated broadsheet sections for default unfiltered homepage view
   const broadsheetData = useMemo(() => {
-    const latestHeadlines = filteredAll.slice(1, 6);
+    const promotePhotographedFirst = (list, count) => {
+      if (!Array.isArray(list) || list.length === 0) return [];
+      const withPhotos = list.filter((a) => hasVerifiedPhoto(a));
+      const withoutPhotos = list.filter((a) => !hasVerifiedPhoto(a));
+      return [...withPhotos, ...withoutPhotos].slice(0, count);
+    };
+
+    const nonLeadAll = filteredAll.filter((a) => a && a.id !== lead?.id);
+    const latestHeadlines = promotePhotographedFirst(nonLeadAll, 5);
     const usedIds = new Set([lead?.id, ...latestHeadlines.map((a) => a.id)].filter(Boolean));
 
     const nonLeadPool = liveArticles.filter((a) => !usedIds.has(a.id));
-    const worldNews = (nonLeadPool.length >= 5 ? nonLeadPool : liveArticles).slice(0, 5);
+    const worldSource = nonLeadPool.length >= 5 ? nonLeadPool : liveArticles;
+    const worldNews = promotePhotographedFirst(worldSource, 5);
 
     const pickByCategory = (catKey, count = 4) => {
       const matched = liveArticles.filter((a) => articleMatchesCategory(a, catKey, savedIds));
-      return matched.length > 0 ? matched.slice(0, count) : liveArticles.slice(0, count);
+      const pool = matched.length > 0 ? matched : liveArticles;
+      return promotePhotographedFirst(pool, count);
     };
 
     const geopoliticsStories = pickByCategory("GEOPOLITICS", 4);
@@ -1362,7 +1397,7 @@ export default function PortalClient({
       mostMonitored,
       strategicMarkets
     };
-  }, [filteredAll, lead, liveArticles, savedIds]);
+  }, [filteredAll, lead, liveArticles, savedIds, hasVerifiedPhoto]);
 
   return (
     <div className={darkMode ? "dark" : ""}>
@@ -2531,9 +2566,11 @@ export default function PortalClient({
 
                             {renderCountryBadges(item)}
 
-                            <p className="text-[13px] text-[#374151] dark:text-[#AAB6C0] leading-relaxed line-clamp-3">
-                              {item.summary}
-                            </p>
+                            {item.summary && !isDuplicateHeadlineText(item.title, item.summary) && (
+                              <p className="text-[13px] text-[#374151] dark:text-[#AAB6C0] leading-relaxed line-clamp-3">
+                                {item.summary}
+                              </p>
+                            )}
                           </div>
                         </div>
 
@@ -2606,7 +2643,9 @@ export default function PortalClient({
                       );
                       const readMin = estimateReadingMinutes([item.title, item.summary]);
                       const isSaved = savedIds.includes(item.id);
-                      const showImg = Boolean(item.image_url && !failedImages[item.id]);
+                      const showImg = Boolean(
+                        item.image_url && !isLowValueImageUrl(item.image_url) && !failedImages[item.id]
+                      );
 
                       return (
                         <article
@@ -2708,9 +2747,11 @@ export default function PortalClient({
                                   </div>
                                 ) : (
                                   <>
-                                    <p className="text-[13.5px] text-[#374151] dark:text-[#AAB6C0] leading-relaxed mb-3.5">
-                                      {item.summary}
-                                    </p>
+                                    {item.summary && !isDuplicateHeadlineText(item.title, item.summary) && (
+                                      <p className="text-[13.5px] text-[#374151] dark:text-[#AAB6C0] leading-relaxed mb-3.5">
+                                        {item.summary}
+                                      </p>
+                                    )}
 
                                     {expandedId === item.id &&
                                       Array.isArray(item.takeaways) &&

@@ -4,7 +4,11 @@ import {
   getSupabaseClient,
   updateArticleImageUrls
 } from "../../lib/supabase";
-import { scheduleBackgroundImageEnrichment } from "../../lib/imageQuality";
+import {
+  fetchArticleMetadataFromPage,
+  canEnrichArticleUrl,
+  isLowValueImageUrl
+} from "../../lib/imageQuality";
 import {
   startNewsScheduler,
   waitForInitialIngestion,
@@ -90,12 +94,24 @@ export default async function NewsArticlePage({ params }) {
     notFound();
   }
 
-  if (!article.image_url) {
-    scheduleBackgroundImageEnrichment(
-      [article],
-      (updated) => updateArticleImageUrls(getSupabaseClient({ serviceRole: true }), updated),
-      { maxToEnrich: 1, concurrency: 1, timeoutMs: 2500 }
-    );
+  // Enrich the opened article once (cached 6h) for verified hero photo + lead paragraphs
+  const articlePageUrl = article.source_url || article.canonical_url;
+  if (canEnrichArticleUrl(articlePageUrl)) {
+    const pageMeta = await fetchArticleMetadataFromPage(articlePageUrl, { timeoutMs: 2400 });
+    if (pageMeta) {
+      article._pageMeta = pageMeta;
+      if ((!article.image_url || isLowValueImageUrl(article.image_url)) && pageMeta.imageUrl) {
+        article.image_url = pageMeta.imageUrl;
+        updateArticleImageUrls(getSupabaseClient({ serviceRole: true }), [
+          {
+            id: article.id,
+            canonical_url: article.canonical_url,
+            source_url: article.source_url,
+            image_url: pageMeta.imageUrl
+          }
+        ]).catch(() => {});
+      }
+    }
   }
 
   const canonicalSlug = generateArticleSlug(article);

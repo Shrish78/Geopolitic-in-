@@ -5,7 +5,11 @@ import Link from "next/link";
 import { Bookmark, Clock, ArrowUpRight, TrendingUp, TrendingDown } from "lucide-react";
 import EditorialImage from "./EditorialImage";
 import HighlightedHeadline from "./HighlightedHeadline";
-import { generateArticleSlug, estimateReadingMinutes } from "../lib/articles";
+import {
+  generateArticleSlug,
+  estimateReadingMinutes,
+  isDuplicateHeadlineText
+} from "../lib/articles";
 import { getArticleCountries, normalizeCountryName } from "../lib/countries";
 
 function formatShortTime(ts) {
@@ -150,7 +154,7 @@ export const LeadAndLatestSection = memo(function LeadAndLatestSection({
             </h2>
           </Link>
 
-          {lead.summary && (
+          {lead.summary && !isDuplicateHeadlineText(lead.title, lead.summary) && (
             <p className="text-[15px] sm:text-[16px] leading-[1.65] text-[#374151] dark:text-[#AAB6C0] mb-4">
               {lead.summary}
             </p>
@@ -399,7 +403,7 @@ export const BroadsheetPillarsAndMonitored = memo(function BroadsheetPillarsAndM
                 <h3 className="font-serif text-2xl sm:text-[26px] font-extrabold leading-[1.18] text-[#111111] dark:text-[#F3F2ED] group-hover:text-[#C81E1E] dark:group-hover:text-[#F2A64A] transition-colors mb-2">
                   <HighlightedHeadline text={worldLead.title} />
                 </h3>
-                {worldLead.summary && (
+                {worldLead.summary && !isDuplicateHeadlineText(worldLead.title, worldLead.summary) && (
                   <p className="text-[14px] text-[#374151] dark:text-[#AAB6C0] leading-relaxed line-clamp-2 mb-2">
                     {worldLead.summary}
                   </p>
@@ -603,7 +607,7 @@ export const BroadsheetPillarsAndMonitored = memo(function BroadsheetPillarsAndM
                     <h3 className="font-serif text-xl font-extrabold leading-[1.2] text-[#111111] dark:text-[#F3F2ED] group-hover:text-[#C81E1E] dark:group-hover:text-[#F2A64A] transition-colors mb-2">
                       {marketLead.title}
                     </h3>
-                    {marketLead.summary && (
+                    {marketLead.summary && !isDuplicateHeadlineText(marketLead.title, marketLead.summary) && (
                       <p className="text-[13px] text-[#374151] dark:text-[#AAB6C0] leading-relaxed line-clamp-3">
                         {marketLead.summary}
                       </p>

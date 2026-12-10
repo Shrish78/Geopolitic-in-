@@ -16,7 +16,7 @@ const FEED_FETCH_TIMEOUT_MS = 8500;
 const MIN_CRON_COOLDOWN_MS = 45 * 1000; // Prevent back-to-back overlapping cron triggers
 const RATE_LIMIT_COOLDOWN_MS = 20 * 60 * 1000; // 20-minute polite backoff when an upstream host returns HTTP 429
 const AGGREGATOR_STAGGER_MS = 900; // Polite delay between sequential requests to shared aggregator hosts
-const MAX_AGGREGATORS_PER_RUN = 2; // Rotate Google News aggregator queries to prevent 429 bursts
+const MAX_AGGREGATORS_PER_RUN = 0; // Direct publisher feeds supply real photos, canonical URLs, and full summaries without Google News 429 stubs
 
 // Direct publisher feeds are ordered before aggregator feeds so direct canonical URLs always win deduplication.
 export const NEWS_SOURCES = [
@@ -204,6 +204,66 @@ export const NEWS_SOURCES = [
     id: "daily-mirror-lk",
     name: "Daily Mirror Sri Lanka",
     url: "https://www.dailymirror.lk/RSS_Feeds/breaking-news",
+    aggregator: false
+  },
+  {
+    id: "ndtv-world",
+    name: "NDTV World",
+    url: "https://feeds.feedburner.com/ndtvnews-world-news",
+    aggregator: false
+  },
+  {
+    id: "ndtv-india",
+    name: "NDTV India",
+    url: "https://feeds.feedburner.com/ndtvnews-india-news",
+    aggregator: false
+  },
+  {
+    id: "toi-world",
+    name: "The Times of India",
+    url: "https://timesofindia.indiatimes.com/rssfeeds/296589292.cms",
+    aggregator: false
+  },
+  {
+    id: "toi-india",
+    name: "The Times of India",
+    url: "https://timesofindia.indiatimes.com/rssfeeds/-2128936835.cms",
+    aggregator: false
+  },
+  {
+    id: "ht-world",
+    name: "Hindustan Times",
+    url: "https://www.hindustantimes.com/feeds/rss/world-news/rssfeed.xml",
+    aggregator: false
+  },
+  {
+    id: "ht-india",
+    name: "Hindustan Times",
+    url: "https://www.hindustantimes.com/feeds/rss/india-news/rssfeed.xml",
+    aggregator: false
+  },
+  {
+    id: "the-diplomat",
+    name: "The Diplomat",
+    url: "https://thediplomat.com/feed/",
+    aggregator: false
+  },
+  {
+    id: "foreign-policy",
+    name: "Foreign Policy",
+    url: "https://foreignpolicy.com/feed/",
+    aggregator: false
+  },
+  {
+    id: "scmp-asia",
+    name: "South China Morning Post",
+    url: "https://www.scmp.com/rss/3/feed",
+    aggregator: false
+  },
+  {
+    id: "abc-australia-world",
+    name: "ABC News Australia",
+    url: "https://www.abc.net.au/news/feed/51120/rss.xml",
     aggregator: false
   },
   {
@@ -785,12 +845,13 @@ export async function runNewsIngestion({
         });
       }
 
-      // Enrich articles lacking RSS images with genuine publisher metadata photos (og:image / twitter:image / JSON-LD)
+      // Enrich articles lacking RSS images or non-duplicate summaries with genuine publisher metadata (og:image / og:description / JSON-LD)
       if (rowsToInsert.length > 0) {
         await enrichArticlesWithMetadataImages(rowsToInsert, {
-          maxToEnrich: 45,
+          maxToEnrich: 55,
           concurrency: 8,
-          timeoutMs: 4000
+          timeoutMs: 4000,
+          enrichText: true
         });
       }
 
