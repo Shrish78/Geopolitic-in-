@@ -51,7 +51,7 @@ export default function ExamEssentialsClient({
   quizQuestions = [],
   totalLiveArticles = 0
 }) {
-  const [darkMode, setDarkMode] = useState(true);
+  const [darkMode, setDarkMode] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("notes");
   const [selectedTopic, setSelectedTopic] = useState("All");
@@ -146,9 +146,9 @@ export default function ExamEssentialsClient({
 
   return (
     <div className={darkMode ? "dark" : ""}>
-      <div className="min-h-screen bg-[#F4F2EC] dark:bg-[#0B1524] text-[#0B1524] dark:text-[#F1F0EB] transition-colors">
+      <div className="min-h-screen bg-[#F8F8F7] dark:bg-[#080E15] text-[#111111] dark:text-[#F3F2ED] transition-colors">
         {/* EDITORIAL HEADER */}
-        <header className="sticky top-0 z-40 bg-[#FFFFFF]/95 dark:bg-[#0B1524]/95 backdrop-blur-md border-b border-[#D5DDE6] dark:border-[#293B50]">
+        <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#080E15]/95 backdrop-blur-md border-b border-[#E5E7EB] dark:border-[#1E2E3B]">
           <div className="max-w-6xl mx-auto px-4 sm:px-6">
             <div className="h-14 sm:h-16 flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
@@ -156,7 +156,7 @@ export default function ExamEssentialsClient({
                   type="button"
                   onClick={() => setMobileNavOpen((prev) => !prev)}
                   aria-label="Toggle navigation"
-                  className="lg:hidden w-9 h-9 rounded-md flex items-center justify-center bg-[#EBF0F5] dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] text-[#0B1524] dark:text-[#F1F0EB]"
+                  className="lg:hidden w-9 h-9 rounded-md flex items-center justify-center bg-[#F8F8F7] dark:bg-[#101923] border border-[#E5E7EB] dark:border-[#1E2E3B] text-[#111111] dark:text-[#F3F2ED]"
                 >
                   {mobileNavOpen ? (
                     <X size={16} strokeWidth={1.75} />
@@ -177,8 +177,8 @@ export default function ExamEssentialsClient({
                     href={item.href}
                     className={`text-[13px] font-medium whitespace-nowrap transition-colors ${
                       item.active
-                        ? "text-[#9E762A] dark:text-[#E6BD72] font-semibold"
-                        : "text-[#475A72] dark:text-[#B2BDCA] hover:text-[#9E762A] dark:hover:text-[#E6BD72]"
+                        ? "text-[#C81E1E] dark:text-[#E99A38] font-semibold"
+                        : "text-[#525252] dark:text-[#AAB6C0] hover:text-[#111111] dark:hover:text-[#F2A64A]"
                     }`}
                   >
                     {item.label}
@@ -191,7 +191,7 @@ export default function ExamEssentialsClient({
                   type="button"
                   onClick={toggleTheme}
                   aria-label="Toggle theme"
-                  className="w-9 h-9 rounded-md flex items-center justify-center bg-[#EBF0F5] dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] text-[#0B1524] dark:text-[#E6BD72] hover:border-[#9E762A] dark:hover:border-[#E6BD72] transition-colors"
+                  className="w-9 h-9 rounded-md flex items-center justify-center bg-[#F8F8F7] dark:bg-[#101923] border border-[#E5E7EB] dark:border-[#1E2E3B] text-[#111111] dark:text-[#E99A38] hover:border-[#111111] dark:hover:border-[#E99A38] transition-colors"
                 >
                   {darkMode ? (
                     <Sun size={15} strokeWidth={1.75} />
@@ -205,7 +205,7 @@ export default function ExamEssentialsClient({
             {mobileNavOpen && (
               <nav
                 aria-label="Mobile navigation"
-                className="lg:hidden py-3 border-t border-[#D5DDE6] dark:border-[#293B50] flex flex-wrap gap-2"
+                className="lg:hidden py-3 border-t border-[#E5E7EB] dark:border-[#1E2E3B] flex flex-wrap gap-2"
               >
                 {navLinks.map((item) => (
                   <Link
@@ -214,8 +214,8 @@ export default function ExamEssentialsClient({
                     onClick={() => setMobileNavOpen(false)}
                     className={`px-3 py-1.5 rounded-md font-mono text-xs border ${
                       item.active
-                        ? "bg-[#9E762A] dark:bg-[#E6BD72] text-[#FFFFFF] dark:text-[#0B1524] border-[#9E762A] dark:border-[#E6BD72] font-semibold"
-                        : "bg-[#EBF0F5] dark:bg-[#132238] border-[#D5DDE6] dark:border-[#293B50] text-[#0B1524] dark:text-[#F1F0EB]"
+                        ? "bg-[#111111] dark:bg-[#E99A38] text-white dark:text-[#080E15] border-[#111111] dark:border-[#E99A38] font-semibold"
+                        : "bg-[#F8F8F7] dark:bg-[#101923] border-[#E5E7EB] dark:border-[#1E2E3B] text-[#111111] dark:text-[#F3F2ED]"
                     }`}
                   >
                     {item.label}
@@ -231,43 +231,43 @@ export default function ExamEssentialsClient({
           <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#FFFFFF] dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] hover:border-[#9E762A] dark:hover:border-[#E6BD72] text-xs font-mono font-semibold text-[#0B1524] dark:text-[#F1F0EB] transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-white dark:bg-[#101923] border border-[#E5E7EB] dark:border-[#1E2E3B] hover:border-[#111111] dark:hover:border-[#E99A38] text-xs font-mono font-semibold text-[#111111] dark:text-[#F3F2ED] transition-colors"
             >
               <ArrowLeft size={14} strokeWidth={1.75} aria-hidden="true" />
               Back to Geopolitic.in News
             </Link>
 
-            <span className="font-mono text-[11px] text-[#475A72] dark:text-[#779AB8]">
+            <span className="font-mono text-[11px] text-[#525252] dark:text-[#247C83]">
               Edition: {dateKey} · Grounded in {totalLiveArticles} live dispatches
             </span>
           </div>
 
           {/* HERO BANNER */}
-          <section className="p-6 sm:p-8 rounded-lg bg-[#132238] text-[#F1F0EB] border border-[#293B50] mb-8 shadow-card">
+          <section className="p-6 sm:p-8 rounded-lg bg-[#111111] dark:bg-[#101923] text-white dark:text-[#F3F2ED] border border-[#111111] dark:border-[#1E2E3B] mb-8 shadow-card">
             <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
               <div className="max-w-2xl">
-                <p className="inline-flex items-center gap-2 font-mono text-[11px] tracking-[0.14em] text-[#E6BD72] uppercase mb-2">
+                <p className="inline-flex items-center gap-2 font-mono text-[11px] tracking-[0.14em] text-[#FDE047] dark:text-[#E99A38] uppercase mb-2">
                   <GraduationCap size={14} strokeWidth={1.75} aria-hidden="true" />
                   GEOPOLITIC.IN · UPSC · CDS · NDA · CAPF · SSC
                 </p>
-                <h1 className="font-serif text-3xl sm:text-4xl font-bold text-[#F1F0EB] tracking-tight leading-tight">
+                <h1 className="font-serif text-3xl sm:text-4xl font-bold text-white dark:text-[#F3F2ED] tracking-tight leading-tight">
                   Govt Exam Essentials &amp; Daily Geopolitics Quiz
                 </h1>
-                <p className="text-sm text-[#B2BDCA] mt-3 leading-relaxed">
+                <p className="text-sm text-neutral-300 dark:text-[#AAB6C0] mt-3 leading-relaxed">
                   Structured international relations notes, multilateral institutions, strategic
                   geography, and daily multiple-choice practice derived directly from live global
                   news coverage on GEOPOLITIC.IN.
                 </p>
               </div>
 
-              <div className="inline-flex items-center p-1 rounded-md bg-[#0B1524] border border-[#293B50] shrink-0 self-start lg:self-end">
+              <div className="inline-flex items-center p-1 rounded-md bg-white/10 dark:bg-[#080E15] border border-white/15 dark:border-[#1E2E3B] shrink-0 self-start lg:self-end">
                 <button
                   type="button"
                   onClick={() => setActiveTab("notes")}
                   className={`px-4 py-2 rounded font-mono text-xs font-semibold transition-colors ${
                     activeTab === "notes"
-                      ? "bg-[#E6BD72] text-[#0B1524]"
-                      : "text-[#B2BDCA] hover:text-[#F1F0EB]"
+                      ? "bg-[#C81E1E] dark:bg-[#E99A38] text-white dark:text-[#080E15]"
+                      : "text-neutral-300 dark:text-[#AAB6C0] hover:text-white dark:hover:text-[#F3F2ED]"
                   }`}
                 >
                   Study Notes ({studyNotes.length})
@@ -277,8 +277,8 @@ export default function ExamEssentialsClient({
                   onClick={() => setActiveTab("quiz")}
                   className={`px-4 py-2 rounded font-mono text-xs font-semibold transition-colors ${
                     activeTab === "quiz"
-                      ? "bg-[#E6BD72] text-[#0B1524]"
-                      : "text-[#B2BDCA] hover:text-[#F1F0EB]"
+                      ? "bg-[#C81E1E] dark:bg-[#E99A38] text-white dark:text-[#080E15]"
+                      : "text-neutral-300 dark:text-[#AAB6C0] hover:text-white dark:hover:text-[#F3F2ED]"
                   }`}
                 >
                   Daily Quiz ({quizQuestions.length} Qs)
@@ -299,8 +299,8 @@ export default function ExamEssentialsClient({
                       onClick={() => setSelectedTopic(topic)}
                       className={`shrink-0 px-3 py-1.5 rounded-md border font-mono text-[11px] font-semibold transition-colors ${
                         selectedTopic === topic
-                          ? "bg-[#9E762A] dark:bg-[#E6BD72] text-[#FFFFFF] dark:text-[#0B1524] border-[#9E762A] dark:border-[#E6BD72]"
-                          : "bg-[#FFFFFF] dark:bg-[#132238] text-[#0B1524] dark:text-[#B2BDCA] border-[#D5DDE6] dark:border-[#293B50] hover:border-[#9E762A] dark:hover:border-[#E6BD72]"
+                          ? "bg-[#111111] dark:bg-[#E99A38] text-white dark:text-[#080E15] border-[#111111] dark:border-[#E99A38]"
+                          : "bg-white dark:bg-[#101923] text-[#111111] dark:text-[#AAB6C0] border-[#E5E7EB] dark:border-[#1E2E3B] hover:border-[#111111] dark:hover:border-[#E99A38]"
                       }`}
                     >
                       {topic}
@@ -313,7 +313,7 @@ export default function ExamEssentialsClient({
                     size={13}
                     strokeWidth={1.75}
                     aria-hidden="true"
-                    className="absolute left-3 top-1/2 -translate-y-1/2 text-[#475A72] dark:text-[#779AB8]"
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-[#525252] dark:text-[#247C83]"
                   />
                   <input
                     type="text"
@@ -321,17 +321,17 @@ export default function ExamEssentialsClient({
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Filter notes by country, bloc..."
                     aria-label="Filter exam study notes"
-                    className="w-full h-9 pl-8 pr-3 rounded-md bg-[#FFFFFF] dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] focus:border-[#9E762A] dark:focus:border-[#E6BD72] focus:outline-none font-mono text-xs text-[#0B1524] dark:text-[#F1F0EB] placeholder:text-[#475A72] dark:placeholder:text-[#779AB8]"
+                    className="w-full h-9 pl-8 pr-3 rounded-md bg-white dark:bg-[#101923] border border-[#D1D5DB] dark:border-[#1E2E3B] focus:border-[#111111] dark:focus:border-[#E99A38] focus:outline-none font-mono text-xs text-[#111111] dark:text-[#F3F2ED] placeholder:text-[#525252] dark:placeholder:text-[#AAB6C0]"
                   />
                 </div>
               </div>
 
               {filteredNotes.length === 0 ? (
-                <div className="p-8 rounded-lg bg-[#FFFFFF] dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] text-center">
+                <div className="p-8 rounded-lg bg-white dark:bg-[#101923] border border-[#E5E7EB] dark:border-[#1E2E3B] text-center">
                   <p className="font-serif text-lg font-bold mb-1">
                     No study briefs match this filter
                   </p>
-                  <p className="text-xs text-[#475A72] dark:text-[#B2BDCA]">
+                  <p className="text-xs text-[#525252] dark:text-[#AAB6C0]">
                     Switch back to All topics or clear the search query to view all live
                     current-affairs notes.
                   </p>
@@ -341,11 +341,11 @@ export default function ExamEssentialsClient({
                   {filteredNotes.map((note) => (
                     <article
                       key={note.id}
-                      className="editorial-card p-5 rounded-lg bg-[#FFFFFF] dark:bg-[#192B40] border border-[#D5DDE6] dark:border-[#293B50] hover:border-[#9E762A] dark:hover:border-[#E6BD72]/55 flex flex-col justify-between"
+                      className="editorial-card p-5 rounded-lg bg-white dark:bg-[#101923] border border-[#E5E7EB] dark:border-[#1E2E3B] hover:border-[#111111] dark:hover:border-[#E99A38]/60 flex flex-col justify-between"
                     >
                       <div>
-                        <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-[#475A72] dark:text-[#779AB8] mb-2">
-                          <span className="text-[#9E762A] dark:text-[#E6BD72] font-bold uppercase">
+                        <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-[#525252] dark:text-[#247C83] mb-2">
+                          <span className="text-[#C81E1E] dark:text-[#E99A38] font-bold uppercase">
                             {note.examTopic}
                           </span>
                           {note.published_at && (
@@ -356,29 +356,29 @@ export default function ExamEssentialsClient({
                           )}
                         </div>
 
-                        <h2 className="font-serif text-lg font-bold leading-snug text-[#0B1524] dark:text-[#F1F0EB] mb-2">
+                        <h2 className="font-serif text-lg font-bold leading-snug text-[#111111] dark:text-[#F3F2ED] mb-2">
                           <Link
                             href={`/news/${note.slug}`}
-                            className="hover:text-[#9E762A] dark:hover:text-[#E6BD72] transition-colors"
+                            className="hover:text-[#C81E1E] dark:hover:text-[#F2A64A] transition-colors"
                           >
                             {note.title}
                           </Link>
                         </h2>
 
                         {note.summary && (
-                          <p className="text-xs sm:text-[13px] text-[#475A72] dark:text-[#B2BDCA] leading-relaxed mb-3">
+                          <p className="text-xs sm:text-[13px] text-[#374151] dark:text-[#AAB6C0] leading-relaxed mb-3">
                             {note.summary}
                           </p>
                         )}
 
                         {note.takeaways.length > 0 && (
-                          <ul className="space-y-1.5 mb-3 pt-2.5 border-t border-[#D5DDE6]/70 dark:border-[#293B50]">
+                          <ul className="space-y-1.5 mb-3 pt-2.5 border-t border-[#E5E7EB] dark:border-[#1E2E3B]">
                             {note.takeaways.slice(0, 2).map((point, idx) => (
                               <li
                                 key={idx}
-                                className="flex items-start gap-2 text-xs text-[#24364B] dark:text-[#D5DEE8] leading-relaxed"
+                                className="flex items-start gap-2 text-xs text-[#374151] dark:text-[#AAB6C0] leading-relaxed"
                               >
-                                <span className="font-mono text-[#9E762A] dark:text-[#E6BD72] font-bold shrink-0">
+                                <span className="font-mono text-[#C81E1E] dark:text-[#E99A38] font-bold shrink-0">
                                   0{idx + 1}.
                                 </span>
                                 <span>{point}</span>
@@ -388,14 +388,14 @@ export default function ExamEssentialsClient({
                         )}
                       </div>
 
-                      <div className="pt-3 mt-2 border-t border-[#D5DDE6]/70 dark:border-[#293B50] flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-[#475A72] dark:text-[#779AB8]">
+                      <div className="pt-3 mt-2 border-t border-[#E5E7EB] dark:border-[#1E2E3B] flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-[#525252] dark:text-[#247C83]">
                           <Globe size={11} strokeWidth={1.75} aria-hidden="true" />
                           <span>{note.location}</span>
                           {note.organizations.length > 0 && (
                             <>
                               <span aria-hidden="true">·</span>
-                              <span className="text-[#0B1524] dark:text-[#F1F0EB] font-semibold">
+                              <span className="text-[#111111] dark:text-[#F3F2ED] font-semibold">
                                 {note.organizations.slice(0, 2).join(", ")}
                               </span>
                             </>
@@ -404,7 +404,7 @@ export default function ExamEssentialsClient({
 
                         <Link
                           href={`/news/${note.slug}`}
-                          className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-[#9E762A] dark:text-[#E6BD72] hover:underline"
+                          className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-[#C81E1E] dark:text-[#E99A38] hover:underline"
                         >
                           <span>Read Full Report</span>
                           <ChevronRight size={13} strokeWidth={1.75} aria-hidden="true" />
@@ -419,18 +419,18 @@ export default function ExamEssentialsClient({
             /* INTERACTIVE DAILY GEOPOLITICS QUIZ */
             <section className="max-w-3xl mx-auto space-y-5">
               {/* Scoreboard */}
-              <div className="p-4 sm:p-5 rounded-lg bg-[#FFFFFF] dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] flex flex-wrap items-center justify-between gap-3">
+              <div className="p-4 sm:p-5 rounded-lg bg-white dark:bg-[#101923] border border-[#E5E7EB] dark:border-[#1E2E3B] flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-md bg-[#9E762A] dark:bg-[#E6BD72] text-[#FFFFFF] dark:text-[#0B1524] flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-md bg-[#111111] dark:bg-[#E99A38] text-white dark:text-[#080E15] flex items-center justify-center shrink-0">
                     <Award size={18} strokeWidth={1.85} aria-hidden="true" />
                   </div>
                   <div>
-                    <p className="font-mono text-[10px] uppercase tracking-wider text-[#475A72] dark:text-[#779AB8]">
+                    <p className="font-mono text-[10px] uppercase tracking-wider text-[#525252] dark:text-[#247C83]">
                       Daily Geopolitics Quiz · {dateKey}
                     </p>
-                    <p className="font-mono text-sm font-bold text-[#0B1524] dark:text-[#F1F0EB] tabular-nums">
+                    <p className="font-mono text-sm font-bold text-[#111111] dark:text-[#F3F2ED] tabular-nums">
                       Score: {correctCount} / {quizQuestions.length}
-                      <span className="text-[#475A72] dark:text-[#779AB8] font-normal ml-2">
+                      <span className="text-[#525252] dark:text-[#AAB6C0] font-normal ml-2">
                         ({answeredCount} answered)
                       </span>
                     </p>
@@ -439,14 +439,14 @@ export default function ExamEssentialsClient({
 
                 <div className="flex items-center gap-3">
                   {bestScore !== null && (
-                    <span className="font-mono text-[11px] text-[#9E762A] dark:text-[#E6BD72] font-semibold tabular-nums">
+                    <span className="font-mono text-[11px] text-[#C81E1E] dark:text-[#E99A38] font-semibold tabular-nums">
                       Today&apos;s Best: {bestScore}/{quizQuestions.length}
                     </span>
                   )}
                   <button
                     type="button"
                     onClick={handleResetQuiz}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#D5DDE6] dark:border-[#293B50] bg-[#EBF0F5] dark:bg-[#192B40] hover:border-[#9E762A] dark:hover:border-[#E6BD72] font-mono text-xs font-semibold transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#D1D5DB] dark:border-[#247C83]/45 bg-[#F8F8F7] dark:bg-[#12313A] hover:border-[#111111] dark:hover:border-[#E99A38] font-mono text-xs font-semibold transition-colors"
                   >
                     <RotateCcw size={13} strokeWidth={1.75} aria-hidden="true" />
                     Reset Quiz
@@ -463,10 +463,10 @@ export default function ExamEssentialsClient({
                 return (
                   <div
                     key={q.id}
-                    className="p-5 sm:p-6 rounded-lg bg-[#FFFFFF] dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] space-y-4"
+                    className="p-5 sm:p-6 rounded-lg bg-white dark:bg-[#101923] border border-[#E5E7EB] dark:border-[#1E2E3B] space-y-4"
                   >
                     <div className="flex items-center justify-between gap-2 font-mono text-[10px] uppercase">
-                      <span className="text-[#9E762A] dark:text-[#E6BD72] font-bold">
+                      <span className="text-[#C81E1E] dark:text-[#E99A38] font-bold">
                         Question 0{qIdx + 1} · {q.topic}
                       </span>
                       {isAnswered && (
@@ -490,7 +490,7 @@ export default function ExamEssentialsClient({
                       )}
                     </div>
 
-                    <h2 className="font-serif text-lg sm:text-xl font-bold text-[#0B1524] dark:text-[#F1F0EB] leading-snug">
+                    <h2 className="font-serif text-lg sm:text-xl font-bold text-[#111111] dark:text-[#F3F2ED] leading-snug">
                       {q.question}
                     </h2>
 
@@ -500,7 +500,7 @@ export default function ExamEssentialsClient({
                         const isThisCorrect = optIdx === q.correctIndex;
 
                         let btnStyle =
-                          "bg-[#EBF0F5]/70 dark:bg-[#192B40] border-[#D5DDE6] dark:border-[#293B50] text-[#0B1524] dark:text-[#F1F0EB] hover:border-[#9E762A] dark:hover:border-[#E6BD72]";
+                          "bg-[#F8F8F7] dark:bg-[#12313A]/50 border-[#E5E7EB] dark:border-[#1E2E3B] text-[#111111] dark:text-[#F3F2ED] hover:border-[#111111] dark:hover:border-[#E99A38]";
                         if (isAnswered) {
                           if (isThisCorrect) {
                             btnStyle =
@@ -510,7 +510,7 @@ export default function ExamEssentialsClient({
                               "bg-rose-50 dark:bg-rose-950/45 border-rose-400/60 text-rose-900 dark:text-rose-200";
                           } else {
                             btnStyle =
-                              "bg-[#EBF0F5]/40 dark:bg-[#0B1524]/50 border-[#D5DDE6]/70 dark:border-[#293B50]/60 text-[#475A72] dark:text-[#779AB8] opacity-75";
+                              "bg-[#F8F8F7]/60 dark:bg-[#080E15]/60 border-[#E5E7EB]/70 dark:border-[#1E2E3B]/60 text-[#525252] dark:text-[#AAB6C0] opacity-75";
                           }
                         }
 
@@ -532,9 +532,9 @@ export default function ExamEssentialsClient({
                     </div>
 
                     {isAnswered && (
-                      <div className="p-3.5 rounded-md bg-[#EBF0F5]/70 dark:bg-[#192B40] border border-[#D5DDE6] dark:border-[#293B50] space-y-2">
-                        <p className="text-xs sm:text-[13px] text-[#24364B] dark:text-[#D5DEE8] leading-relaxed">
-                          <strong className="text-[#9E762A] dark:text-[#E6BD72]">
+                      <div className="p-3.5 rounded-md bg-[#F8F8F7] dark:bg-[#12313A]/50 border border-[#E5E7EB] dark:border-[#247C83]/40 space-y-2">
+                        <p className="text-xs sm:text-[13px] text-[#374151] dark:text-[#F3F2ED] leading-relaxed">
+                          <strong className="text-[#C81E1E] dark:text-[#E99A38]">
                             Explanation:
                           </strong>{" "}
                           {q.explanation}
@@ -543,7 +543,7 @@ export default function ExamEssentialsClient({
                           {q.relatedSlug && (
                             <Link
                               href={`/news/${q.relatedSlug}`}
-                              className="text-[#9E762A] dark:text-[#E6BD72] font-semibold hover:underline"
+                              className="text-[#C81E1E] dark:text-[#E99A38] font-semibold hover:underline"
                             >
                               Read Related Geopolitic.in Report →
                             </Link>
@@ -551,7 +551,7 @@ export default function ExamEssentialsClient({
                           {q.countrySlug && (
                             <Link
                               href={`/country/${q.countrySlug}`}
-                              className="text-[#3B6282] dark:text-[#779AB8] font-semibold hover:text-[#9E762A] dark:hover:text-[#E6BD72]"
+                              className="text-[#111111] dark:text-[#247C83] font-semibold hover:text-[#C81E1E] dark:hover:text-[#E99A38]"
                             >
                               Open {q.countryName} Intelligence Hub →
                             </Link>
@@ -567,7 +567,7 @@ export default function ExamEssentialsClient({
                 <button
                   type="button"
                   onClick={() => setActiveTab("notes")}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-[#9E762A] dark:bg-[#E6BD72] text-[#FFFFFF] dark:text-[#0B1524] font-mono text-xs font-bold hover:opacity-90 transition-opacity"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-[#111111] dark:bg-[#E99A38] hover:bg-[#C81E1E] dark:hover:bg-[#F2A64A] text-white dark:text-[#080E15] font-mono text-xs font-bold transition-colors"
                 >
                   <BookOpen size={14} strokeWidth={1.75} aria-hidden="true" />
                   Browse Full Current Affairs Study Notes
@@ -578,27 +578,27 @@ export default function ExamEssentialsClient({
         </main>
 
         {/* FOOTER */}
-        <footer className="mt-12 border-t border-[#D5DDE6] dark:border-[#293B50] bg-[#EBF0F5]/70 dark:bg-[#132238]">
+        <footer className="mt-12 border-t border-[#E5E7EB] dark:border-[#1E2E3B] bg-white dark:bg-[#101923]">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div>
               <Link
                 href="/"
-                className="text-lg font-black tracking-tight text-[#0B1524] dark:text-[#F1F0EB]"
+                className="text-lg font-black tracking-tight text-[#111111] dark:text-[#F3F2ED]"
               >
-                GEOPOLITIC<span className="text-[#9E762A] dark:text-[#E6BD72]">.IN</span>
+                GEOPOLITIC<span className="text-[#C81E1E] dark:text-[#E99A38]">.IN</span>
               </Link>
-              <p className="font-mono text-[10px] text-[#475A72] dark:text-[#779AB8] mt-1">
+              <p className="font-mono text-[10px] text-[#525252] dark:text-[#AAB6C0] mt-1">
                 © {new Date().getFullYear()} GEOPOLITIC.IN. All rights reserved.
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-4 font-mono text-xs text-[#475A72] dark:text-[#B2BDCA]">
-              <Link href="/" className="hover:text-[#9E762A] dark:hover:text-[#E6BD72]">
+            <div className="flex flex-wrap items-center gap-4 font-mono text-xs text-[#525252] dark:text-[#AAB6C0]">
+              <Link href="/" className="hover:text-[#C81E1E] dark:hover:text-[#E99A38]">
                 Home
               </Link>
-              <Link href="/country/india" className="hover:text-[#9E762A] dark:hover:text-[#E6BD72]">
+              <Link href="/country/india" className="hover:text-[#C81E1E] dark:hover:text-[#E99A38]">
                 India Desk
               </Link>
-              <Link href="/brief-scroll" className="hover:text-[#9E762A] dark:hover:text-[#E6BD72]">
+              <Link href="/brief-scroll" className="hover:text-[#C81E1E] dark:hover:text-[#E99A38]">
                 Brief Scroll
               </Link>
             </div>

@@ -4,28 +4,22 @@ export default {
   theme: {
     extend: {
       colors: {
-        navy: {
-          950: "#0B1524",
-          900: "#132238",
-          800: "#192B40",
-          700: "#20354F",
-          border: "#293B50"
-        },
-        gold: {
-          DEFAULT: "#E6BD72",
-          soft: "#F0CA84",
-          muted: "#C49D56",
-          deep: "#9E762A"
-        },
-        steel: {
-          DEFAULT: "#779AB8",
-          light: "#9BB8D0",
-          dark: "#4F7291"
-        },
-        ivory: {
-          DEFAULT: "#F1F0EB",
-          muted: "#B2BDCA",
-          paper: "#F4F2EC"
+        obsidian: "#080E15",
+        charcoal: "#101923",
+        deepteal: "#12313A",
+        tealaccent: "#247C83",
+        burntamber: "#E99A38",
+        warmorange: "#F2A64A",
+        softwhite: "#F3F2ED",
+        mutedslate: "#AAB6C0",
+        editorial: {
+          ink: "#111111",
+          red: "#C81E1E",
+          redDark: "#991B1B",
+          yellow: "#FDE047",
+          paper: "#FFFFFF",
+          surface: "#F8F8F7",
+          border: "#E5E7EB"
         }
       },
       fontFamily: {
@@ -34,8 +28,8 @@ export default {
         mono: ["var(--font-mono)", "monospace"]
       },
       boxShadow: {
-        editorial: "0 12px 32px -12px rgba(4, 10, 20, 0.45)",
-        card: "0 4px 18px -6px rgba(4, 10, 20, 0.35)"
+        editorial: "0 10px 28px -12px rgba(8, 14, 21, 0.25)",
+        card: "0 2px 10px -4px rgba(8, 14, 21, 0.14)"
       }
     }
   },

@@ -89,7 +89,7 @@ export default function IntelligenceSuiteClient({
   initialCompareB = "china"
 }) {
   const validInitialTab = TABS.some((t) => t.id === initialTab) ? initialTab : "briefing";
-  const [darkMode, setDarkMode] = useState(true);
+  const [darkMode, setDarkMode] = useState(false);
   const [activeTab, setActiveTab] = useState(validInitialTab);
 
   // Compare countries state
@@ -243,16 +243,16 @@ export default function IntelligenceSuiteClient({
 
   return (
     <div className={darkMode ? "dark" : ""}>
-      <div className="min-h-screen bg-[#F4F2EC] dark:bg-[#0B1524] text-[#0B1524] dark:text-[#F1F0EB] transition-colors">
-        <div className="max-w-7xl mx-auto bg-[#FFFFFF] dark:bg-[#0B1524] border-x border-[#D5DDE6] dark:border-[#293B50] min-h-screen shadow-sm">
+      <div className="min-h-screen bg-[#F8F8F7] dark:bg-[#080E15] text-[#111111] dark:text-[#F3F2ED] transition-colors">
+        <div className="max-w-7xl mx-auto bg-white dark:bg-[#080E15] border-x border-[#E5E7EB] dark:border-[#1E2E3B] min-h-screen shadow-sm">
           {/* Top Command Header */}
-          <header className="sticky top-0 z-40 bg-[#FFFFFF]/95 dark:bg-[#0B1524]/95 backdrop-blur-md border-b border-[#D5DDE6] dark:border-[#293B50]">
+          <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#080E15]/95 backdrop-blur-md border-b border-[#E5E7EB] dark:border-[#1E2E3B]">
             <div className="px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
                 <Link
                   href="/"
                   aria-label="Back to GEOPOLITIC.IN Portal"
-                  className="w-9 h-9 rounded-md bg-[#EBF0F5] dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] hover:border-[#9E762A] dark:hover:border-[#E6BD72] flex items-center justify-center text-[#0B1524] dark:text-[#F1F0EB] transition-colors shrink-0"
+                  className="w-9 h-9 rounded-md bg-[#F8F8F7] dark:bg-[#101923] border border-[#E5E7EB] dark:border-[#1E2E3B] hover:border-[#111111] dark:hover:border-[#E99A38] flex items-center justify-center text-[#111111] dark:text-[#F3F2ED] transition-colors shrink-0"
                 >
                   <ArrowLeft size={16} />
                 </Link>
@@ -260,7 +260,7 @@ export default function IntelligenceSuiteClient({
                   <Link href="/" className="min-w-0 focus-visible:outline-none">
                     <GeopoliticBrand size="sm" showTagline taglineClassName="hidden sm:block" />
                   </Link>
-                  <span className="hidden md:inline font-mono text-[10px] uppercase tracking-[0.14em] px-2 py-0.5 rounded bg-[#EBF0F5] dark:bg-[#132238] text-[#3B6282] dark:text-[#779AB8] border border-[#D5DDE6] dark:border-[#293B50] shrink-0">
+                  <span className="hidden md:inline font-mono text-[10px] uppercase tracking-[0.14em] px-2 py-0.5 rounded bg-[#F8F8F7] dark:bg-[#101923] text-[#111111] dark:text-[#247C83] border border-[#E5E7EB] dark:border-[#1E2E3B] shrink-0">
                     Intelligence Suite
                   </span>
                 </div>
@@ -269,13 +269,13 @@ export default function IntelligenceSuiteClient({
               <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                 <Link
                   href="/exam-essentials"
-                  className="px-2.5 sm:px-3 py-1.5 rounded-md bg-[#EBF0F5] dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] hover:border-[#9E762A] dark:hover:border-[#E6BD72] font-mono text-[11px] font-semibold text-[#0B1524] dark:text-[#F1F0EB] transition-colors whitespace-nowrap"
+                  className="px-2.5 sm:px-3 py-1.5 rounded-md bg-[#F8F8F7] dark:bg-[#101923] border border-[#E5E7EB] dark:border-[#1E2E3B] hover:border-[#111111] dark:hover:border-[#E99A38] font-mono text-[11px] font-semibold text-[#111111] dark:text-[#F3F2ED] transition-colors whitespace-nowrap"
                 >
                   Exams
                 </Link>
                 <Link
                   href="/pricing"
-                  className="px-2.5 sm:px-3 py-1.5 rounded-md bg-[#9E762A] dark:bg-[#E6BD72] hover:bg-[#8A6522] dark:hover:bg-[#F1D293] font-mono text-[11px] font-bold text-[#FFFFFF] dark:text-[#0B1524] transition-colors whitespace-nowrap"
+                  className="px-2.5 sm:px-3 py-1.5 rounded-md bg-[#111111] dark:bg-[#E99A38] hover:bg-[#C81E1E] dark:hover:bg-[#F2A64A] font-mono text-[11px] font-bold text-white dark:text-[#080E15] transition-colors whitespace-nowrap"
                 >
                   Pro / Elite
                 </Link>
@@ -283,7 +283,7 @@ export default function IntelligenceSuiteClient({
                   type="button"
                   onClick={toggleTheme}
                   aria-label="Toggle theme"
-                  className="w-8 h-8 rounded-md flex items-center justify-center bg-[#EBF0F5] dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] text-[#0B1524] dark:text-[#E6BD72] hover:border-[#9E762A] dark:hover:border-[#E6BD72] transition-colors"
+                  className="w-8 h-8 rounded-md flex items-center justify-center bg-[#F8F8F7] dark:bg-[#101923] border border-[#E5E7EB] dark:border-[#1E2E3B] text-[#111111] dark:text-[#E99A38] hover:border-[#111111] dark:hover:border-[#E99A38] transition-colors"
                 >
                   {darkMode ? <Sun size={15} /> : <Moon size={15} />}
                 </button>
@@ -302,8 +302,8 @@ export default function IntelligenceSuiteClient({
                     onClick={() => setActiveTab(tab.id)}
                     className={`shrink-0 px-3.5 py-2 rounded-md font-mono text-xs flex items-center gap-2 border transition-colors whitespace-nowrap ${
                       isActive
-                        ? "bg-[#9E762A] dark:bg-[#E6BD72] text-[#FFFFFF] dark:text-[#0B1524] border-[#9E762A] dark:border-[#E6BD72] font-semibold"
-                        : "bg-[#EBF0F5] dark:bg-[#132238] text-[#0B1524] dark:text-[#B2BDCA] border-[#D5DDE6] dark:border-[#293B50] hover:border-[#9E762A] dark:hover:border-[#E6BD72]/60"
+                        ? "bg-[#111111] dark:bg-[#E99A38] text-white dark:text-[#080E15] border-[#111111] dark:border-[#E99A38] font-semibold"
+                        : "bg-[#F8F8F7] dark:bg-[#101923] text-[#111111] dark:text-[#AAB6C0] border-[#E5E7EB] dark:border-[#1E2E3B] hover:border-[#111111] dark:hover:border-[#E99A38]/60"
                     }`}
                   >
                     <Icon size={14} strokeWidth={1.8} />
@@ -319,34 +319,34 @@ export default function IntelligenceSuiteClient({
             {/* TAB 1: DAILY INTELLIGENCE BRIEFING */}
             {activeTab === "briefing" && (
               <section className="space-y-6">
-                <div className="rounded-lg border border-[#D5DDE6] dark:border-[#293B50] bg-[#EBF0F5]/70 dark:bg-[#132238] p-6">
+                <div className="rounded-lg border border-[#E5E7EB] dark:border-[#1E2E3B] bg-[#F8F8F7]/70 dark:bg-[#101923] p-6">
                   <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
                     <div>
-                      <p className="font-mono text-[10px] tracking-[0.2em] uppercase text-[#9E762A] dark:text-[#E6BD72] font-bold">
+                      <p className="font-mono text-[10px] tracking-[0.2em] uppercase text-[#C81E1E] dark:text-[#E99A38] font-bold">
                         EXECUTIVE MULTI-THEATER SYNTHESIS
                       </p>
-                      <h1 className="font-serif text-3xl sm:text-4xl font-bold text-[#0B1524] dark:text-[#F1F0EB] mt-1">
+                      <h1 className="font-serif text-3xl sm:text-4xl font-bold text-[#111111] dark:text-[#F3F2ED] mt-1">
                         Daily Intelligence Briefing
                       </h1>
-                      <p className="text-sm text-[#475A72] dark:text-[#B2BDCA] mt-1.5 max-w-2xl">
+                      <p className="text-sm text-[#525252] dark:text-[#AAB6C0] mt-1.5 max-w-2xl">
                         Compiled directly from {dailyBriefing.totalWireDispatches} live verified
                         dispatches across {dailyBriefing.sourceCount} international sources.
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-3 font-mono text-xs tabular-nums">
-                      <div className="px-3.5 py-2 rounded-md bg-[#FFFFFF] dark:bg-[#192B40] border border-[#D5DDE6] dark:border-[#293B50]">
-                        <span className="block text-[10px] text-[#475A72] dark:text-[#779AB8] uppercase">
+                      <div className="px-3.5 py-2 rounded-md bg-white dark:bg-[#101923] border border-[#E5E7EB] dark:border-[#1E2E3B]">
+                        <span className="block text-[10px] text-[#525252] dark:text-[#247C83] uppercase">
                           Wire Volume
                         </span>
-                        <strong className="text-lg text-[#0B1524] dark:text-[#F1F0EB]">
+                        <strong className="text-lg text-[#111111] dark:text-[#F3F2ED]">
                           {dailyBriefing.totalWireDispatches}
                         </strong>
                       </div>
-                      <div className="px-3.5 py-2 rounded-md bg-[#FFFFFF] dark:bg-[#192B40] border border-[#D5DDE6] dark:border-[#293B50]">
-                        <span className="block text-[10px] text-[#9E762A] dark:text-[#E6BD72] uppercase">
+                      <div className="px-3.5 py-2 rounded-md bg-white dark:bg-[#101923] border border-[#E5E7EB] dark:border-[#1E2E3B]">
+                        <span className="block text-[10px] text-[#C81E1E] dark:text-[#E99A38] uppercase">
                           Security Signals
                         </span>
-                        <strong className="text-lg text-[#9E762A] dark:text-[#E6BD72]">
+                        <strong className="text-lg text-[#C81E1E] dark:text-[#E99A38]">
                           {dailyBriefing.conflictSignalCount}
                         </strong>
                       </div>
@@ -358,21 +358,21 @@ export default function IntelligenceSuiteClient({
                   {dailyBriefing.sections.map((sec) => (
                     <div
                       key={sec.id}
-                      className="rounded-lg border border-[#D5DDE6] dark:border-[#293B50] bg-[#FFFFFF] dark:bg-[#192B40] p-5 flex flex-col justify-between"
+                      className="rounded-lg border border-[#E5E7EB] dark:border-[#1E2E3B] bg-white dark:bg-[#101923] p-5 flex flex-col justify-between"
                     >
                       <div>
-                        <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-[#D5DDE6] dark:border-[#293B50]">
-                          <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-[#0B1524] dark:text-[#F1F0EB] flex items-center gap-2">
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#9E762A] dark:bg-[#E6BD72]" />
+                        <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-[#E5E7EB] dark:border-[#1E2E3B]">
+                          <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-[#111111] dark:text-[#F3F2ED] flex items-center gap-2">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#C81E1E] dark:bg-[#E99A38]" />
                             {sec.title}
                           </h2>
-                          <span className="font-mono text-[11px] text-[#475A72] dark:text-[#779AB8] tabular-nums">
+                          <span className="font-mono text-[11px] text-[#525252] dark:text-[#247C83] tabular-nums">
                             {sec.count} dispatches
                           </span>
                         </div>
 
                         {sec.topDispatches.length === 0 ? (
-                          <p className="text-xs text-[#475A72] dark:text-[#B2BDCA]">
+                          <p className="text-xs text-[#525252] dark:text-[#AAB6C0]">
                             Monitoring live sources for new regional developments.
                           </p>
                         ) : (
@@ -380,10 +380,10 @@ export default function IntelligenceSuiteClient({
                             {sec.topDispatches.map((item) => (
                               <li
                                 key={item.id}
-                                className="pb-3 border-b border-[#D5DDE6]/60 dark:border-[#293B50]/70 last:border-b-0 last:pb-0"
+                                className="pb-3 border-b border-[#E5E7EB]/60 dark:border-[#1E2E3B]/70 last:border-b-0 last:pb-0"
                               >
-                                <div className="font-mono text-[10px] text-[#475A72] dark:text-[#779AB8] mb-1 tabular-nums">
-                                  <span className="text-[#9E762A] dark:text-[#E6BD72] uppercase font-semibold">
+                                <div className="font-mono text-[10px] text-[#525252] dark:text-[#247C83] mb-1 tabular-nums">
+                                  <span className="text-[#C81E1E] dark:text-[#E99A38] uppercase font-semibold">
                                     GEOPOLITIC.IN
                                   </span>{" "}
                                   · {formatTime(item.published_at || item.created_at)} ·{" "}
@@ -391,7 +391,7 @@ export default function IntelligenceSuiteClient({
                                 </div>
                                 <Link
                                   href={`/news/${generateArticleSlug(item)}`}
-                                  className="text-sm font-semibold text-[#0B1524] dark:text-[#F1F0EB] hover:text-[#9E762A] dark:hover:text-[#E6BD72] transition-colors leading-snug block"
+                                  className="text-sm font-semibold text-[#111111] dark:text-[#F3F2ED] hover:text-[#C81E1E] dark:hover:text-[#F2A64A] transition-colors leading-snug block"
                                 >
                                   {item.title}
                                 </Link>
@@ -409,32 +409,32 @@ export default function IntelligenceSuiteClient({
             {/* TAB 2: LIVE GEOPOLITICAL RISK MONITOR */}
             {activeTab === "risk" && (
               <section className="space-y-5">
-                <div className="rounded-lg border border-[#D5DDE6] dark:border-[#293B50] bg-[#EBF0F5]/70 dark:bg-[#132238] p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="rounded-lg border border-[#E5E7EB] dark:border-[#1E2E3B] bg-[#F8F8F7]/70 dark:bg-[#101923] p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
                   <div>
-                    <p className="font-mono text-[10px] tracking-[0.2em] uppercase text-[#9E762A] dark:text-[#E6BD72] font-bold">
+                    <p className="font-mono text-[10px] tracking-[0.2em] uppercase text-[#C81E1E] dark:text-[#E99A38] font-bold">
                       LIVE WIRE SIGNAL RADAR
                     </p>
-                    <h1 className="font-serif text-3xl font-bold text-[#0B1524] dark:text-[#F1F0EB] mt-1">
+                    <h1 className="font-serif text-3xl font-bold text-[#111111] dark:text-[#F3F2ED] mt-1">
                       Geopolitical Risk Monitor
                     </h1>
-                    <p className="text-xs text-[#475A72] dark:text-[#B2BDCA] mt-1.5 max-w-3xl leading-relaxed">
+                    <p className="text-xs text-[#525252] dark:text-[#AAB6C0] mt-1.5 max-w-3xl leading-relaxed">
                       {riskMonitor.methodology}
                     </p>
                   </div>
                   <div className="flex items-center gap-3 font-mono text-xs shrink-0 tabular-nums">
-                    <div className="px-3.5 py-2 rounded-md bg-[#9E762A]/10 dark:bg-[#E6BD72]/15 border border-[#9E762A]/35 dark:border-[#E6BD72]/40">
-                      <span className="block text-[10px] text-[#9E762A] dark:text-[#E6BD72] uppercase">
+                    <div className="px-3.5 py-2 rounded-md bg-[#C81E1E]/10 dark:bg-[#E99A38]/15 border border-[#C81E1E]/35 dark:border-[#E99A38]/40">
+                      <span className="block text-[10px] text-[#C81E1E] dark:text-[#E99A38] uppercase">
                         Elevated Wire
                       </span>
-                      <strong className="text-xl text-[#9E762A] dark:text-[#E6BD72]">
+                      <strong className="text-xl text-[#C81E1E] dark:text-[#E99A38]">
                         {riskMonitor.elevatedCount}
                       </strong>
                     </div>
-                    <div className="px-3.5 py-2 rounded-md bg-[#3B6282]/10 dark:bg-[#779AB8]/15 border border-[#3B6282]/30 dark:border-[#779AB8]/40">
-                      <span className="block text-[10px] text-[#3B6282] dark:text-[#779AB8] uppercase">
+                    <div className="px-3.5 py-2 rounded-md bg-[#111111]/10 dark:bg-[#247C83]/15 border border-[#111111]/30 dark:border-[#247C83]/40">
+                      <span className="block text-[10px] text-[#111111] dark:text-[#247C83] uppercase">
                         Active Watch
                       </span>
-                      <strong className="text-xl text-[#3B6282] dark:text-[#779AB8]">
+                      <strong className="text-xl text-[#111111] dark:text-[#247C83]">
                         {riskMonitor.activeCount}
                       </strong>
                     </div>
@@ -445,15 +445,15 @@ export default function IntelligenceSuiteClient({
                   {riskMonitor.countries.map((item) => {
                     const badgeStyle =
                       item.signalTier === "ELEVATED"
-                        ? "bg-[#9E762A]/12 dark:bg-[#E6BD72]/15 text-[#9E762A] dark:text-[#E6BD72] border-[#9E762A]/40 dark:border-[#E6BD72]/45"
+                        ? "bg-[#C81E1E]/12 dark:bg-[#E99A38]/15 text-[#C81E1E] dark:text-[#E99A38] border-[#C81E1E]/40 dark:border-[#E99A38]/45"
                         : item.signalTier === "ACTIVE"
-                          ? "bg-[#3B6282]/12 dark:bg-[#779AB8]/15 text-[#3B6282] dark:text-[#779AB8] border-[#3B6282]/35 dark:border-[#779AB8]/40"
-                          : "bg-[#EBF0F5] dark:bg-[#132238] text-[#475A72] dark:text-[#B2BDCA] border-[#D5DDE6] dark:border-[#293B50]";
+                          ? "bg-[#111111]/12 dark:bg-[#247C83]/15 text-[#111111] dark:text-[#247C83] border-[#111111]/35 dark:border-[#247C83]/40"
+                          : "bg-[#F8F8F7] dark:bg-[#101923] text-[#525252] dark:text-[#AAB6C0] border-[#E5E7EB] dark:border-[#1E2E3B]";
 
                     return (
                       <div
                         key={item.slug}
-                        className="editorial-card rounded-lg border border-[#D5DDE6] dark:border-[#293B50] bg-[#FFFFFF] dark:bg-[#192B40] hover:border-[#9E762A] dark:hover:border-[#E6BD72]/55 p-4 flex flex-col justify-between"
+                        className="editorial-card rounded-lg border border-[#E5E7EB] dark:border-[#1E2E3B] bg-white dark:bg-[#101923] hover:border-[#111111] dark:hover:border-[#E99A38]/55 p-4 flex flex-col justify-between"
                       >
                         <div>
                           <div className="flex items-center justify-between gap-2 mb-3">
@@ -463,10 +463,10 @@ export default function IntelligenceSuiteClient({
                             >
                               <span className="text-2xl leading-none">{item.flag}</span>
                               <div className="min-w-0">
-                                <h3 className="text-sm font-bold text-[#0B1524] dark:text-[#F1F0EB] group-hover:text-[#9E762A] dark:group-hover:text-[#E6BD72] transition-colors truncate">
+                                <h3 className="text-sm font-bold text-[#111111] dark:text-[#F3F2ED] group-hover:text-[#C81E1E] dark:group-hover:text-[#E99A38] transition-colors truncate">
                                   {item.name}
                                 </h3>
-                                <p className="font-mono text-[10px] text-[#475A72] dark:text-[#779AB8] truncate">
+                                <p className="font-mono text-[10px] text-[#525252] dark:text-[#247C83] truncate">
                                   {item.region}
                                 </p>
                               </div>
@@ -479,23 +479,23 @@ export default function IntelligenceSuiteClient({
                           </div>
 
                           <div className="grid grid-cols-3 gap-2 font-mono text-[10px] tabular-nums mb-3">
-                            <div className="p-2 rounded bg-[#EBF0F5]/70 dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50]">
-                              <span className="block text-[#475A72] dark:text-[#779AB8]">Total</span>
-                              <strong className="text-sm text-[#0B1524] dark:text-[#F1F0EB]">
+                            <div className="p-2 rounded bg-[#F8F8F7]/70 dark:bg-[#101923] border border-[#E5E7EB] dark:border-[#1E2E3B]">
+                              <span className="block text-[#525252] dark:text-[#247C83]">Total</span>
+                              <strong className="text-sm text-[#111111] dark:text-[#F3F2ED]">
                                 {item.totalDispatches}
                               </strong>
                             </div>
-                            <div className="p-2 rounded bg-[#EBF0F5]/70 dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50]">
-                              <span className="block text-[#475A72] dark:text-[#779AB8]">
+                            <div className="p-2 rounded bg-[#F8F8F7]/70 dark:bg-[#101923] border border-[#E5E7EB] dark:border-[#1E2E3B]">
+                              <span className="block text-[#525252] dark:text-[#247C83]">
                                 Security
                               </span>
-                              <strong className="text-sm text-[#9E762A] dark:text-[#E6BD72]">
+                              <strong className="text-sm text-[#C81E1E] dark:text-[#E99A38]">
                                 {item.securityDispatches}
                               </strong>
                             </div>
-                            <div className="p-2 rounded bg-[#EBF0F5]/70 dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50]">
-                              <span className="block text-[#475A72] dark:text-[#779AB8]">Share</span>
-                              <strong className="text-sm text-[#0B1524] dark:text-[#F1F0EB]">
+                            <div className="p-2 rounded bg-[#F8F8F7]/70 dark:bg-[#101923] border border-[#E5E7EB] dark:border-[#1E2E3B]">
+                              <span className="block text-[#525252] dark:text-[#247C83]">Share</span>
+                              <strong className="text-sm text-[#111111] dark:text-[#F3F2ED]">
                                 {item.securityRatio}%
                               </strong>
                             </div>
@@ -504,17 +504,17 @@ export default function IntelligenceSuiteClient({
                           {item.latestHeadline && (
                             <Link
                               href={`/news/${generateArticleSlug(item.latestHeadline)}`}
-                              className="text-xs text-[#24364B] dark:text-[#B2BDCA] hover:text-[#9E762A] dark:hover:text-[#F1F0EB] line-clamp-2 leading-relaxed block"
+                              className="text-xs text-[#374151] dark:text-[#AAB6C0] hover:text-[#C81E1E] dark:hover:text-[#F3F2ED] line-clamp-2 leading-relaxed block"
                             >
                               {item.latestHeadline.title}
                             </Link>
                           )}
                         </div>
 
-                        <div className="mt-4 pt-3 border-t border-[#D5DDE6]/70 dark:border-[#293B50] flex items-center justify-between font-mono text-[10px]">
+                        <div className="mt-4 pt-3 border-t border-[#E5E7EB]/70 dark:border-[#1E2E3B] flex items-center justify-between font-mono text-[10px]">
                           <Link
                             href={`/country/${item.slug}`}
-                            className="text-[#9E762A] dark:text-[#E6BD72] hover:underline font-semibold"
+                            className="text-[#C81E1E] dark:text-[#E99A38] hover:underline font-semibold"
                           >
                             Open Intelligence Hub →
                           </Link>
@@ -524,7 +524,7 @@ export default function IntelligenceSuiteClient({
                               setCompareA(item.slug);
                               setActiveTab("compare");
                             }}
-                            className="text-[#475A72] dark:text-[#779AB8] hover:text-[#0B1524] dark:hover:text-[#F1F0EB]"
+                            className="text-[#525252] dark:text-[#247C83] hover:text-[#111111] dark:hover:text-[#F3F2ED]"
                           >
                             Compare
                           </button>
@@ -539,20 +539,20 @@ export default function IntelligenceSuiteClient({
             {/* TAB 3: GLOBAL CONFLICT TRACKER */}
             {activeTab === "conflicts" && (
               <section className="space-y-5">
-                <div className="rounded-lg border border-[#D5DDE6] dark:border-[#293B50] bg-[#EBF0F5]/70 dark:bg-[#132238] p-6 flex flex-wrap items-center justify-between gap-4">
+                <div className="rounded-lg border border-[#E5E7EB] dark:border-[#1E2E3B] bg-[#F8F8F7]/70 dark:bg-[#101923] p-6 flex flex-wrap items-center justify-between gap-4">
                   <div>
-                    <p className="font-mono text-[10px] tracking-[0.2em] uppercase text-[#9E762A] dark:text-[#E6BD72] font-bold">
+                    <p className="font-mono text-[10px] tracking-[0.2em] uppercase text-[#C81E1E] dark:text-[#E99A38] font-bold">
                       LIVE DEFENCE, SECURITY &amp; FLASHPOINTS
                     </p>
-                    <h1 className="font-serif text-3xl font-bold text-[#0B1524] dark:text-[#F1F0EB] mt-1">
+                    <h1 className="font-serif text-3xl font-bold text-[#111111] dark:text-[#F3F2ED] mt-1">
                       Global Conflict Tracker
                     </h1>
-                    <p className="text-xs text-[#475A72] dark:text-[#B2BDCA] mt-1">
+                    <p className="text-xs text-[#525252] dark:text-[#AAB6C0] mt-1">
                       Real-time verified defence, border, maritime, and security dispatches across
                       all active theaters.
                     </p>
                   </div>
-                  <span className="font-mono text-xs px-3 py-1.5 rounded-md bg-[#FFFFFF] dark:bg-[#192B40] border border-[#D5DDE6] dark:border-[#293B50] text-[#0B1524] dark:text-[#E6BD72] tabular-nums">
+                  <span className="font-mono text-xs px-3 py-1.5 rounded-md bg-white dark:bg-[#101923] border border-[#E5E7EB] dark:border-[#1E2E3B] text-[#111111] dark:text-[#E99A38] tabular-nums">
                     {conflictArticles.length} active security dispatches
                   </span>
                 </div>
@@ -563,11 +563,11 @@ export default function IntelligenceSuiteClient({
                     return (
                       <article
                         key={item.id}
-                        className="editorial-card rounded-lg border border-[#D5DDE6] dark:border-[#293B50] bg-[#FFFFFF] dark:bg-[#192B40] hover:border-[#9E762A] dark:hover:border-[#E6BD72]/55 p-5 flex flex-col justify-between"
+                        className="editorial-card rounded-lg border border-[#E5E7EB] dark:border-[#1E2E3B] bg-white dark:bg-[#101923] hover:border-[#111111] dark:hover:border-[#E99A38]/55 p-5 flex flex-col justify-between"
                       >
                         <div>
-                          <div className="flex items-center justify-between gap-2 font-mono text-[10px] text-[#475A72] dark:text-[#779AB8] mb-2">
-                            <span className="text-[#9E762A] dark:text-[#E6BD72] font-semibold uppercase">
+                          <div className="flex items-center justify-between gap-2 font-mono text-[10px] text-[#525252] dark:text-[#247C83] mb-2">
+                            <span className="text-[#C81E1E] dark:text-[#E99A38] font-semibold uppercase">
                               DEFENCE &amp; SECURITY WIRE
                             </span>
                             <span className="inline-flex items-center gap-1 tabular-nums">
@@ -575,28 +575,28 @@ export default function IntelligenceSuiteClient({
                               {formatTime(item.published_at || item.created_at)}
                             </span>
                           </div>
-                          <h3 className="font-serif text-lg font-bold text-[#0B1524] dark:text-[#F1F0EB] leading-snug mb-2">
+                          <h3 className="font-serif text-lg font-bold text-[#111111] dark:text-[#F3F2ED] leading-snug mb-2">
                             <Link
                               href={`/news/${generateArticleSlug(item)}`}
-                              className="hover:text-[#9E762A] dark:hover:text-[#E6BD72] transition-colors"
+                              className="hover:text-[#C81E1E] dark:hover:text-[#F2A64A] transition-colors"
                             >
                               {item.title}
                             </Link>
                           </h3>
                           {item.summary && (
-                            <p className="text-xs text-[#475A72] dark:text-[#B2BDCA] leading-relaxed line-clamp-3">
+                            <p className="text-xs text-[#525252] dark:text-[#AAB6C0] leading-relaxed line-clamp-3">
                               {item.summary}
                             </p>
                           )}
                         </div>
 
-                        <div className="mt-4 pt-3 border-t border-[#D5DDE6]/70 dark:border-[#293B50] flex flex-wrap items-center justify-between gap-2">
+                        <div className="mt-4 pt-3 border-t border-[#E5E7EB]/70 dark:border-[#1E2E3B] flex flex-wrap items-center justify-between gap-2">
                           <div className="flex flex-wrap gap-1.5">
                             {countries.slice(0, 3).map((c) => (
                               <Link
                                 key={c}
                                 href={`/country/${c.toLowerCase().replace(/\s+/g, "-")}`}
-                                className="px-2 py-0.5 rounded bg-[#EBF0F5] dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] hover:border-[#9E762A] dark:hover:border-[#E6BD72] font-mono text-[10px] text-[#24364B] dark:text-[#B2BDCA]"
+                                className="px-2 py-0.5 rounded bg-[#F8F8F7] dark:bg-[#101923] border border-[#E5E7EB] dark:border-[#1E2E3B] hover:border-[#111111] dark:hover:border-[#E99A38] font-mono text-[10px] text-[#374151] dark:text-[#AAB6C0]"
                               >
                                 {c}
                               </Link>
@@ -604,7 +604,7 @@ export default function IntelligenceSuiteClient({
                           </div>
                           <Link
                             href={`/news/${generateArticleSlug(item)}`}
-                            className="font-mono text-[11px] font-semibold text-[#9E762A] dark:text-[#E6BD72] hover:underline"
+                            className="font-mono text-[11px] font-semibold text-[#C81E1E] dark:text-[#E99A38] hover:underline"
                           >
                             Read Full Report →
                           </Link>
@@ -619,27 +619,27 @@ export default function IntelligenceSuiteClient({
             {/* TAB 4: COMPARE COUNTRIES */}
             {activeTab === "compare" && (
               <section className="space-y-6">
-                <div className="rounded-lg border border-[#D5DDE6] dark:border-[#293B50] bg-[#EBF0F5]/70 dark:bg-[#132238] p-6">
-                  <p className="font-mono text-[10px] tracking-[0.2em] uppercase text-[#9E762A] dark:text-[#E6BD72] font-bold">
+                <div className="rounded-lg border border-[#E5E7EB] dark:border-[#1E2E3B] bg-[#F8F8F7]/70 dark:bg-[#101923] p-6">
+                  <p className="font-mono text-[10px] tracking-[0.2em] uppercase text-[#C81E1E] dark:text-[#E99A38] font-bold">
                     STRATEGIC COMPARISON MATRIX
                   </p>
-                  <h1 className="font-serif text-3xl font-bold text-[#0B1524] dark:text-[#F1F0EB] mt-1">
+                  <h1 className="font-serif text-3xl font-bold text-[#111111] dark:text-[#F3F2ED] mt-1">
                     Compare Any Two Countries
                   </h1>
-                  <p className="text-xs text-[#475A72] dark:text-[#B2BDCA] mt-1">
+                  <p className="text-xs text-[#525252] dark:text-[#AAB6C0] mt-1">
                     Side-by-side comparison of geopolitical profiles, multilateral blocs, live
                     dispatch density, and shared bilateral coverage.
                   </p>
 
                   <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block font-mono text-[10px] uppercase tracking-wider text-[#9E762A] dark:text-[#E6BD72] mb-1.5">
+                      <label className="block font-mono text-[10px] uppercase tracking-wider text-[#C81E1E] dark:text-[#E99A38] mb-1.5">
                         Country A
                       </label>
                       <select
                         value={compareA}
                         onChange={(e) => setCompareA(e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-md bg-[#FFFFFF] dark:bg-[#0B1524] border border-[#D5DDE6] dark:border-[#293B50] text-sm text-[#0B1524] dark:text-[#F1F0EB] focus:outline-none focus:border-[#9E762A] dark:focus:border-[#E6BD72]"
+                        className="w-full px-3.5 py-2.5 rounded-md bg-white dark:bg-[#080E15] border border-[#E5E7EB] dark:border-[#1E2E3B] text-sm text-[#111111] dark:text-[#F3F2ED] focus:outline-none focus:border-[#111111] dark:focus:border-[#E99A38]"
                       >
                         {countryOptions.map((c) => (
                           <option key={c.slug} value={c.slug}>
@@ -650,13 +650,13 @@ export default function IntelligenceSuiteClient({
                     </div>
 
                     <div>
-                      <label className="block font-mono text-[10px] uppercase tracking-wider text-[#3B6282] dark:text-[#779AB8] mb-1.5">
+                      <label className="block font-mono text-[10px] uppercase tracking-wider text-[#111111] dark:text-[#247C83] mb-1.5">
                         Country B
                       </label>
                       <select
                         value={compareB}
                         onChange={(e) => setCompareB(e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-md bg-[#FFFFFF] dark:bg-[#0B1524] border border-[#D5DDE6] dark:border-[#293B50] text-sm text-[#0B1524] dark:text-[#F1F0EB] focus:outline-none focus:border-[#3B6282] dark:focus:border-[#779AB8]"
+                        className="w-full px-3.5 py-2.5 rounded-md bg-white dark:bg-[#080E15] border border-[#E5E7EB] dark:border-[#1E2E3B] text-sm text-[#111111] dark:text-[#F3F2ED] focus:outline-none focus:border-[#111111] dark:focus:border-[#247C83]"
                       >
                         {countryOptions.map((c) => (
                           <option key={c.slug} value={c.slug}>
@@ -671,66 +671,66 @@ export default function IntelligenceSuiteClient({
                 {/* Side-by-Side Profile Cards */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
                   {[
-                    { side: comparison.a, barTone: "bg-[#9E762A] dark:bg-[#E6BD72]" },
-                    { side: comparison.b, barTone: "bg-[#3B6282] dark:bg-[#779AB8]" }
+                    { side: comparison.a, barTone: "bg-[#111111] dark:bg-[#E99A38]" },
+                    { side: comparison.b, barTone: "bg-[#525252] dark:bg-[#247C83]" }
                   ].map(({ side, barTone }) => (
                     <div
                       key={side.profile.slug}
-                      className="rounded-lg border border-[#D5DDE6] dark:border-[#293B50] bg-[#FFFFFF] dark:bg-[#192B40] p-5 space-y-4"
+                      className="rounded-lg border border-[#E5E7EB] dark:border-[#1E2E3B] bg-white dark:bg-[#101923] p-5 space-y-4"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-center gap-3">
                           <span className="text-4xl leading-none">{side.profile.flag}</span>
                           <div>
-                            <h2 className="font-serif text-2xl font-bold text-[#0B1524] dark:text-[#F1F0EB]">
+                            <h2 className="font-serif text-2xl font-bold text-[#111111] dark:text-[#F3F2ED]">
                               {side.profile.name}
                             </h2>
-                            <p className="font-mono text-[11px] text-[#475A72] dark:text-[#779AB8]">
+                            <p className="font-mono text-[11px] text-[#525252] dark:text-[#247C83]">
                               {side.profile.officialName}
                             </p>
                           </div>
                         </div>
                         <Link
                           href={`/country/${side.profile.slug}`}
-                          className="font-mono text-[11px] font-semibold text-[#9E762A] dark:text-[#E6BD72] hover:underline shrink-0"
+                          className="font-mono text-[11px] font-semibold text-[#C81E1E] dark:text-[#E99A38] hover:underline shrink-0"
                         >
                           Full Hub →
                         </Link>
                       </div>
 
                       <div className="grid grid-cols-3 gap-2 font-mono text-xs tabular-nums">
-                        <div className="p-2.5 rounded-md bg-[#EBF0F5]/70 dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50]">
-                          <span className="block text-[10px] text-[#475A72] dark:text-[#779AB8]">
+                        <div className="p-2.5 rounded-md bg-[#F8F8F7]/70 dark:bg-[#101923] border border-[#E5E7EB] dark:border-[#1E2E3B]">
+                          <span className="block text-[10px] text-[#525252] dark:text-[#247C83]">
                             Capital
                           </span>
-                          <strong className="text-[#0B1524] dark:text-[#F1F0EB]">
+                          <strong className="text-[#111111] dark:text-[#F3F2ED]">
                             {side.profile.capital}
                           </strong>
                         </div>
-                        <div className="p-2.5 rounded-md bg-[#EBF0F5]/70 dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50]">
-                          <span className="block text-[10px] text-[#475A72] dark:text-[#779AB8]">
+                        <div className="p-2.5 rounded-md bg-[#F8F8F7]/70 dark:bg-[#101923] border border-[#E5E7EB] dark:border-[#1E2E3B]">
+                          <span className="block text-[10px] text-[#525252] dark:text-[#247C83]">
                             Live Wire
                           </span>
-                          <strong className="text-[#0B1524] dark:text-[#F1F0EB]">
+                          <strong className="text-[#111111] dark:text-[#F3F2ED]">
                             {side.totalDispatches}
                           </strong>
                         </div>
-                        <div className="p-2.5 rounded-md bg-[#EBF0F5]/70 dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50]">
-                          <span className="block text-[10px] text-[#475A72] dark:text-[#779AB8]">
+                        <div className="p-2.5 rounded-md bg-[#F8F8F7]/70 dark:bg-[#101923] border border-[#E5E7EB] dark:border-[#1E2E3B]">
+                          <span className="block text-[10px] text-[#525252] dark:text-[#247C83]">
                             Security
                           </span>
-                          <strong className="text-[#9E762A] dark:text-[#E6BD72]">
+                          <strong className="text-[#C81E1E] dark:text-[#E99A38]">
                             {side.securityDispatches}
                           </strong>
                         </div>
                       </div>
 
-                      <p className="text-xs text-[#24364B] dark:text-[#D5DEE8] leading-relaxed">
+                      <p className="text-xs text-[#374151] dark:text-[#AAB6C0] leading-relaxed">
                         {side.profile.overview}
                       </p>
 
                       <div>
-                        <p className="font-mono text-[10px] uppercase tracking-wider text-[#475A72] dark:text-[#779AB8] mb-2">
+                        <p className="font-mono text-[10px] uppercase tracking-wider text-[#525252] dark:text-[#247C83] mb-2">
                           Live Category Activity
                         </p>
                         <div className="space-y-1.5 font-mono text-[11px]">
@@ -739,16 +739,16 @@ export default function IntelligenceSuiteClient({
                             const pct = Math.min(100, val * 14);
                             return (
                               <div key={cat} className="flex items-center gap-2">
-                                <span className="w-24 text-[#475A72] dark:text-[#B2BDCA]">
+                                <span className="w-24 text-[#525252] dark:text-[#AAB6C0]">
                                   {cat}
                                 </span>
-                                <div className="flex-1 h-1.5 rounded-full bg-[#D5DDE6] dark:bg-[#0B1524] overflow-hidden">
+                                <div className="flex-1 h-1.5 rounded-full bg-[#E5E7EB] dark:bg-[#080E15] overflow-hidden">
                                   <div
                                     className={`h-full rounded-full ${barTone}`}
                                     style={{ width: `${pct}%` }}
                                   />
                                 </div>
-                                <span className="w-6 text-right text-[#0B1524] dark:text-[#F1F0EB] tabular-nums">
+                                <span className="w-6 text-right text-[#111111] dark:text-[#F3F2ED] tabular-nums">
                                   {val}
                                 </span>
                               </div>
@@ -758,9 +758,9 @@ export default function IntelligenceSuiteClient({
                       </div>
 
                       {side.profile.blocs?.length > 0 && (
-                        <div className="pt-3 border-t border-[#D5DDE6] dark:border-[#293B50] font-mono text-[11px] text-[#475A72] dark:text-[#779AB8]">
+                        <div className="pt-3 border-t border-[#E5E7EB] dark:border-[#1E2E3B] font-mono text-[11px] text-[#525252] dark:text-[#247C83]">
                           <span className="uppercase mr-1.5">Blocs:</span>
-                          <span className="text-[#0B1524] dark:text-[#F1F0EB]">
+                          <span className="text-[#111111] dark:text-[#F3F2ED]">
                             {side.profile.blocs.join(" · ")}
                           </span>
                         </div>
@@ -770,21 +770,21 @@ export default function IntelligenceSuiteClient({
                 </div>
 
                 {/* Shared Blocs & Bilateral Wire Dispatches */}
-                <div className="rounded-lg border border-[#D5DDE6] dark:border-[#293B50] bg-[#EBF0F5]/70 dark:bg-[#132238] p-5 space-y-4">
+                <div className="rounded-lg border border-[#E5E7EB] dark:border-[#1E2E3B] bg-[#F8F8F7]/70 dark:bg-[#101923] p-5 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="font-mono text-xs font-bold uppercase tracking-wider text-[#0B1524] dark:text-[#F1F0EB]">
+                    <h3 className="font-mono text-xs font-bold uppercase tracking-wider text-[#111111] dark:text-[#F3F2ED]">
                       Shared Bilateral Dispatches ({comparison.a.profile.name} ×{" "}
                       {comparison.b.profile.name})
                     </h3>
                     {comparison.sharedBlocs.length > 0 && (
-                      <span className="font-mono text-[11px] text-[#9E762A] dark:text-[#E6BD72]">
+                      <span className="font-mono text-[11px] text-[#C81E1E] dark:text-[#E99A38]">
                         Shared Blocs: {comparison.sharedBlocs.join(" · ")}
                       </span>
                     )}
                   </div>
 
                   {comparison.sharedDispatches.length === 0 ? (
-                    <p className="text-xs text-[#475A72] dark:text-[#B2BDCA]">
+                    <p className="text-xs text-[#525252] dark:text-[#AAB6C0]">
                       No single article in the current live window mentions both{" "}
                       {comparison.a.profile.name} and {comparison.b.profile.name} together.
                     </p>
@@ -794,12 +794,12 @@ export default function IntelligenceSuiteClient({
                         <Link
                           key={item.id}
                           href={`/news/${generateArticleSlug(item)}`}
-                          className="p-3.5 rounded-md bg-[#FFFFFF] dark:bg-[#192B40] border border-[#D5DDE6] dark:border-[#293B50] hover:border-[#9E762A] dark:hover:border-[#E6BD72] transition-colors"
+                          className="p-3.5 rounded-md bg-white dark:bg-[#101923] border border-[#E5E7EB] dark:border-[#1E2E3B] hover:border-[#111111] dark:hover:border-[#E99A38] transition-colors"
                         >
-                          <p className="font-mono text-[10px] text-[#475A72] dark:text-[#779AB8] mb-1">
+                          <p className="font-mono text-[10px] text-[#525252] dark:text-[#247C83] mb-1">
                             {formatTime(item.published_at || item.created_at)}
                           </p>
-                          <p className="text-sm font-semibold text-[#0B1524] dark:text-[#F1F0EB] leading-snug">
+                          <p className="text-sm font-semibold text-[#111111] dark:text-[#F3F2ED] leading-snug">
                             {item.title}
                           </p>
                         </Link>
@@ -813,17 +813,17 @@ export default function IntelligenceSuiteClient({
             {/* TAB 5: GEOPOLITICAL TIMELINE */}
             {activeTab === "timeline" && (
               <section className="space-y-5">
-                <div className="rounded-lg border border-[#D5DDE6] dark:border-[#293B50] bg-[#EBF0F5]/70 dark:bg-[#132238] p-6 flex flex-wrap items-center justify-between gap-4">
+                <div className="rounded-lg border border-[#E5E7EB] dark:border-[#1E2E3B] bg-[#F8F8F7]/70 dark:bg-[#101923] p-6 flex flex-wrap items-center justify-between gap-4">
                   <div>
-                    <p className="font-mono text-[10px] tracking-[0.2em] uppercase text-[#9E762A] dark:text-[#E6BD72] font-bold">
+                    <p className="font-mono text-[10px] tracking-[0.2em] uppercase text-[#C81E1E] dark:text-[#E99A38] font-bold">
                       HISTORICAL MILESTONES &amp; LIVE WIRE CHRONOLOGY
                     </p>
-                    <h1 className="font-serif text-3xl font-bold text-[#0B1524] dark:text-[#F1F0EB] mt-1">
+                    <h1 className="font-serif text-3xl font-bold text-[#111111] dark:text-[#F3F2ED] mt-1">
                       Geopolitical Timeline
                     </h1>
                   </div>
 
-                  <div className="inline-flex p-1 rounded-md bg-[#D5DDE6]/70 dark:bg-[#0B1524] border border-[#D5DDE6] dark:border-[#293B50] font-mono text-xs">
+                  <div className="inline-flex p-1 rounded-md bg-[#E5E7EB]/70 dark:bg-[#080E15] border border-[#E5E7EB] dark:border-[#1E2E3B] font-mono text-xs">
                     {[
                       { id: "combined", label: "Combined" },
                       { id: "live", label: "Live Wire" },
@@ -835,8 +835,8 @@ export default function IntelligenceSuiteClient({
                         onClick={() => setTimelineMode(m.id)}
                         className={`px-3 py-1.5 rounded transition-colors ${
                           timelineMode === m.id
-                            ? "bg-[#9E762A] dark:bg-[#E6BD72] text-[#FFFFFF] dark:text-[#0B1524] font-semibold shadow-sm"
-                            : "text-[#475A72] dark:text-[#B2BDCA] hover:text-[#0B1524] dark:hover:text-[#F1F0EB]"
+                            ? "bg-[#111111] dark:bg-[#E99A38] text-white dark:text-[#080E15] font-semibold shadow-sm"
+                            : "text-[#525252] dark:text-[#AAB6C0] hover:text-[#111111] dark:hover:text-[#F3F2ED]"
                         }`}
                       >
                         {m.label}
@@ -845,16 +845,17 @@ export default function IntelligenceSuiteClient({
                   </div>
                 </div>
 
-                <div className="relative pl-6 border-l border-[#D5DDE6] dark:border-[#293B50] space-y-4">
+                <div className="relative pl-6 border-l border-[#E5E7EB] dark:border-[#1E2E3B] space-y-4">
                   {(timelineMode === "combined" || timelineMode === "live") &&
                     articles.slice(0, 8).map((item) => (
                       <div
                         key={`live-${item.id}`}
-                        className="relative rounded-lg border border-[#D5DDE6] dark:border-[#293B50] bg-[#FFFFFF] dark:bg-[#192B40] p-4"
+                        className="relative rounded-lg border border-[#E5E7EB] dark:border-[#1E2E3B] bg-white dark:bg-[#101923] p-4"
                       >
-                        <span className="absolute -left-[31px] top-5 w-3 h-3 rounded-full bg-[#9E762A] dark:bg-[#E6BD72] ring-4 ring-[#FFFFFF] dark:ring-[#0B1524]" />
-                        <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] text-[#475A72] dark:text-[#779AB8] mb-1">
-                          <span className="text-[#9E762A] dark:text-[#E6BD72] font-bold uppercase">
+                        <span className="absolute -left-[31px] top-5 w-3 h-3 rounded-full bg-[#C81E1E] dark:bg-[#E99A38] ring-4 ring-white dark:ring-[#080E15]" />
+                        <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] text-[#525252] dark:text-[#247C83] mb-1">
+                          <span className="inline-flex items-center gap-1.5 text-[#C81E1E] dark:text-[#F3F2ED] font-bold uppercase">
+                            <span className="live-red-dot" aria-hidden="true" />
                             LIVE WIRE
                           </span>
                           <span>·</span>
@@ -862,12 +863,12 @@ export default function IntelligenceSuiteClient({
                         </div>
                         <Link
                           href={`/news/${generateArticleSlug(item)}`}
-                          className="font-serif text-lg font-bold text-[#0B1524] dark:text-[#F1F0EB] hover:text-[#9E762A] dark:hover:text-[#E6BD72] transition-colors block"
+                          className="font-serif text-lg font-bold text-[#111111] dark:text-[#F3F2ED] hover:text-[#C81E1E] dark:hover:text-[#F2A64A] transition-colors block"
                         >
                           {item.title}
                         </Link>
                         {item.summary && (
-                          <p className="text-xs text-[#475A72] dark:text-[#B2BDCA] mt-1 line-clamp-2">
+                          <p className="text-xs text-[#525252] dark:text-[#AAB6C0] mt-1 line-clamp-2">
                             {item.summary}
                           </p>
                         )}
@@ -878,11 +879,11 @@ export default function IntelligenceSuiteClient({
                     HISTORICAL_GEOPOLITICAL_TIMELINE.map((ev) => (
                       <div
                         key={ev.id}
-                        className="relative rounded-lg border border-[#D5DDE6] dark:border-[#293B50] bg-[#EBF0F5]/60 dark:bg-[#132238] p-4"
+                        className="relative rounded-lg border border-[#E5E7EB] dark:border-[#1E2E3B] bg-[#F8F8F7]/60 dark:bg-[#101923] p-4"
                       >
-                        <span className="absolute -left-[31px] top-5 w-3 h-3 rounded-full bg-[#3B6282] dark:bg-[#779AB8] ring-4 ring-[#FFFFFF] dark:ring-[#0B1524]" />
-                        <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] text-[#475A72] dark:text-[#779AB8] mb-1">
-                          <span className="text-[#0B1524] dark:text-[#E6BD72] font-bold">
+                        <span className="absolute -left-[31px] top-5 w-3 h-3 rounded-full bg-[#525252] dark:bg-[#247C83] ring-4 ring-white dark:ring-[#080E15]" />
+                        <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] text-[#525252] dark:text-[#247C83] mb-1">
+                          <span className="text-[#111111] dark:text-[#E99A38] font-bold">
                             {ev.year}
                           </span>
                           <span>·</span>
@@ -890,10 +891,10 @@ export default function IntelligenceSuiteClient({
                           <span>·</span>
                           <span>{ev.region}</span>
                         </div>
-                        <h3 className="font-serif text-lg font-bold text-[#0B1524] dark:text-[#F1F0EB]">
+                        <h3 className="font-serif text-lg font-bold text-[#111111] dark:text-[#F3F2ED]">
                           {ev.title}
                         </h3>
-                        <p className="text-xs text-[#24364B] dark:text-[#D5DEE8] mt-1 leading-relaxed">
+                        <p className="text-xs text-[#374151] dark:text-[#AAB6C0] mt-1 leading-relaxed">
                           {ev.summary}
                         </p>
                       </div>
@@ -906,12 +907,12 @@ export default function IntelligenceSuiteClient({
             {activeTab === "my-feed" && (
               <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 <div className="lg:col-span-4 space-y-5">
-                  <div className="rounded-lg border border-[#D5DDE6] dark:border-[#293B50] bg-[#EBF0F5]/70 dark:bg-[#132238] p-5 space-y-4">
+                  <div className="rounded-lg border border-[#E5E7EB] dark:border-[#1E2E3B] bg-[#F8F8F7]/70 dark:bg-[#101923] p-5 space-y-4">
                     <div>
-                      <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-[#0B1524] dark:text-[#F1F0EB]">
+                      <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-[#111111] dark:text-[#F3F2ED]">
                         Follow Countries
                       </h2>
-                      <p className="text-[11px] text-[#475A72] dark:text-[#B2BDCA] mt-0.5">
+                      <p className="text-[11px] text-[#525252] dark:text-[#AAB6C0] mt-0.5">
                         Personalize your My Wire stream across the site.
                       </p>
                     </div>
@@ -925,8 +926,8 @@ export default function IntelligenceSuiteClient({
                             onClick={() => toggleFollowCountry(country)}
                             className={`px-2.5 py-1.5 rounded-md font-mono text-[11px] flex items-center gap-1 border transition-colors ${
                               active
-                                ? "bg-[#9E762A] dark:bg-[#E6BD72] text-[#FFFFFF] dark:text-[#0B1524] border-[#9E762A] dark:border-[#E6BD72] font-semibold"
-                                : "bg-[#FFFFFF] dark:bg-[#192B40] text-[#0B1524] dark:text-[#B2BDCA] border-[#D5DDE6] dark:border-[#293B50] hover:border-[#9E762A] dark:hover:border-[#E6BD72]/60"
+                                ? "bg-[#111111] dark:bg-[#E99A38] text-white dark:text-[#080E15] border-[#111111] dark:border-[#E99A38] font-semibold"
+                                : "bg-white dark:bg-[#101923] text-[#111111] dark:text-[#AAB6C0] border-[#E5E7EB] dark:border-[#1E2E3B] hover:border-[#111111] dark:hover:border-[#E99A38]/60"
                             }`}
                           >
                             {active ? <Check size={11} /> : <Plus size={11} />}
@@ -937,8 +938,8 @@ export default function IntelligenceSuiteClient({
                     </div>
                   </div>
 
-                  <div className="rounded-lg border border-[#D5DDE6] dark:border-[#293B50] bg-[#EBF0F5]/70 dark:bg-[#132238] p-5 space-y-4">
-                    <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-[#0B1524] dark:text-[#F1F0EB]">
+                  <div className="rounded-lg border border-[#E5E7EB] dark:border-[#1E2E3B] bg-[#F8F8F7]/70 dark:bg-[#101923] p-5 space-y-4">
+                    <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-[#111111] dark:text-[#F3F2ED]">
                       Follow Intelligence Desks
                     </h2>
                     <div className="flex flex-wrap gap-1.5">
@@ -951,8 +952,8 @@ export default function IntelligenceSuiteClient({
                             onClick={() => toggleFollowTopic(topic)}
                             className={`px-2.5 py-1.5 rounded-md font-mono text-[11px] flex items-center gap-1 border transition-colors ${
                               active
-                                ? "bg-[#9E762A] dark:bg-[#E6BD72] text-[#FFFFFF] dark:text-[#0B1524] border-[#9E762A] dark:border-[#E6BD72] font-semibold"
-                                : "bg-[#FFFFFF] dark:bg-[#192B40] text-[#0B1524] dark:text-[#B2BDCA] border-[#D5DDE6] dark:border-[#293B50] hover:border-[#9E762A] dark:hover:border-[#E6BD72]/60"
+                                ? "bg-[#111111] dark:bg-[#E99A38] text-white dark:text-[#080E15] border-[#111111] dark:border-[#E99A38] font-semibold"
+                                : "bg-white dark:bg-[#101923] text-[#111111] dark:text-[#AAB6C0] border-[#E5E7EB] dark:border-[#1E2E3B] hover:border-[#111111] dark:hover:border-[#E99A38]/60"
                             }`}
                           >
                             {active ? <Check size={11} /> : <Plus size={11} />}
@@ -963,15 +964,15 @@ export default function IntelligenceSuiteClient({
                     </div>
                   </div>
 
-                  <div className="rounded-lg border border-[#D5DDE6] dark:border-[#293B50] bg-[#EBF0F5]/70 dark:bg-[#132238] p-5 space-y-3">
-                    <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-[#0B1524] dark:text-[#F1F0EB] flex items-center justify-between">
+                  <div className="rounded-lg border border-[#E5E7EB] dark:border-[#1E2E3B] bg-[#F8F8F7]/70 dark:bg-[#101923] p-5 space-y-3">
+                    <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-[#111111] dark:text-[#F3F2ED] flex items-center justify-between">
                       <span>Saved Reading List</span>
-                      <span className="text-[#9E762A] dark:text-[#E6BD72] tabular-nums">
+                      <span className="text-[#C81E1E] dark:text-[#E99A38] tabular-nums">
                         {savedArticles.length}
                       </span>
                     </h2>
                     {savedArticles.length === 0 ? (
-                      <p className="text-xs text-[#475A72] dark:text-[#B2BDCA]">
+                      <p className="text-xs text-[#525252] dark:text-[#AAB6C0]">
                         Bookmark any dispatch across GEOPOLITIC.IN to save it here for offline
                         reading.
                       </p>
@@ -980,11 +981,11 @@ export default function IntelligenceSuiteClient({
                         {savedArticles.map((art) => (
                           <li
                             key={art.id}
-                            className="pb-2.5 border-b border-[#D5DDE6]/70 dark:border-[#293B50] last:border-b-0 last:pb-0"
+                            className="pb-2.5 border-b border-[#E5E7EB]/70 dark:border-[#1E2E3B] last:border-b-0 last:pb-0"
                           >
                             <Link
                               href={`/news/${generateArticleSlug(art)}`}
-                              className="text-xs font-semibold text-[#0B1524] dark:text-[#F1F0EB] hover:text-[#9E762A] dark:hover:text-[#E6BD72] leading-snug block"
+                              className="text-xs font-semibold text-[#111111] dark:text-[#F3F2ED] hover:text-[#C81E1E] dark:hover:text-[#F2A64A] leading-snug block"
                             >
                               {art.title}
                             </Link>
@@ -996,12 +997,12 @@ export default function IntelligenceSuiteClient({
                 </div>
 
                 <div className="lg:col-span-8 space-y-4">
-                  <div className="flex items-center justify-between pb-2.5 border-b border-[#D5DDE6] dark:border-[#293B50]">
-                    <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-[#0B1524] dark:text-[#F1F0EB] flex items-center gap-2">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#9E762A] dark:bg-[#E6BD72]" />
+                  <div className="flex items-center justify-between pb-2.5 border-b border-[#E5E7EB] dark:border-[#1E2E3B]">
+                    <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-[#111111] dark:text-[#F3F2ED] flex items-center gap-2">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#C81E1E] dark:bg-[#E99A38]" />
                       My Personalized Intelligence Wire
                     </h2>
-                    <span className="font-mono text-xs text-[#475A72] dark:text-[#779AB8] tabular-nums">
+                    <span className="font-mono text-xs text-[#525252] dark:text-[#247C83] tabular-nums">
                       {personalizedFeed.length} matching dispatches
                     </span>
                   </div>
@@ -1009,10 +1010,10 @@ export default function IntelligenceSuiteClient({
                   {personalizedFeed.slice(0, 16).map((item) => (
                     <article
                       key={item.id}
-                      className="editorial-card rounded-lg border border-[#D5DDE6] dark:border-[#293B50] bg-[#FFFFFF] dark:bg-[#192B40] p-4 hover:border-[#9E762A] dark:hover:border-[#E6BD72]/55"
+                      className="editorial-card rounded-lg border border-[#E5E7EB] dark:border-[#1E2E3B] bg-white dark:bg-[#101923] p-4 hover:border-[#111111] dark:hover:border-[#E99A38]/55"
                     >
-                      <div className="font-mono text-[10px] text-[#475A72] dark:text-[#779AB8] mb-1.5 tabular-nums">
-                        <span className="text-[#9E762A] dark:text-[#E6BD72] uppercase font-semibold">
+                      <div className="font-mono text-[10px] text-[#525252] dark:text-[#247C83] mb-1.5 tabular-nums">
+                        <span className="text-[#C81E1E] dark:text-[#E99A38] uppercase font-semibold">
                           MY WIRE
                         </span>{" "}
                         · {formatTime(item.published_at || item.created_at)} ·{" "}
@@ -1020,12 +1021,12 @@ export default function IntelligenceSuiteClient({
                       </div>
                       <Link
                         href={`/news/${generateArticleSlug(item)}`}
-                        className="font-serif text-lg font-bold text-[#0B1524] dark:text-[#F1F0EB] hover:text-[#9E762A] dark:hover:text-[#E6BD72] transition-colors block"
+                        className="font-serif text-lg font-bold text-[#111111] dark:text-[#F3F2ED] hover:text-[#C81E1E] dark:hover:text-[#F2A64A] transition-colors block"
                       >
                         {item.title}
                       </Link>
                       {item.summary && (
-                        <p className="text-xs text-[#475A72] dark:text-[#B2BDCA] mt-1.5 line-clamp-2">
+                        <p className="text-xs text-[#525252] dark:text-[#AAB6C0] mt-1.5 line-clamp-2">
                           {item.summary}
                         </p>
                       )}
@@ -1038,23 +1039,23 @@ export default function IntelligenceSuiteClient({
             {/* TAB 7: DAILY KNOWLEDGE QUIZ */}
             {activeTab === "quiz" && (
               <section className="max-w-3xl mx-auto space-y-5">
-                <div className="rounded-lg border border-[#D5DDE6] dark:border-[#293B50] bg-[#FFFFFF] dark:bg-[#132238] p-6">
-                  <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-[#D5DDE6] dark:border-[#293B50]">
+                <div className="rounded-lg border border-[#E5E7EB] dark:border-[#1E2E3B] bg-white dark:bg-[#101923] p-6">
+                  <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-[#E5E7EB] dark:border-[#1E2E3B]">
                     <div>
-                      <p className="font-mono text-[10px] tracking-[0.2em] uppercase text-[#9E762A] dark:text-[#E6BD72] font-bold">
+                      <p className="font-mono text-[10px] tracking-[0.2em] uppercase text-[#C81E1E] dark:text-[#E99A38] font-bold">
                         GEOPOLITIC.IN ANALYST CHALLENGE
                       </p>
-                      <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#0B1524] dark:text-[#F1F0EB] mt-1">
+                      <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#111111] dark:text-[#F3F2ED] mt-1">
                         Daily Geopolitics &amp; IR Quiz
                       </h1>
                     </div>
                     <div className="flex items-center gap-3 font-mono text-xs tabular-nums">
-                      <span className="px-3 py-1.5 rounded-md bg-[#EBF0F5] dark:bg-[#192B40] border border-[#D5DDE6] dark:border-[#293B50]">
+                      <span className="px-3 py-1.5 rounded-md bg-[#F8F8F7] dark:bg-[#101923] border border-[#E5E7EB] dark:border-[#1E2E3B]">
                         Score:{" "}
                         <strong className="text-emerald-600 dark:text-emerald-400">{quizScore}</strong>
                         /{DAILY_GEOPOLITICAL_QUIZ.length}
                       </span>
-                      <span className="px-3 py-1.5 rounded-md bg-[#9E762A]/12 dark:bg-[#E6BD72]/15 border border-[#9E762A]/35 dark:border-[#E6BD72]/40 text-[#9E762A] dark:text-[#E6BD72]">
+                      <span className="px-3 py-1.5 rounded-md bg-[#C81E1E]/12 dark:bg-[#E99A38]/15 border border-[#C81E1E]/35 dark:border-[#E99A38]/40 text-[#C81E1E] dark:text-[#E99A38]">
                         Best: {bestScore}
                       </span>
                     </div>
@@ -1064,12 +1065,12 @@ export default function IntelligenceSuiteClient({
                     <div className="text-center py-8 space-y-4">
                       <Sparkles
                         size={36}
-                        className="mx-auto text-[#9E762A] dark:text-[#E6BD72]"
+                        className="mx-auto text-[#C81E1E] dark:text-[#E99A38]"
                       />
-                      <h2 className="font-serif text-3xl font-bold text-[#0B1524] dark:text-[#F1F0EB]">
+                      <h2 className="font-serif text-3xl font-bold text-[#111111] dark:text-[#F3F2ED]">
                         Final Score: {quizScore} / {DAILY_GEOPOLITICAL_QUIZ.length}
                       </h2>
-                      <p className="text-sm text-[#475A72] dark:text-[#B2BDCA] max-w-md mx-auto">
+                      <p className="text-sm text-[#525252] dark:text-[#AAB6C0] max-w-md mx-auto">
                         {quizScore >= 7
                           ? "Outstanding strategic command. You read global power shifts like a senior analyst."
                           : quizScore >= 5
@@ -1079,7 +1080,7 @@ export default function IntelligenceSuiteClient({
                       <button
                         type="button"
                         onClick={resetQuiz}
-                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-[#9E762A] dark:bg-[#E6BD72] hover:bg-[#8A6522] dark:hover:bg-[#F1D293] text-[#FFFFFF] dark:text-[#0B1524] font-mono text-xs font-bold uppercase tracking-wider"
+                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-md bg-[#111111] dark:bg-[#E99A38] hover:bg-[#C81E1E] dark:hover:bg-[#F2A64A] text-white dark:text-[#080E15] font-mono text-xs font-bold uppercase tracking-wider"
                       >
                         <RotateCcw size={14} />
                         <span>Retake Quiz</span>
@@ -1087,8 +1088,8 @@ export default function IntelligenceSuiteClient({
                     </div>
                   ) : (
                     <div className="space-y-5">
-                      <div className="flex items-center justify-between font-mono text-[11px] text-[#475A72] dark:text-[#779AB8]">
-                        <span className="text-[#9E762A] dark:text-[#E6BD72] uppercase font-semibold">
+                      <div className="flex items-center justify-between font-mono text-[11px] text-[#525252] dark:text-[#247C83]">
+                        <span className="text-[#C81E1E] dark:text-[#E99A38] uppercase font-semibold">
                           {currentQuestion.topic}
                         </span>
                         <span>
@@ -1096,7 +1097,7 @@ export default function IntelligenceSuiteClient({
                         </span>
                       </div>
 
-                      <h2 className="font-serif text-xl sm:text-2xl font-bold text-[#0B1524] dark:text-[#F1F0EB] leading-snug">
+                      <h2 className="font-serif text-xl sm:text-2xl font-bold text-[#111111] dark:text-[#F3F2ED] leading-snug">
                         {currentQuestion.question}
                       </h2>
 
@@ -1105,7 +1106,7 @@ export default function IntelligenceSuiteClient({
                           const isPicked = selectedOption === idx;
                           const isCorrect = idx === currentQuestion.correctIndex;
                           let btnStyle =
-                            "bg-[#EBF0F5]/70 dark:bg-[#192B40] border-[#D5DDE6] dark:border-[#293B50] text-[#0B1524] dark:text-[#F1F0EB] hover:border-[#9E762A] dark:hover:border-[#E6BD72]";
+                            "bg-[#F8F8F7]/70 dark:bg-[#101923] border-[#E5E7EB] dark:border-[#1E2E3B] text-[#111111] dark:text-[#F3F2ED] hover:border-[#111111] dark:hover:border-[#E99A38]";
                           if (selectedOption !== null) {
                             if (isCorrect) {
                               btnStyle =
@@ -1115,7 +1116,7 @@ export default function IntelligenceSuiteClient({
                                 "bg-rose-50 dark:bg-rose-950/40 border-rose-400/60 text-rose-900 dark:text-rose-200";
                             } else {
                               btnStyle =
-                                "bg-[#EBF0F5]/40 dark:bg-[#132238]/60 border-[#D5DDE6]/70 dark:border-[#293B50]/60 text-[#475A72] dark:text-[#779AB8]";
+                                "bg-[#F8F8F7]/40 dark:bg-[#101923]/60 border-[#E5E7EB]/70 dark:border-[#1E2E3B]/60 text-[#525252] dark:text-[#247C83]";
                             }
                           }
 
@@ -1151,9 +1152,9 @@ export default function IntelligenceSuiteClient({
                       </div>
 
                       {selectedOption !== null && (
-                        <div className="p-4 rounded-md bg-[#EBF0F5]/80 dark:bg-[#192B40] border border-[#D5DDE6] dark:border-[#293B50] space-y-3">
-                          <p className="text-xs text-[#24364B] dark:text-[#D5DEE8] leading-relaxed">
-                            <strong className="text-[#9E762A] dark:text-[#E6BD72]">
+                        <div className="p-4 rounded-md bg-[#F8F8F7]/80 dark:bg-[#101923] border border-[#E5E7EB] dark:border-[#1E2E3B] space-y-3">
+                          <p className="text-xs text-[#374151] dark:text-[#AAB6C0] leading-relaxed">
+                            <strong className="text-[#C81E1E] dark:text-[#E99A38]">
                               Analyst Note:
                             </strong>{" "}
                             {currentQuestion.explanation}
@@ -1161,7 +1162,7 @@ export default function IntelligenceSuiteClient({
                           <button
                             type="button"
                             onClick={handleNextQuestion}
-                            className="px-4 py-2 rounded-md bg-[#9E762A] dark:bg-[#E6BD72] hover:bg-[#8A6522] dark:hover:bg-[#F1D293] text-[#FFFFFF] dark:text-[#0B1524] font-mono text-xs font-bold uppercase tracking-wider"
+                            className="px-4 py-2 rounded-md bg-[#111111] dark:bg-[#E99A38] hover:bg-[#C81E1E] dark:hover:bg-[#F2A64A] text-white dark:text-[#080E15] font-mono text-xs font-bold uppercase tracking-wider"
                           >
                             {quizIndex + 1 < DAILY_GEOPOLITICAL_QUIZ.length
                               ? "Next Question →"

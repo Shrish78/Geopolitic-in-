@@ -3,14 +3,22 @@
 @tailwind utilities;
 
 :root {
-  --bg-main: #0B1524;
-  --bg-secondary: #132238;
-  --bg-card: #192B40;
-  --accent-gold: #E6BD72;
-  --accent-steel: #779AB8;
-  --text-main: #F1F0EB;
-  --text-secondary: #B2BDCA;
-  --border-slate: #293B50;
+  --bg-light: #FFFFFF;
+  --bg-light-subtle: #F8F8F7;
+  --text-light: #111111;
+  --text-light-muted: #525252;
+  --accent-red: #C81E1E;
+  --highlight-yellow: #FDE047;
+  --border-light: #E5E7EB;
+
+  --night-obsidian: #080E15;
+  --night-charcoal: #101923;
+  --night-deep-teal: #12313A;
+  --night-teal: #247C83;
+  --night-amber: #E99A38;
+  --night-orange: #F2A64A;
+  --night-text: #F3F2ED;
+  --night-text-muted: #AAB6C0;
 }
 
 html, body {
@@ -28,12 +36,33 @@ h1, h2, h3 {
 @keyframes fadeSlideUp {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
     transform: translateY(0);
   }
+}
+
+@keyframes liveBlink {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.25;
+    transform: scale(0.88);
+  }
+}
+
+.live-red-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background-color: #DC2626;
+  animation: liveBlink 1.35s ease-in-out infinite;
+  flex-shrink: 0;
 }
 
 @keyframes geoTickerScroll {
@@ -56,19 +85,11 @@ h1, h2, h3 {
 }
 
 .editorial-card {
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 0.2s ease,
-    background-color 0.2s ease;
-}
-
-.editorial-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 12px 28px -12px rgba(4, 10, 20, 0.48);
+  transition: border-color 0.18s ease, background-color 0.18s ease;
 }
 
 button, a {
-  transition: color 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, opacity 0.18s ease, transform 0.18s ease;
+  transition: color 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, opacity 0.16s ease;
 }
 
 .editorial-photo {
@@ -82,10 +103,10 @@ button, a {
 
 /* Respect reduced motion preferences */
 @media (prefers-reduced-motion: reduce) {
-  .geo-ticker-track {
+  .geo-ticker-track,
+  .live-red-dot {
     animation: none;
   }
-  .editorial-card:hover,
   .editorial-card:hover .editorial-photo {
     transform: none;
   }

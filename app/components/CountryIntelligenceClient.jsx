@@ -56,12 +56,12 @@ function getRecencyTier(isoString) {
   if (!Number.isFinite(ts)) return null;
   const ageMs = Date.now() - ts;
   if (ageMs >= 0 && ageMs < 2 * 60 * 60 * 1000) {
-    return { label: "Breaking", tone: "text-[#9E762A] dark:text-[#E6BD72] font-semibold" };
+    return { label: "Breaking", tone: "text-[#C81E1E] dark:text-[#E99A38] font-semibold" };
   }
   if (ageMs >= 0 && ageMs < 8 * 60 * 60 * 1000) {
-    return { label: "Developing", tone: "text-[#3B6282] dark:text-[#779AB8] font-semibold" };
+    return { label: "Developing", tone: "text-[#111111] dark:text-[#247C83] font-semibold" };
   }
-  return { label: "Report", tone: "text-[#475A72] dark:text-[#B2BDCA]" };
+  return { label: "Report", tone: "text-[#525252] dark:text-[#AAB6C0]" };
 }
 
 function formatPublishedTimestamp(isoString) {
@@ -110,7 +110,7 @@ export default function CountryIntelligenceClient({
 }) {
   const router = useRouter();
 
-  const [darkMode, setDarkMode] = useState(true);
+  const [darkMode, setDarkMode] = useState(false);
   const [activeTab, setActiveTab] = useState(initialTab);
   const [activeCategory, setActiveCategory] = useState("All");
   const [searchQuery, setSearchQuery] = useState("");
@@ -457,17 +457,17 @@ export default function CountryIntelligenceClient({
 
   return (
     <div className={darkMode ? "dark" : ""}>
-      <div className="min-h-screen overflow-x-clip bg-[#F4F2EC] dark:bg-[#0B1524] text-[#0B1524] dark:text-[#F1F0EB] transition-colors">
-        <div className="max-w-6xl mx-auto bg-[#FFFFFF] dark:bg-[#0B1524] border-x border-[#D5DDE6] dark:border-[#293B50] min-h-screen shadow-sm">
+      <div className="min-h-screen overflow-x-clip bg-[#F8F8F7] dark:bg-[#080E15] text-[#111111] dark:text-[#F3F2ED] transition-colors">
+        <div className="max-w-6xl mx-auto bg-white dark:bg-[#080E15] border-x border-[#E5E7EB] dark:border-[#1E2E3B] min-h-screen shadow-sm">
           {/* STICKY TOP NAVIGATION BAR */}
-          <header className="px-4 sm:px-6 py-3 border-b border-[#D5DDE6] dark:border-[#293B50] sticky top-0 z-40 bg-[#FFFFFF]/95 dark:bg-[#0B1524]/95 backdrop-blur-md">
+          <header className="px-4 sm:px-6 py-3 border-b border-[#E5E7EB] dark:border-[#1E2E3B] sticky top-0 z-40 bg-white/95 dark:bg-[#080E15]/95 backdrop-blur-md">
             <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
               {/* Zone 1: Back + Brand */}
               <div className="flex items-center gap-2.5 min-w-0">
                 <Link
                   href="/"
                   aria-label="Back to GEOPOLITIC.IN portal"
-                  className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-md flex items-center justify-center bg-[#EBF0F5] dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] text-[#0B1524] dark:text-[#F1F0EB] hover:border-[#9E762A] dark:hover:border-[#E6BD72] transition-colors"
+                  className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-md flex items-center justify-center bg-[#F8F8F7] dark:bg-[#101923] border border-[#E5E7EB] dark:border-[#1E2E3B] text-[#111111] dark:text-[#F3F2ED] hover:border-[#111111] dark:hover:border-[#E99A38] transition-colors"
                 >
                   <ArrowLeft size={15} strokeWidth={1.75} aria-hidden="true" />
                 </Link>
@@ -479,9 +479,9 @@ export default function CountryIntelligenceClient({
                   <GeopoliticBrand size="sm" />
                 </Link>
 
-                <span className="hidden md:inline text-[#D5DDE6] dark:text-[#293B50]">/</span>
+                <span className="hidden md:inline text-[#E5E7EB] dark:text-[#1E2E3B]">/</span>
 
-                <span className="hidden md:inline font-mono text-xs text-[#475A72] dark:text-[#779AB8] truncate">
+                <span className="hidden md:inline font-mono text-xs text-[#525252] dark:text-[#247C83] truncate">
                   Country Intelligence
                 </span>
               </div>
@@ -494,7 +494,7 @@ export default function CountryIntelligenceClient({
                     type="button"
                     onClick={() => setSwitcherOpen((prev) => !prev)}
                     aria-expanded={switcherOpen}
-                    className="h-8 sm:h-9 px-2.5 sm:px-3 rounded-md bg-[#EBF0F5] dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] hover:border-[#9E762A] dark:hover:border-[#E6BD72] flex items-center gap-1.5 text-xs font-medium text-[#0B1524] dark:text-[#F1F0EB] transition-colors whitespace-nowrap"
+                    className="h-8 sm:h-9 px-2.5 sm:px-3 rounded-md bg-[#F8F8F7] dark:bg-[#101923] border border-[#E5E7EB] dark:border-[#1E2E3B] hover:border-[#111111] dark:hover:border-[#E99A38] flex items-center gap-1.5 text-xs font-medium text-[#111111] dark:text-[#F3F2ED] transition-colors whitespace-nowrap"
                   >
                     <span className="text-sm leading-none">{profile.flag}</span>
                     <span className="max-w-[96px] sm:max-w-[140px] truncate">{profile.name}</span>
@@ -502,7 +502,7 @@ export default function CountryIntelligenceClient({
                       size={13}
                       strokeWidth={1.75}
                       aria-hidden="true"
-                      className={`text-[#475A72] dark:text-[#779AB8] transition-transform duration-150 ${
+                      className={`text-[#525252] dark:text-[#247C83] transition-transform duration-150 ${
                         switcherOpen ? "rotate-180" : ""
                       }`}
                     />
@@ -515,14 +515,14 @@ export default function CountryIntelligenceClient({
                         onClick={() => setSwitcherOpen(false)}
                         aria-hidden="true"
                       />
-                      <div className="absolute right-0 mt-1.5 z-50 w-64 rounded-lg bg-[#FFFFFF] dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] shadow-editorial overflow-hidden">
-                        <div className="p-2 border-b border-[#D5DDE6] dark:border-[#293B50]">
+                      <div className="absolute right-0 mt-1.5 z-50 w-64 rounded-lg bg-white dark:bg-[#101923] border border-[#E5E7EB] dark:border-[#1E2E3B] shadow-editorial overflow-hidden">
+                        <div className="p-2 border-b border-[#E5E7EB] dark:border-[#1E2E3B]">
                           <div className="relative">
                             <Search
                               size={13}
                               strokeWidth={1.75}
                               aria-hidden="true"
-                              className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#475A72] dark:text-[#779AB8]"
+                              className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#525252] dark:text-[#247C83]"
                             />
                             <input
                               type="text"
@@ -530,7 +530,7 @@ export default function CountryIntelligenceClient({
                               onChange={(e) => setSwitcherSearch(e.target.value)}
                               placeholder="Switch country..."
                               aria-label="Switch country"
-                              className="w-full pl-8 pr-2.5 py-1.5 rounded-md bg-[#F4F2EC] dark:bg-[#0B1524] border border-[#D5DDE6] dark:border-[#293B50] text-xs font-mono text-[#0B1524] dark:text-[#F1F0EB] placeholder:text-[#475A72] dark:placeholder:text-[#779AB8] focus:outline-none focus:border-[#9E762A] dark:focus:border-[#E6BD72]"
+                              className="w-full pl-8 pr-2.5 py-1.5 rounded-md bg-[#F8F8F7] dark:bg-[#080E15] border border-[#E5E7EB] dark:border-[#1E2E3B] text-xs font-mono text-[#111111] dark:text-[#F3F2ED] placeholder:text-[#525252] dark:placeholder:text-[#AAB6C0] focus:outline-none focus:border-[#111111] dark:focus:border-[#E99A38]"
                             />
                           </div>
                         </div>
@@ -548,8 +548,8 @@ export default function CountryIntelligenceClient({
                                 }}
                                 className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-md text-xs transition-colors ${
                                   isCurrent
-                                    ? "bg-[#9E762A] dark:bg-[#E6BD72] text-[#FFFFFF] dark:text-[#0B1524] font-semibold"
-                                    : "text-[#0B1524] dark:text-[#F1F0EB] hover:bg-[#EBF0F5] dark:hover:bg-[#192B40]"
+                                    ? "bg-[#111111] dark:bg-[#E99A38] text-white dark:text-[#080E15] font-semibold"
+                                    : "text-[#111111] dark:text-[#F3F2ED] hover:bg-[#F8F8F7] dark:hover:bg-[#12313A]"
                                 }`}
                               >
                                 <span className="flex items-center gap-2 min-w-0">
@@ -570,7 +570,7 @@ export default function CountryIntelligenceClient({
 
                 <Link
                   href={`/intelligence?tab=compare&a=${encodeURIComponent(profile.slug)}`}
-                  className="hidden md:inline-flex h-8 sm:h-9 px-2.5 rounded-md bg-[#EBF0F5] dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] hover:border-[#9E762A] dark:hover:border-[#E6BD72] items-center gap-1.5 text-[11px] font-mono font-semibold text-[#0B1524] dark:text-[#F1F0EB] transition-colors whitespace-nowrap"
+                  className="hidden md:inline-flex h-8 sm:h-9 px-2.5 rounded-md bg-[#F8F8F7] dark:bg-[#101923] border border-[#E5E7EB] dark:border-[#1E2E3B] hover:border-[#111111] dark:hover:border-[#E99A38] items-center gap-1.5 text-[11px] font-mono font-semibold text-[#111111] dark:text-[#F3F2ED] transition-colors whitespace-nowrap"
                 >
                   <Scale size={13} strokeWidth={1.75} aria-hidden="true" />
                   <span>Compare</span>
@@ -582,13 +582,13 @@ export default function CountryIntelligenceClient({
                   disabled={isRefreshing}
                   aria-label="Refresh country intelligence"
                   title="Refresh live wire and AI briefing"
-                  className="w-8 h-8 sm:w-9 sm:h-9 rounded-md flex items-center justify-center bg-[#EBF0F5] dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] text-[#0B1524] dark:text-[#F1F0EB] hover:border-[#9E762A] dark:hover:border-[#E6BD72] transition-colors disabled:opacity-50"
+                  className="w-8 h-8 sm:w-9 sm:h-9 rounded-md flex items-center justify-center bg-[#F8F8F7] dark:bg-[#101923] border border-[#E5E7EB] dark:border-[#1E2E3B] text-[#111111] dark:text-[#F3F2ED] hover:border-[#111111] dark:hover:border-[#E99A38] transition-colors disabled:opacity-50"
                 >
                   <RefreshCw
                     size={14}
                     strokeWidth={1.75}
                     aria-hidden="true"
-                    className={isRefreshing ? "animate-spin text-[#E6BD72]" : ""}
+                    className={isRefreshing ? "animate-spin text-[#E99A38]" : ""}
                   />
                 </button>
 
@@ -596,7 +596,7 @@ export default function CountryIntelligenceClient({
                   type="button"
                   onClick={toggleTheme}
                   aria-label="Toggle theme"
-                  className="w-8 h-8 sm:w-9 sm:h-9 rounded-md flex items-center justify-center bg-[#EBF0F5] dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] text-[#0B1524] dark:text-[#E6BD72] hover:border-[#9E762A] dark:hover:border-[#E6BD72] transition-colors"
+                  className="w-8 h-8 sm:w-9 sm:h-9 rounded-md flex items-center justify-center bg-[#F8F8F7] dark:bg-[#101923] border border-[#E5E7EB] dark:border-[#1E2E3B] text-[#111111] dark:text-[#E99A38] hover:border-[#111111] dark:hover:border-[#E99A38] transition-colors"
                 >
                   {darkMode ? (
                     <Sun size={15} strokeWidth={1.75} aria-hidden="true" />
@@ -609,7 +609,7 @@ export default function CountryIntelligenceClient({
           </header>
 
           {/* COUNTRY HERO IDENTITY BAND */}
-          <section className="px-4 sm:px-6 py-6 sm:py-7 border-b border-[#D5DDE6] dark:border-[#293B50] bg-[#EBF0F5]/60 dark:bg-[#132238]">
+          <section className="px-4 sm:px-6 py-6 sm:py-7 border-b border-[#E5E7EB] dark:border-[#1E2E3B] bg-[#F8F8F7]/60 dark:bg-[#101923]">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
               <div className="flex items-start gap-3.5 min-w-0">
                 <span
@@ -621,8 +621,8 @@ export default function CountryIntelligenceClient({
                 </span>
 
                 <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] text-[#475A72] dark:text-[#779AB8]">
-                    <span className="text-[#9E762A] dark:text-[#E6BD72] font-semibold uppercase tracking-[0.12em]">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[11px] text-[#525252] dark:text-[#247C83]">
+                    <span className="text-[#C81E1E] dark:text-[#E99A38] font-semibold uppercase tracking-[0.12em]">
                       Country Intelligence Hub
                     </span>
                     <span aria-hidden="true">·</span>
@@ -631,11 +631,11 @@ export default function CountryIntelligenceClient({
                     <span>{profile.region}</span>
                   </div>
 
-                  <h1 className="font-serif text-3xl sm:text-4xl font-bold tracking-tight text-[#0B1524] dark:text-[#F1F0EB] mt-1 leading-tight">
+                  <h1 className="font-serif text-3xl sm:text-4xl font-bold tracking-tight text-[#111111] dark:text-[#F3F2ED] mt-1 leading-tight">
                     {profile.name}
                   </h1>
 
-                  <p className="text-xs sm:text-sm text-[#475A72] dark:text-[#B2BDCA] mt-1">
+                  <p className="text-xs sm:text-sm text-[#525252] dark:text-[#AAB6C0] mt-1">
                     {profile.officialName} · Capital: {profile.capital}
                   </p>
                 </div>
@@ -643,14 +643,14 @@ export default function CountryIntelligenceClient({
 
               {/* View Switcher + Direct Portal News Link */}
               <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <div className="inline-flex items-center p-1 rounded-md bg-[#D5DDE6]/70 dark:bg-[#0B1524] border border-[#D5DDE6] dark:border-[#293B50]">
+                <div className="inline-flex items-center p-1 rounded-md bg-[#E5E7EB]/70 dark:bg-[#080E15] border border-[#E5E7EB] dark:border-[#1E2E3B]">
                   <button
                     type="button"
                     onClick={() => setActiveTab("intelligence")}
                     className={`px-3 py-1.5 rounded text-xs font-semibold transition-colors whitespace-nowrap ${
                       activeTab === "intelligence"
-                        ? "bg-[#9E762A] dark:bg-[#E6BD72] text-[#FFFFFF] dark:text-[#0B1524] shadow-sm"
-                        : "text-[#475A72] dark:text-[#B2BDCA] hover:text-[#0B1524] dark:hover:text-[#F1F0EB]"
+                        ? "bg-[#111111] dark:bg-[#E99A38] text-white dark:text-[#080E15] shadow-sm"
+                        : "text-[#525252] dark:text-[#AAB6C0] hover:text-[#111111] dark:hover:text-[#F3F2ED]"
                     }`}
                   >
                     Intelligence Hub
@@ -660,8 +660,8 @@ export default function CountryIntelligenceClient({
                     onClick={() => setActiveTab("profile")}
                     className={`px-3 py-1.5 rounded text-xs font-semibold transition-colors whitespace-nowrap ${
                       activeTab === "profile"
-                        ? "bg-[#9E762A] dark:bg-[#E6BD72] text-[#FFFFFF] dark:text-[#0B1524] shadow-sm"
-                        : "text-[#475A72] dark:text-[#B2BDCA] hover:text-[#0B1524] dark:hover:text-[#F1F0EB]"
+                        ? "bg-[#111111] dark:bg-[#E99A38] text-white dark:text-[#080E15] shadow-sm"
+                        : "text-[#525252] dark:text-[#AAB6C0] hover:text-[#111111] dark:hover:text-[#F3F2ED]"
                     }`}
                   >
                     Country Profile
@@ -670,7 +670,7 @@ export default function CountryIntelligenceClient({
 
                 <Link
                   href={`/?country=${encodeURIComponent(profile.name)}`}
-                  className="px-3 py-2 rounded-md border border-[#D5DDE6] dark:border-[#293B50] bg-[#FFFFFF] dark:bg-[#192B40] hover:border-[#9E762A] dark:hover:border-[#E6BD72] text-xs font-mono font-semibold text-[#0B1524] dark:text-[#F1F0EB] transition-colors whitespace-nowrap"
+                  className="px-3 py-2 rounded-md border border-[#E5E7EB] dark:border-[#1E2E3B] bg-white dark:bg-[#101923] hover:border-[#111111] dark:hover:border-[#E99A38] text-xs font-mono font-semibold text-[#111111] dark:text-[#F3F2ED] transition-colors whitespace-nowrap"
                 >
                   Portal Feed →
                 </Link>
@@ -678,27 +678,27 @@ export default function CountryIntelligenceClient({
             </div>
 
             {/* Clean Unboxed Live Telemetry Row */}
-            <div className="mt-4 pt-3 border-t border-[#D5DDE6] dark:border-[#293B50] flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-[#475A72] dark:text-[#B2BDCA] tabular-nums">
+            <div className="mt-4 pt-3 border-t border-[#E5E7EB] dark:border-[#1E2E3B] flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-[#525252] dark:text-[#AAB6C0] tabular-nums">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span>
-                  <strong className="text-[#0B1524] dark:text-[#E6BD72]">{articles.length}</strong>{" "}
+                  <strong className="text-[#111111] dark:text-[#E99A38]">{articles.length}</strong>{" "}
                   verified {articles.length === 1 ? "dispatch" : "dispatches"}
                 </span>
                 <span aria-hidden="true">·</span>
                 <span>
-                  <strong className="text-[#0B1524] dark:text-[#F1F0EB]">{publishers.length}</strong>{" "}
+                  <strong className="text-[#111111] dark:text-[#F3F2ED]">{publishers.length}</strong>{" "}
                   international {publishers.length === 1 ? "source" : "sources"}
                 </span>
                 <span aria-hidden="true">·</span>
                 <span>
-                  <strong className="text-[#0B1524] dark:text-[#F1F0EB]">
+                  <strong className="text-[#111111] dark:text-[#F3F2ED]">
                     {relatedCountries.length}
                   </strong>{" "}
                   related nations
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[#475A72] dark:text-[#779AB8]">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[#525252] dark:text-[#247C83]">
                 {latestPublishedLabel && <span>Latest story {latestPublishedLabel}</span>}
                 {lastUpdatedLabel && (
                   <>
@@ -713,7 +713,7 @@ export default function CountryIntelligenceClient({
             </div>
 
             {refreshError && (
-              <p className="mt-2 font-mono text-[11px] text-[#9E762A] dark:text-[#E6BD72]">
+              <p className="mt-2 font-mono text-[11px] text-[#C81E1E] dark:text-[#E99A38]">
                 {refreshError}
               </p>
             )}
@@ -722,42 +722,42 @@ export default function CountryIntelligenceClient({
           {activeTab === "profile" ? (
             /* DEDICATED COUNTRY PROFILE VIEW */
             <section className="px-4 sm:px-6 py-6 space-y-6">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pb-6 border-b border-[#D5DDE6] dark:border-[#293B50]">
-                <div className="p-4 rounded-md border border-[#D5DDE6] dark:border-[#293B50] bg-[#EBF0F5]/60 dark:bg-[#192B40]">
-                  <p className="font-mono text-[10px] text-[#475A72] dark:text-[#779AB8] uppercase flex items-center gap-1.5">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pb-6 border-b border-[#E5E7EB] dark:border-[#1E2E3B]">
+                <div className="p-4 rounded-md border border-[#E5E7EB] dark:border-[#1E2E3B] bg-[#F8F8F7]/60 dark:bg-[#101923]">
+                  <p className="font-mono text-[10px] text-[#525252] dark:text-[#247C83] uppercase flex items-center gap-1.5">
                     <MapPin size={12} strokeWidth={1.75} aria-hidden="true" />
                     Capital &amp; Geography
                   </p>
-                  <p className="text-base font-semibold text-[#0B1524] dark:text-[#F1F0EB] mt-1.5">
+                  <p className="text-base font-semibold text-[#111111] dark:text-[#F3F2ED] mt-1.5">
                     {profile.capital}
                   </p>
-                  <p className="text-xs text-[#475A72] dark:text-[#B2BDCA] mt-1">
+                  <p className="text-xs text-[#525252] dark:text-[#AAB6C0] mt-1">
                     {profile.subregion} ({profile.region})
                   </p>
                 </div>
 
-                <div className="p-4 rounded-md border border-[#D5DDE6] dark:border-[#293B50] bg-[#EBF0F5]/60 dark:bg-[#192B40]">
-                  <p className="font-mono text-[10px] text-[#475A72] dark:text-[#779AB8] uppercase flex items-center gap-1.5">
+                <div className="p-4 rounded-md border border-[#E5E7EB] dark:border-[#1E2E3B] bg-[#F8F8F7]/60 dark:bg-[#101923]">
+                  <p className="font-mono text-[10px] text-[#525252] dark:text-[#247C83] uppercase flex items-center gap-1.5">
                     <Compass size={12} strokeWidth={1.75} aria-hidden="true" />
                     Strategic Theater
                   </p>
-                  <p className="text-base font-semibold text-[#0B1524] dark:text-[#F1F0EB] mt-1.5">
+                  <p className="text-base font-semibold text-[#111111] dark:text-[#F3F2ED] mt-1.5">
                     {profile.theater}
                   </p>
-                  <p className="text-xs text-[#475A72] dark:text-[#B2BDCA] mt-1">
+                  <p className="text-xs text-[#525252] dark:text-[#AAB6C0] mt-1">
                     ISO {profile.iso2} / {profile.code}
                   </p>
                 </div>
 
-                <div className="p-4 rounded-md border border-[#D5DDE6] dark:border-[#293B50] bg-[#EBF0F5]/60 dark:bg-[#192B40]">
-                  <p className="font-mono text-[10px] text-[#475A72] dark:text-[#779AB8] uppercase flex items-center gap-1.5">
+                <div className="p-4 rounded-md border border-[#E5E7EB] dark:border-[#1E2E3B] bg-[#F8F8F7]/60 dark:bg-[#101923]">
+                  <p className="font-mono text-[10px] text-[#525252] dark:text-[#247C83] uppercase flex items-center gap-1.5">
                     <Radar size={12} strokeWidth={1.75} aria-hidden="true" />
                     Live Wire Coverage
                   </p>
-                  <p className="font-mono text-base font-bold text-[#9E762A] dark:text-[#E6BD72] mt-1.5 tabular-nums">
+                  <p className="font-mono text-base font-bold text-[#C81E1E] dark:text-[#E99A38] mt-1.5 tabular-nums">
                     {articles.length} Dispatches
                   </p>
-                  <p className="text-xs text-[#475A72] dark:text-[#B2BDCA] mt-1 tabular-nums">
+                  <p className="text-xs text-[#525252] dark:text-[#AAB6C0] mt-1 tabular-nums">
                     Across {publishers.length} verified publishers
                   </p>
                 </div>
@@ -766,23 +766,23 @@ export default function CountryIntelligenceClient({
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 <div className="lg:col-span-7 space-y-6">
                   <div>
-                    <h2 className="font-serif text-xl font-bold text-[#0B1524] dark:text-[#F1F0EB] mb-2">
+                    <h2 className="font-serif text-xl font-bold text-[#111111] dark:text-[#F3F2ED] mb-2">
                       Geopolitical Overview
                     </h2>
-                    <p className="text-sm text-[#24364B] dark:text-[#D5DEE8] leading-relaxed">
+                    <p className="text-sm text-[#374151] dark:text-[#AAB6C0] leading-relaxed">
                       {profile.overview}
                     </p>
                   </div>
 
                   {profile.strategicDomains.length > 0 && (
-                    <div className="pt-5 border-t border-[#D5DDE6] dark:border-[#293B50]">
-                      <h3 className="font-mono text-[11px] font-semibold text-[#475A72] dark:text-[#779AB8] uppercase tracking-wider mb-3">
+                    <div className="pt-5 border-t border-[#E5E7EB] dark:border-[#1E2E3B]">
+                      <h3 className="font-mono text-[11px] font-semibold text-[#525252] dark:text-[#247C83] uppercase tracking-wider mb-3">
                         Primary Strategic Domains
                       </h3>
-                      <ul className="space-y-2 text-sm text-[#0B1524] dark:text-[#F1F0EB]">
+                      <ul className="space-y-2 text-sm text-[#111111] dark:text-[#F3F2ED]">
                         {profile.strategicDomains.map((domain) => (
                           <li key={domain} className="flex items-start gap-2.5">
-                            <span className="text-[#9E762A] dark:text-[#E6BD72] font-mono text-xs mt-0.5">
+                            <span className="text-[#C81E1E] dark:text-[#E99A38] font-mono text-xs mt-0.5">
                               —
                             </span>
                             <span>{domain}</span>
@@ -793,11 +793,11 @@ export default function CountryIntelligenceClient({
                   )}
 
                   {profile.blocs.length > 0 && (
-                    <div className="pt-5 border-t border-[#D5DDE6] dark:border-[#293B50]">
-                      <h3 className="font-mono text-[11px] font-semibold text-[#475A72] dark:text-[#779AB8] uppercase tracking-wider mb-2.5">
+                    <div className="pt-5 border-t border-[#E5E7EB] dark:border-[#1E2E3B]">
+                      <h3 className="font-mono text-[11px] font-semibold text-[#525252] dark:text-[#247C83] uppercase tracking-wider mb-2.5">
                         Multilateral Blocs &amp; Institutions
                       </h3>
-                      <p className="text-sm text-[#0B1524] dark:text-[#F1F0EB] leading-relaxed">
+                      <p className="text-sm text-[#111111] dark:text-[#F3F2ED] leading-relaxed">
                         {profile.blocs.join("  ·  ")}
                       </p>
                     </div>
@@ -805,8 +805,8 @@ export default function CountryIntelligenceClient({
                 </div>
 
                 <div className="lg:col-span-5 space-y-6">
-                  <div className="p-4 sm:p-5 rounded-md border border-[#D5DDE6] dark:border-[#293B50] bg-[#EBF0F5]/60 dark:bg-[#132238]">
-                    <h3 className="font-mono text-[11px] font-semibold text-[#475A72] dark:text-[#779AB8] uppercase tracking-wider mb-3.5">
+                  <div className="p-4 sm:p-5 rounded-md border border-[#E5E7EB] dark:border-[#1E2E3B] bg-[#F8F8F7]/60 dark:bg-[#101923]">
+                    <h3 className="font-mono text-[11px] font-semibold text-[#525252] dark:text-[#247C83] uppercase tracking-wider mb-3.5">
                       Coverage by Category
                     </h3>
                     <div className="space-y-2.5 font-mono text-xs tabular-nums">
@@ -816,14 +816,14 @@ export default function CountryIntelligenceClient({
                         return (
                           <div key={cat} className="space-y-1">
                             <div className="flex items-center justify-between">
-                              <span className="text-[#24364B] dark:text-[#B2BDCA]">{cat}</span>
-                              <span className="font-semibold text-[#0B1524] dark:text-[#F1F0EB]">
+                              <span className="text-[#374151] dark:text-[#AAB6C0]">{cat}</span>
+                              <span className="font-semibold text-[#111111] dark:text-[#F3F2ED]">
                                 {val}
                               </span>
                             </div>
-                            <div className="h-1.5 rounded-full bg-[#D5DDE6] dark:bg-[#0B1524] overflow-hidden">
+                            <div className="h-1.5 rounded-full bg-[#E5E7EB] dark:bg-[#080E15] overflow-hidden">
                               <div
-                                className="h-full rounded-full bg-[#9E762A] dark:bg-[#E6BD72]"
+                                className="h-full rounded-full bg-[#C81E1E] dark:bg-[#E99A38]"
                                 style={{ width: `${Math.max(val > 0 ? 8 : 0, pct)}%` }}
                               />
                             </div>
@@ -839,29 +839,29 @@ export default function CountryIntelligenceClient({
             /* FULL COUNTRY INTELLIGENCE HUB VIEW */
             <>
               {/* AI COUNTRY INTELLIGENCE BRIEFING + WHY THIS MATTERS */}
-              <section className="px-4 sm:px-6 py-6 border-b border-[#D5DDE6] dark:border-[#293B50]">
+              <section className="px-4 sm:px-6 py-6 border-b border-[#E5E7EB] dark:border-[#1E2E3B]">
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
                   {/* Left: AI-Generated Country Intelligence Briefing */}
-                  <div className="lg:col-span-7 p-5 sm:p-6 rounded-md bg-[#132238] text-[#F1F0EB] border border-[#293B50] flex flex-col justify-between shadow-card">
+                  <div className="lg:col-span-7 p-5 sm:p-6 rounded-md bg-[#101923] text-[#F3F2ED] border border-[#1E2E3B] flex flex-col justify-between shadow-card">
                     <div>
-                      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3.5 border-b border-[#293B50]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3.5 border-b border-[#1E2E3B]">
                         <div className="flex items-center gap-2">
                           <Radar
                             size={15}
                             strokeWidth={1.75}
                             aria-hidden="true"
-                            className="text-[#E6BD72]"
+                            className="text-[#E99A38]"
                           />
-                          <h2 className="font-mono text-[11px] tracking-[0.14em] text-[#F1F0EB] uppercase font-semibold">
+                          <h2 className="font-mono text-[11px] tracking-[0.14em] text-[#F3F2ED] uppercase font-semibold">
                             AI Country Intelligence Briefing
                           </h2>
                           {aiState.fromCache && (
-                            <span className="font-mono text-[10px] text-[#779AB8]">
+                            <span className="font-mono text-[10px] text-[#247C83]">
                               · Instant Cache
                             </span>
                           )}
                           {aiState.isBaseline && streamStage !== "ready" && (
-                            <span className="font-mono text-[10px] text-[#E6BD72] animate-pulse">
+                            <span className="font-mono text-[10px] text-[#E99A38] animate-pulse">
                               · Live Streaming
                             </span>
                           )}
@@ -875,13 +875,13 @@ export default function CountryIntelligenceClient({
                                 fetchCountryIntelligence({ forceRefresh: false, depth: "deep" })
                               }
                               disabled={isRefreshing}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#192B40] hover:bg-[#1F3550] border border-[#293B50] hover:border-[#E6BD72]/60 font-mono text-[10px] text-[#F1F0EB] transition-colors disabled:opacity-50"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#12313A] hover:bg-[#173E49] border border-[#1E2E3B] hover:border-[#E99A38]/60 font-mono text-[10px] text-[#F3F2ED] transition-colors disabled:opacity-50"
                             >
-                              <Sparkles size={11} aria-hidden="true" className="text-[#E6BD72]" />
+                              <Sparkles size={11} aria-hidden="true" className="text-[#E99A38]" />
                               <span>Deep Analysis</span>
                             </button>
                           ) : (
-                            <span className="font-mono text-[10px] text-[#E6BD72] uppercase tracking-wider">
+                            <span className="font-mono text-[10px] text-[#E99A38] uppercase tracking-wider">
                               Deep Mode
                             </span>
                           )}
@@ -892,17 +892,17 @@ export default function CountryIntelligenceClient({
                       {(streamStage === "streaming" ||
                         streamStage === "enriching" ||
                         streamStage === "synthesizing") && (
-                        <div className="mb-3.5 p-2.5 rounded bg-[#0B1524]/70 border border-[#779AB8]/30">
-                          <div className="flex items-center justify-between gap-2 font-mono text-[10px] text-[#E6BD72]">
+                        <div className="mb-3.5 p-2.5 rounded bg-[#080E15]/70 border border-[#247C83]/30">
+                          <div className="flex items-center justify-between gap-2 font-mono text-[10px] text-[#E99A38]">
                             <span className="inline-flex items-center gap-1.5">
                               <Zap size={11} className="animate-pulse" aria-hidden="true" />
                               {streamMessage || "Streaming live intelligence synthesis..."}
                             </span>
-                            <span className="text-[#779AB8]">Fast Stream</span>
+                            <span className="text-[#247C83]">Fast Stream</span>
                           </div>
-                          <div className="mt-1.5 h-1 w-full bg-[#192B40] rounded-full overflow-hidden">
+                          <div className="mt-1.5 h-1 w-full bg-[#12313A] rounded-full overflow-hidden">
                             <div
-                              className="h-full bg-[#E6BD72] transition-all duration-500"
+                              className="h-full bg-[#E99A38] transition-all duration-500"
                               style={{
                                 width:
                                   streamStage === "synthesizing"
@@ -919,13 +919,13 @@ export default function CountryIntelligenceClient({
                       {/* Briefing body */}
                       {aiState.briefing || instantOverview?.briefing ? (
                         <div className="space-y-4">
-                          <p className="text-[14.5px] leading-[1.72] text-[#F1F0EB]">
+                          <p className="text-[14.5px] leading-[1.72] text-[#F3F2ED]">
                             {(aiState.briefing || instantOverview.briefing).executiveBriefing}
                           </p>
 
                           {streamedText && streamStage === "synthesizing" && (
-                            <div className="p-2.5 rounded bg-[#0B1524]/70 border border-[#293B50] font-mono text-[11px] text-[#B2BDCA] leading-relaxed max-h-24 overflow-hidden">
-                              <span className="text-[9px] uppercase tracking-wider text-[#E6BD72] block mb-1">
+                            <div className="p-2.5 rounded bg-[#080E15]/70 border border-[#1E2E3B] font-mono text-[11px] text-[#AAB6C0] leading-relaxed max-h-24 overflow-hidden">
+                              <span className="text-[9px] uppercase tracking-wider text-[#E99A38] block mb-1">
                                 Incoming AI Dispatch Synthesis…
                               </span>
                               {streamedText.replace(/[{}"[\]]/g, " ").slice(0, 260)}
@@ -933,15 +933,15 @@ export default function CountryIntelligenceClient({
                           )}
 
                           {(aiState.briefing || instantOverview.briefing).watchpoints?.length > 0 && (
-                            <div className="pt-3.5 border-t border-[#293B50]">
-                              <p className="font-mono text-[10px] tracking-[0.14em] text-[#779AB8] uppercase mb-2">
+                            <div className="pt-3.5 border-t border-[#1E2E3B]">
+                              <p className="font-mono text-[10px] tracking-[0.14em] text-[#247C83] uppercase mb-2">
                                 Key Watchpoints
                               </p>
-                              <ul className="space-y-1.5 text-xs text-[#B2BDCA] leading-relaxed">
+                              <ul className="space-y-1.5 text-xs text-[#AAB6C0] leading-relaxed">
                                 {(aiState.briefing || instantOverview.briefing).watchpoints.map(
                                   (point, idx) => (
                                     <li key={idx} className="flex items-start gap-2">
-                                      <span className="font-mono text-[#E6BD72] shrink-0">
+                                      <span className="font-mono text-[#E99A38] shrink-0">
                                         0{idx + 1}.
                                       </span>
                                       <span>{point}</span>
@@ -957,18 +957,18 @@ export default function CountryIntelligenceClient({
                           className="space-y-2.5 animate-pulse py-1"
                           aria-label="Generating intelligence briefing"
                         >
-                          <div className="h-3.5 bg-[#192B40] rounded w-full" />
-                          <div className="h-3.5 bg-[#192B40] rounded w-11/12" />
-                          <div className="h-3.5 bg-[#192B40] rounded w-4/5" />
+                          <div className="h-3.5 bg-[#12313A] rounded w-full" />
+                          <div className="h-3.5 bg-[#12313A] rounded w-11/12" />
+                          <div className="h-3.5 bg-[#12313A] rounded w-4/5" />
                         </div>
                       ) : (
                         <div className="space-y-3 py-1">
-                          <div className="flex items-start gap-2.5 text-xs text-[#B2BDCA] leading-relaxed">
+                          <div className="flex items-start gap-2.5 text-xs text-[#AAB6C0] leading-relaxed">
                             <AlertCircle
                               size={15}
                               strokeWidth={1.75}
                               aria-hidden="true"
-                              className="text-[#E6BD72] shrink-0 mt-0.5"
+                              className="text-[#E99A38] shrink-0 mt-0.5"
                             />
                             <p>
                               {aiState.error || `No live dispatches currently mention ${profile.name}.`}
@@ -978,7 +978,7 @@ export default function CountryIntelligenceClient({
                       )}
                     </div>
 
-                    <div className="mt-4 pt-3 border-t border-[#293B50] flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-[#779AB8]">
+                    <div className="mt-4 pt-3 border-t border-[#1E2E3B] flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-[#247C83]">
                       <span>
                         BEYOND THE HEADLINES. INTO THE INTELLIGENCE. ·{" "}
                         {aiState.articleCountUsed || articles.length} dispatches
@@ -989,7 +989,7 @@ export default function CountryIntelligenceClient({
                           fetchCountryIntelligence({ forceRefresh: true, depth: depthMode })
                         }
                         disabled={isRefreshing}
-                        className="text-[#E6BD72] hover:text-[#F1D293] disabled:opacity-50 transition-colors"
+                        className="text-[#E99A38] hover:text-[#F2A64A] disabled:opacity-50 transition-colors"
                       >
                         {isRefreshing ? "Streaming..." : "Refresh brief"}
                       </button>
@@ -997,30 +997,30 @@ export default function CountryIntelligenceClient({
                   </div>
 
                   {/* Right: "Why This Matters" Geopolitical Analysis */}
-                  <div className="lg:col-span-5 p-5 sm:p-6 rounded-md bg-[#EBF0F5]/70 dark:bg-[#192B40] border border-[#D5DDE6] dark:border-[#293B50] flex flex-col justify-between">
+                  <div className="lg:col-span-5 p-5 sm:p-6 rounded-md bg-[#F8F8F7]/70 dark:bg-[#101923] border border-[#E5E7EB] dark:border-[#1E2E3B] flex flex-col justify-between">
                     <div>
-                      <div className="flex items-center justify-between gap-2 pb-3 mb-3.5 border-b border-[#D5DDE6] dark:border-[#293B50]">
-                        <h2 className="font-mono text-[11px] tracking-[0.14em] text-[#9E762A] dark:text-[#E6BD72] uppercase font-semibold">
+                      <div className="flex items-center justify-between gap-2 pb-3 mb-3.5 border-b border-[#E5E7EB] dark:border-[#1E2E3B]">
+                        <h2 className="font-mono text-[11px] tracking-[0.14em] text-[#C81E1E] dark:text-[#E99A38] uppercase font-semibold">
                           Why This Matters
                         </h2>
-                        <span className="font-mono text-[10px] text-[#475A72] dark:text-[#779AB8]">
+                        <span className="font-mono text-[10px] text-[#525252] dark:text-[#247C83]">
                           Geopolitical Analysis
                         </span>
                       </div>
 
                       {aiState.briefing?.whyThisMatters ||
                       instantOverview?.briefing?.whyThisMatters ? (
-                        <p className="text-[14px] leading-[1.74] text-[#24364B] dark:text-[#D5DEE8]">
+                        <p className="text-[14px] leading-[1.74] text-[#374151] dark:text-[#AAB6C0]">
                           {aiState.briefing?.whyThisMatters ||
                             instantOverview.briefing.whyThisMatters}
                         </p>
                       ) : (
                         <div className="space-y-2.5">
-                          <p className="text-[13.5px] leading-relaxed text-[#24364B] dark:text-[#D5DEE8]">
+                          <p className="text-[13.5px] leading-relaxed text-[#374151] dark:text-[#AAB6C0]">
                             {profile.overview}
                           </p>
                           {profile.strategicDomains.length > 0 && (
-                            <p className="font-mono text-[11px] text-[#475A72] dark:text-[#779AB8]">
+                            <p className="font-mono text-[11px] text-[#525252] dark:text-[#247C83]">
                               Strategic focus: {profile.strategicDomains.join(" · ")}
                             </p>
                           )}
@@ -1029,9 +1029,9 @@ export default function CountryIntelligenceClient({
                     </div>
 
                     {profile.blocs.length > 0 && (
-                      <div className="mt-4 pt-3 border-t border-[#D5DDE6] dark:border-[#293B50] font-mono text-[10px] text-[#475A72] dark:text-[#779AB8]">
+                      <div className="mt-4 pt-3 border-t border-[#E5E7EB] dark:border-[#1E2E3B] font-mono text-[10px] text-[#525252] dark:text-[#247C83]">
                         <span className="uppercase tracking-wider mr-1.5">Blocs:</span>
-                        <span className="text-[#0B1524] dark:text-[#F1F0EB]">
+                        <span className="text-[#111111] dark:text-[#F3F2ED]">
                           {profile.blocs.join(" · ")}
                         </span>
                       </div>
@@ -1041,7 +1041,7 @@ export default function CountryIntelligenceClient({
               </section>
 
               {/* CATEGORY FILTER BAR: Politics, Defence, Economy, Diplomacy, Security */}
-              <section className="px-4 sm:px-6 py-3.5 border-b border-[#D5DDE6] dark:border-[#293B50] bg-[#FFFFFF] dark:bg-[#0B1524]">
+              <section className="px-4 sm:px-6 py-3.5 border-b border-[#E5E7EB] dark:border-[#1E2E3B] bg-white dark:bg-[#080E15]">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div
                     role="tablist"
@@ -1062,15 +1062,15 @@ export default function CountryIntelligenceClient({
                           onClick={() => setActiveCategory(cat)}
                           className={`shrink-0 min-h-[38px] px-3 py-1.5 rounded-md border font-mono text-[11px] flex items-center gap-1.5 transition-colors whitespace-nowrap ${
                             isSelected
-                              ? "bg-[#9E762A] dark:bg-[#E6BD72] text-[#FFFFFF] dark:text-[#0B1524] border-[#9E762A] dark:border-[#E6BD72] font-semibold"
-                              : "bg-[#EBF0F5] dark:bg-[#132238] text-[#0B1524] dark:text-[#B2BDCA] border-[#D5DDE6] dark:border-[#293B50] hover:border-[#9E762A] dark:hover:border-[#E6BD72]/60"
+                              ? "bg-[#111111] dark:bg-[#E99A38] text-white dark:text-[#080E15] border-[#111111] dark:border-[#E99A38] font-semibold"
+                              : "bg-[#F8F8F7] dark:bg-[#101923] text-[#111111] dark:text-[#AAB6C0] border-[#E5E7EB] dark:border-[#1E2E3B] hover:border-[#111111] dark:hover:border-[#E99A38]/60"
                           }`}
                         >
                           <Icon size={13} strokeWidth={1.75} aria-hidden="true" />
                           <span>{cat}</span>
                           <span
                             className={`text-[10px] tabular-nums ${
-                              isSelected ? "opacity-80" : "text-[#475A72] dark:text-[#779AB8]"
+                              isSelected ? "opacity-80" : "text-[#525252] dark:text-[#247C83]"
                             }`}
                           >
                             {count}
@@ -1086,7 +1086,7 @@ export default function CountryIntelligenceClient({
                       size={13}
                       strokeWidth={1.75}
                       aria-hidden="true"
-                      className="absolute left-3 top-1/2 -translate-y-1/2 text-[#475A72] dark:text-[#779AB8] pointer-events-none"
+                      className="absolute left-3 top-1/2 -translate-y-1/2 text-[#525252] dark:text-[#247C83] pointer-events-none"
                     />
                     <input
                       type="text"
@@ -1094,7 +1094,7 @@ export default function CountryIntelligenceClient({
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder={`Search ${profile.name} news...`}
                       aria-label={`Search ${profile.name} news`}
-                      className="w-full h-[38px] pl-8 pr-3 rounded-md bg-[#F4F2EC] dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] focus:border-[#9E762A] dark:focus:border-[#E6BD72] focus:outline-none font-mono text-xs text-[#0B1524] dark:text-[#F1F0EB] placeholder:text-[#475A72] dark:placeholder:text-[#779AB8]"
+                      className="w-full h-[38px] pl-8 pr-3 rounded-md bg-[#F8F8F7] dark:bg-[#101923] border border-[#E5E7EB] dark:border-[#1E2E3B] focus:border-[#111111] dark:focus:border-[#E99A38] focus:outline-none font-mono text-xs text-[#111111] dark:text-[#F3F2ED] placeholder:text-[#525252] dark:placeholder:text-[#AAB6C0]"
                     />
                   </div>
                 </div>
@@ -1104,26 +1104,26 @@ export default function CountryIntelligenceClient({
               <div className="px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
                 {/* LEFT 8 COLS: Filtered Country News Feed */}
                 <main className="lg:col-span-8 space-y-4">
-                  <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#D5DDE6] dark:border-[#293B50]">
-                    <h2 className="font-mono text-xs font-bold tracking-wider uppercase text-[#0B1524] dark:text-[#F1F0EB] flex items-center gap-2">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#9E762A] dark:bg-[#E6BD72]" />
+                  <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#E5E7EB] dark:border-[#1E2E3B]">
+                    <h2 className="font-mono text-xs font-bold tracking-wider uppercase text-[#111111] dark:text-[#F3F2ED] flex items-center gap-2">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#C81E1E] dark:bg-[#E99A38]" />
                       {profile.name} ·{" "}
                       {activeCategory === "All"
                         ? "Latest Verified Dispatches"
                         : `${activeCategory} Dispatches`}
                     </h2>
-                    <span className="font-mono text-[11px] text-[#475A72] dark:text-[#779AB8] tabular-nums">
+                    <span className="font-mono text-[11px] text-[#525252] dark:text-[#247C83] tabular-nums">
                       {filteredArticles.length}{" "}
                       {filteredArticles.length === 1 ? "article" : "articles"}
                     </span>
                   </div>
 
                   {filteredArticles.length === 0 ? (
-                    <div className="p-8 rounded-md border border-[#D5DDE6] dark:border-[#293B50] bg-[#EBF0F5]/60 dark:bg-[#132238] text-center space-y-3">
-                      <p className="font-serif text-lg font-bold text-[#0B1524] dark:text-[#F1F0EB]">
+                    <div className="p-8 rounded-md border border-[#E5E7EB] dark:border-[#1E2E3B] bg-[#F8F8F7]/60 dark:bg-[#101923] text-center space-y-3">
+                      <p className="font-serif text-lg font-bold text-[#111111] dark:text-[#F3F2ED]">
                         No live dispatches in this view
                       </p>
-                      <p className="text-xs text-[#475A72] dark:text-[#B2BDCA] max-w-md mx-auto leading-relaxed">
+                      <p className="text-xs text-[#525252] dark:text-[#AAB6C0] max-w-md mx-auto leading-relaxed">
                         {articles.length === 0
                           ? `No articles currently in the live 5-minute wire mention ${profile.name}. GEOPOLITIC.IN never fabricates news — fresh coverage appears automatically when international publishers report on ${profile.name}.`
                           : `No ${profile.name} dispatches currently match the "${activeCategory}" filter${
@@ -1137,7 +1137,7 @@ export default function CountryIntelligenceClient({
                             setActiveCategory("All");
                             setSearchQuery("");
                           }}
-                          className="px-4 py-2 rounded-md bg-[#9E762A] dark:bg-[#E6BD72] text-[#FFFFFF] dark:text-[#0B1524] font-mono text-xs font-semibold"
+                          className="px-4 py-2 rounded-md bg-[#111111] dark:bg-[#E99A38] text-white dark:text-[#080E15] font-mono text-xs font-semibold"
                         >
                           Show All {profile.name} Dispatches
                         </button>
@@ -1161,10 +1161,10 @@ export default function CountryIntelligenceClient({
                         return (
                           <article
                             key={item.id}
-                            className="editorial-card p-4 sm:p-5 rounded-md border border-[#D5DDE6] dark:border-[#293B50] bg-[#FFFFFF] dark:bg-[#192B40] hover:border-[#9E762A] dark:hover:border-[#E6BD72]/50"
+                            className="editorial-card p-4 sm:p-5 rounded-md border border-[#E5E7EB] dark:border-[#1E2E3B] bg-white dark:bg-[#101923] hover:border-[#111111] dark:hover:border-[#E99A38]/50"
                           >
                             {/* Unboxed Metadata Row */}
-                            <div className="flex items-center justify-between gap-2 font-mono text-[11px] text-[#475A72] dark:text-[#779AB8] mb-2">
+                            <div className="flex items-center justify-between gap-2 font-mono text-[11px] text-[#525252] dark:text-[#247C83] mb-2">
                               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
                                 {recency && (
                                   <>
@@ -1174,7 +1174,7 @@ export default function CountryIntelligenceClient({
                                     <span aria-hidden="true">·</span>
                                   </>
                                 )}
-                                <span className="text-[#9E762A] dark:text-[#E6BD72] font-semibold uppercase">
+                                <span className="text-[#C81E1E] dark:text-[#E99A38] font-semibold uppercase">
                                   GEOPOLITIC.IN · {profile.name} Desk
                                 </span>
                                 {pubTime && (
@@ -1199,8 +1199,8 @@ export default function CountryIntelligenceClient({
                                 aria-label={isSaved ? "Remove bookmark" : "Bookmark article"}
                                 className={`w-7 h-7 rounded flex items-center justify-center shrink-0 transition-colors ${
                                   isSaved
-                                    ? "text-[#9E762A] dark:text-[#E6BD72] bg-[#9E762A]/10 dark:bg-[#E6BD72]/15"
-                                    : "text-[#475A72] dark:text-[#779AB8] hover:text-[#0B1524] dark:hover:text-[#F1F0EB]"
+                                    ? "text-[#C81E1E] dark:text-[#E99A38] bg-[#C81E1E]/10 dark:bg-[#E99A38]/15"
+                                    : "text-[#525252] dark:text-[#247C83] hover:text-[#111111] dark:hover:text-[#F3F2ED]"
                                 }`}
                               >
                                 <Bookmark
@@ -1213,10 +1213,10 @@ export default function CountryIntelligenceClient({
                             </div>
 
                             {/* Headline */}
-                            <h3 className="font-serif text-lg sm:text-xl font-bold leading-snug text-[#0B1524] dark:text-[#F1F0EB] mb-2">
+                            <h3 className="font-serif text-lg sm:text-xl font-bold leading-snug text-[#111111] dark:text-[#F3F2ED] mb-2">
                               <Link
                                 href={articleHref}
-                                className="hover:text-[#9E762A] dark:hover:text-[#E6BD72] transition-colors"
+                                className="hover:text-[#C81E1E] dark:hover:text-[#F2A64A] transition-colors"
                               >
                                 {item.title}
                               </Link>
@@ -1224,13 +1224,13 @@ export default function CountryIntelligenceClient({
 
                             {/* Summary */}
                             {item.summary && (
-                              <p className="text-[13.5px] text-[#475A72] dark:text-[#B2BDCA] leading-relaxed mb-3.5">
+                              <p className="text-[13.5px] text-[#525252] dark:text-[#AAB6C0] leading-relaxed mb-3.5">
                                 {item.summary}
                               </p>
                             )}
 
                             {/* Footer */}
-                            <div className="pt-3 border-t border-[#D5DDE6]/70 dark:border-[#293B50] flex flex-wrap items-center justify-between gap-2">
+                            <div className="pt-3 border-t border-[#E5E7EB]/70 dark:border-[#1E2E3B] flex flex-wrap items-center justify-between gap-2">
                               <div className="flex flex-wrap items-center gap-1.5">
                                 {itemCountries.map((countryName) => {
                                   const isCurrent = countryName === profile.name;
@@ -1241,8 +1241,8 @@ export default function CountryIntelligenceClient({
                                       onClick={(e) => openCountryPopup(countryName, e)}
                                       className={`px-2 py-0.5 rounded font-mono text-[10px] border transition-colors ${
                                         isCurrent
-                                          ? "bg-[#9E762A] dark:bg-[#E6BD72] text-[#FFFFFF] dark:text-[#0B1524] border-[#9E762A] dark:border-[#E6BD72] font-semibold"
-                                          : "bg-[#EBF0F5] dark:bg-[#132238] text-[#24364B] dark:text-[#B2BDCA] border-[#D5DDE6] dark:border-[#293B50] hover:border-[#9E762A] dark:hover:border-[#E6BD72]"
+                                          ? "bg-[#111111] dark:bg-[#E99A38] text-white dark:text-[#080E15] border-[#111111] dark:border-[#E99A38] font-semibold"
+                                          : "bg-[#F8F8F7] dark:bg-[#101923] text-[#374151] dark:text-[#AAB6C0] border-[#E5E7EB] dark:border-[#1E2E3B] hover:border-[#111111] dark:hover:border-[#E99A38]"
                                       }`}
                                     >
                                       {countryName}
@@ -1253,7 +1253,7 @@ export default function CountryIntelligenceClient({
 
                               <Link
                                 href={articleHref}
-                                className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-[#9E762A] dark:text-[#E6BD72] hover:underline whitespace-nowrap"
+                                className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-[#C81E1E] dark:text-[#E99A38] hover:underline whitespace-nowrap"
                               >
                                 <span>Read Full Report →</span>
                               </Link>
@@ -1263,14 +1263,14 @@ export default function CountryIntelligenceClient({
                       })}
 
                       {filteredArticles.length > visibleCount && (
-                        <div className="pt-3 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-[#D5DDE6] dark:border-[#293B50]">
-                          <span className="font-mono text-xs text-[#475A72] dark:text-[#779AB8] tabular-nums">
+                        <div className="pt-3 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-[#E5E7EB] dark:border-[#1E2E3B]">
+                          <span className="font-mono text-xs text-[#525252] dark:text-[#247C83] tabular-nums">
                             Showing {visibleArticles.length} of {filteredArticles.length} dispatches
                           </span>
                           <button
                             type="button"
                             onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
-                            className="px-4 py-2 rounded-md border border-[#D5DDE6] dark:border-[#293B50] bg-[#EBF0F5] dark:bg-[#132238] hover:border-[#9E762A] dark:hover:border-[#E6BD72] font-mono text-xs font-semibold text-[#0B1524] dark:text-[#F1F0EB] transition-colors"
+                            className="px-4 py-2 rounded-md border border-[#E5E7EB] dark:border-[#1E2E3B] bg-[#F8F8F7] dark:bg-[#101923] hover:border-[#111111] dark:hover:border-[#E99A38] font-mono text-xs font-semibold text-[#111111] dark:text-[#F3F2ED] transition-colors"
                           >
                             Load More Dispatches ({filteredArticles.length - visibleCount} remaining)
                           </button>
@@ -1283,9 +1283,9 @@ export default function CountryIntelligenceClient({
                 {/* RIGHT 4 COLS: Important Developments, Related Countries & Source Breakdown */}
                 <aside className="lg:col-span-4 space-y-6">
                   {/* IMPORTANT DEVELOPMENTS */}
-                  <div className="p-4 sm:p-5 rounded-md border border-[#D5DDE6] dark:border-[#293B50] bg-[#EBF0F5]/60 dark:bg-[#132238]">
-                    <h2 className="font-mono text-[11px] font-bold tracking-wider uppercase text-[#0B1524] dark:text-[#F1F0EB] pb-2.5 mb-3 border-b border-[#D5DDE6] dark:border-[#293B50] flex items-center gap-2">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#9E762A] dark:bg-[#E6BD72]" />
+                  <div className="p-4 sm:p-5 rounded-md border border-[#E5E7EB] dark:border-[#1E2E3B] bg-[#F8F8F7]/60 dark:bg-[#101923]">
+                    <h2 className="font-mono text-[11px] font-bold tracking-wider uppercase text-[#111111] dark:text-[#F3F2ED] pb-2.5 mb-3 border-b border-[#E5E7EB] dark:border-[#1E2E3B] flex items-center gap-2">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#C81E1E] dark:bg-[#E99A38]" />
                       Important Developments
                     </h2>
 
@@ -1295,18 +1295,18 @@ export default function CountryIntelligenceClient({
                         {aiState.briefing.keyDevelopments.map((dev, idx) => (
                           <li
                             key={idx}
-                            className="pb-3 border-b border-[#D5DDE6]/70 dark:border-[#293B50]/70 last:border-b-0 last:pb-0"
+                            className="pb-3 border-b border-[#E5E7EB]/70 dark:border-[#1E2E3B]/70 last:border-b-0 last:pb-0"
                           >
-                            <div className="flex items-center justify-between gap-2 font-mono text-[10px] text-[#475A72] dark:text-[#779AB8] mb-1">
-                              <span className="text-[#9E762A] dark:text-[#E6BD72] font-semibold">
+                            <div className="flex items-center justify-between gap-2 font-mono text-[10px] text-[#525252] dark:text-[#247C83] mb-1">
+                              <span className="text-[#C81E1E] dark:text-[#E99A38] font-semibold">
                                 0{idx + 1} · {dev.category}
                               </span>
                             </div>
-                            <p className="text-xs font-semibold text-[#0B1524] dark:text-[#F1F0EB] leading-snug">
+                            <p className="text-xs font-semibold text-[#111111] dark:text-[#F3F2ED] leading-snug">
                               {dev.headline}
                             </p>
                             {dev.impact && (
-                              <p className="text-[11px] text-[#475A72] dark:text-[#B2BDCA] mt-1 leading-relaxed">
+                              <p className="text-[11px] text-[#525252] dark:text-[#AAB6C0] mt-1 leading-relaxed">
                                 {dev.impact}
                               </p>
                             )}
@@ -1318,10 +1318,10 @@ export default function CountryIntelligenceClient({
                         {developments.map((dev, idx) => (
                           <li
                             key={dev.id}
-                            className="pb-3 border-b border-[#D5DDE6]/70 dark:border-[#293B50]/70 last:border-b-0 last:pb-0"
+                            className="pb-3 border-b border-[#E5E7EB]/70 dark:border-[#1E2E3B]/70 last:border-b-0 last:pb-0"
                           >
-                            <div className="font-mono text-[10px] text-[#475A72] dark:text-[#779AB8] mb-1 tabular-nums">
-                              <span className="text-[#9E762A] dark:text-[#E6BD72] font-semibold mr-1.5">
+                            <div className="font-mono text-[10px] text-[#525252] dark:text-[#247C83] mb-1 tabular-nums">
+                              <span className="text-[#C81E1E] dark:text-[#E99A38] font-semibold mr-1.5">
                                 0{idx + 1}.
                               </span>
                               GEOPOLITIC.IN ·{" "}
@@ -1329,7 +1329,7 @@ export default function CountryIntelligenceClient({
                             </div>
                             <Link
                               href={`/news/${generateArticleSlug(dev)}`}
-                              className="text-xs font-semibold text-[#0B1524] dark:text-[#F1F0EB] hover:text-[#9E762A] dark:hover:text-[#E6BD72] transition-colors leading-snug block"
+                              className="text-xs font-semibold text-[#111111] dark:text-[#F3F2ED] hover:text-[#C81E1E] dark:hover:text-[#F2A64A] transition-colors leading-snug block"
                             >
                               {dev.title}
                             </Link>
@@ -1337,7 +1337,7 @@ export default function CountryIntelligenceClient({
                         ))}
                       </ol>
                     ) : (
-                      <p className="text-xs text-[#475A72] dark:text-[#B2BDCA]">
+                      <p className="text-xs text-[#525252] dark:text-[#AAB6C0]">
                         Developments appear automatically as live dispatches arrive for{" "}
                         {profile.name}.
                       </p>
@@ -1345,13 +1345,13 @@ export default function CountryIntelligenceClient({
                   </div>
 
                   {/* RELATED COUNTRIES */}
-                  <div className="p-4 sm:p-5 rounded-md border border-[#D5DDE6] dark:border-[#293B50] bg-[#EBF0F5]/60 dark:bg-[#132238]">
-                    <div className="flex items-center justify-between gap-2 pb-2.5 mb-3 border-b border-[#D5DDE6] dark:border-[#293B50]">
-                      <h2 className="font-mono text-[11px] font-bold tracking-wider uppercase text-[#0B1524] dark:text-[#F1F0EB] flex items-center gap-2">
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#3B6282] dark:bg-[#779AB8]" />
+                  <div className="p-4 sm:p-5 rounded-md border border-[#E5E7EB] dark:border-[#1E2E3B] bg-[#F8F8F7]/60 dark:bg-[#101923]">
+                    <div className="flex items-center justify-between gap-2 pb-2.5 mb-3 border-b border-[#E5E7EB] dark:border-[#1E2E3B]">
+                      <h2 className="font-mono text-[11px] font-bold tracking-wider uppercase text-[#111111] dark:text-[#F3F2ED] flex items-center gap-2">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#525252] dark:bg-[#247C83]" />
                         Related Countries
                       </h2>
-                      <span className="font-mono text-[10px] text-[#475A72] dark:text-[#779AB8]">
+                      <span className="font-mono text-[10px] text-[#525252] dark:text-[#247C83]">
                         Co-mentioned
                       </span>
                     </div>
@@ -1363,27 +1363,27 @@ export default function CountryIntelligenceClient({
                             key={rel.name}
                             type="button"
                             onClick={(e) => openCountryPopup(rel.name, e)}
-                            className="w-full min-h-[40px] px-2.5 py-2 rounded-md border border-[#D5DDE6] dark:border-[#293B50] bg-[#FFFFFF] dark:bg-[#192B40] hover:border-[#9E762A] dark:hover:border-[#E6BD72] flex items-center justify-between gap-2 text-left transition-colors"
+                            className="w-full min-h-[40px] px-2.5 py-2 rounded-md border border-[#E5E7EB] dark:border-[#1E2E3B] bg-white dark:bg-[#101923] hover:border-[#111111] dark:hover:border-[#E99A38] flex items-center justify-between gap-2 text-left transition-colors"
                           >
                             <span className="flex items-center gap-2 min-w-0">
                               <span className="text-base leading-none shrink-0">{rel.flag}</span>
                               <span className="min-w-0">
-                                <span className="block text-xs font-semibold text-[#0B1524] dark:text-[#F1F0EB] truncate">
+                                <span className="block text-xs font-semibold text-[#111111] dark:text-[#F3F2ED] truncate">
                                   {rel.name}
                                 </span>
-                                <span className="block font-mono text-[10px] text-[#475A72] dark:text-[#779AB8] truncate">
+                                <span className="block font-mono text-[10px] text-[#525252] dark:text-[#247C83] truncate">
                                   {rel.region}
                                 </span>
                               </span>
                             </span>
-                            <span className="font-mono text-[10px] text-[#475A72] dark:text-[#B2BDCA] tabular-nums shrink-0">
+                            <span className="font-mono text-[10px] text-[#525252] dark:text-[#AAB6C0] tabular-nums shrink-0">
                               {rel.sharedArticles} shared
                             </span>
                           </button>
                         ))}
                       </div>
                     ) : (
-                      <p className="text-xs text-[#475A72] dark:text-[#B2BDCA]">
+                      <p className="text-xs text-[#525252] dark:text-[#AAB6C0]">
                         Related nations are detected automatically from shared international
                         coverage.
                       </p>
@@ -1391,9 +1391,9 @@ export default function CountryIntelligenceClient({
                   </div>
 
                   {/* DESK COVERAGE BREAKDOWN WITH VISUAL BARS */}
-                  <div className="p-4 sm:p-5 rounded-md border border-[#D5DDE6] dark:border-[#293B50] bg-[#EBF0F5]/60 dark:bg-[#132238]">
-                    <h2 className="font-mono text-[11px] font-bold tracking-wider uppercase text-[#0B1524] dark:text-[#F1F0EB] pb-2.5 mb-3 border-b border-[#D5DDE6] dark:border-[#293B50] flex items-center gap-2">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#9E762A] dark:bg-[#E6BD72]" />
+                  <div className="p-4 sm:p-5 rounded-md border border-[#E5E7EB] dark:border-[#1E2E3B] bg-[#F8F8F7]/60 dark:bg-[#101923]">
+                    <h2 className="font-mono text-[11px] font-bold tracking-wider uppercase text-[#111111] dark:text-[#F3F2ED] pb-2.5 mb-3 border-b border-[#E5E7EB] dark:border-[#1E2E3B] flex items-center gap-2">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#C81E1E] dark:bg-[#E99A38]" />
                       Desk Coverage Breakdown
                     </h2>
                     <div className="space-y-2.5 font-mono text-xs tabular-nums">
@@ -1408,19 +1408,19 @@ export default function CountryIntelligenceClient({
                             className="w-full space-y-1 group text-left"
                           >
                             <div className="flex items-center justify-between">
-                              <span className="text-[#24364B] dark:text-[#B2BDCA] group-hover:text-[#9E762A] dark:group-hover:text-[#E6BD72] transition-colors truncate pr-2">
+                              <span className="text-[#374151] dark:text-[#AAB6C0] group-hover:text-[#C81E1E] dark:group-hover:text-[#E99A38] transition-colors truncate pr-2">
                                 {cat}
                               </span>
-                              <span className="font-semibold text-[#0B1524] dark:text-[#F1F0EB] shrink-0">
+                              <span className="font-semibold text-[#111111] dark:text-[#F3F2ED] shrink-0">
                                 {count}
                               </span>
                             </div>
-                            <div className="h-1.5 rounded-full bg-[#D5DDE6] dark:bg-[#0B1524] overflow-hidden">
+                            <div className="h-1.5 rounded-full bg-[#E5E7EB] dark:bg-[#080E15] overflow-hidden">
                               <div
                                 className={`h-full rounded-full transition-all ${
                                   activeCategory === cat
-                                    ? "bg-[#9E762A] dark:bg-[#E6BD72]"
-                                    : "bg-[#3B6282] dark:bg-[#779AB8]"
+                                    ? "bg-[#111111] dark:bg-[#E99A38]"
+                                    : "bg-[#525252] dark:bg-[#247C83]"
                                 }`}
                                 style={{ width: `${Math.max(count > 0 ? 8 : 0, pct)}%` }}
                               />

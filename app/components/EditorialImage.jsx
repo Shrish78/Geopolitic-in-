@@ -21,6 +21,12 @@ const VARIANT_CONFIG = {
     minFullBleedWidth: 520,
     defaultAspect: "aspect-[16/9]"
   },
+  feature: {
+    targetWidth: 1000,
+    sizes: "(max-width: 1024px) 100vw, 720px",
+    minFullBleedWidth: 440,
+    defaultAspect: "aspect-[16/9]"
+  },
   card: {
     targetWidth: 800,
     sizes: "(max-width: 768px) 100vw, 440px",
@@ -32,6 +38,12 @@ const VARIANT_CONFIG = {
     sizes: "(max-width: 640px) 100vw, 200px",
     minFullBleedWidth: 180,
     defaultAspect: ""
+  },
+  thumb: {
+    targetWidth: 480,
+    sizes: "(max-width: 640px) 100vw, 200px",
+    minFullBleedWidth: 180,
+    defaultAspect: "aspect-[4/3]"
   },
   brief: {
     targetWidth: 800,
@@ -150,28 +162,28 @@ export default function EditorialImage({
     naturalDims.width < cfg.minFullBleedWidth;
 
   const resolvedAspect = aspectClass !== undefined ? aspectClass : cfg.defaultAspect;
-  const wrapperClass = `relative block w-full overflow-hidden bg-[#132238] isolate ${resolvedAspect} ${className}`.trim();
+  const wrapperClass = `relative block w-full overflow-hidden bg-[#F3F3F2] dark:bg-[#101923] isolate ${resolvedAspect} ${className}`.trim();
 
   if (stage === 2 || !activeSrc) {
     return (
       <div className={wrapperClass}>
-        <div className="w-full h-full bg-gradient-to-br from-[#192B40] via-[#132238] to-[#0B1524] p-5 sm:p-6 flex flex-col justify-between text-[#F1F0EB]">
-          <div className="flex items-center justify-between gap-2 font-mono text-[10px] tracking-[0.16em] text-[#779AB8] uppercase">
+        <div className="w-full h-full bg-[#F5F5F4] dark:bg-[#101923] border-b border-[#E5E7EB] dark:border-[#12313A] p-5 sm:p-6 flex flex-col justify-between text-[#111111] dark:text-[#F3F2ED]">
+          <div className="flex items-center justify-between gap-2 font-mono text-[10px] tracking-[0.14em] text-[#C81E1E] dark:text-[#E99A38] uppercase font-semibold">
             <span className="truncate">{fallbackKicker}</span>
-            <span className="shrink-0">{fallbackRegion}</span>
+            <span className="shrink-0 text-[#525252] dark:text-[#AAB6C0]">{fallbackRegion}</span>
           </div>
 
           {fallbackTitle ? (
-            <p className="font-serif text-lg sm:text-xl font-bold leading-snug text-[#F1F0EB] line-clamp-3 max-w-xl my-2">
+            <p className="font-serif text-lg sm:text-xl font-bold leading-snug text-[#111111] dark:text-[#F3F2ED] line-clamp-3 max-w-xl my-2">
               {fallbackTitle}
             </p>
           ) : (
-            <div className="w-10 h-[1.5px] bg-[#E6BD72]/70 my-auto" />
+            <div className="w-10 h-[2px] bg-[#C81E1E] dark:bg-[#E99A38] my-auto" />
           )}
 
-          <div className="flex items-center justify-between font-mono text-[9.5px] tracking-[0.16em] text-[#E6BD72]/90 uppercase">
+          <div className="flex items-center justify-between font-mono text-[9.5px] tracking-[0.16em] text-[#525252] dark:text-[#AAB6C0] uppercase">
             <span>GEOPOLITIC.IN</span>
-            <span className="text-[#779AB8]">VERIFIED BRIEF</span>
+            <span className="text-[#111111] dark:text-[#247C83]">VERIFIED BRIEF</span>
           </div>
         </div>
         {children}
@@ -185,13 +197,13 @@ export default function EditorialImage({
       {!isLoaded && (
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-[#132238] animate-pulse"
+          className="absolute inset-0 bg-[#EFEFED] dark:bg-[#101923] animate-pulse"
         />
       )}
 
       {isSmallForSlot ? (
         /* Framed native-resolution presentation so small photos stay crisp and are NEVER stretched */
-        <div className="w-full h-full bg-gradient-to-br from-[#0F1C2E] via-[#132238] to-[#0B1524] flex items-center justify-center p-3 sm:p-4">
+        <div className="w-full h-full bg-[#F5F5F4] dark:bg-[#080E15] flex items-center justify-center p-3 sm:p-4">
           <img
             ref={imgRef}
             src={activeSrc}
@@ -203,7 +215,7 @@ export default function EditorialImage({
             onLoad={(e) => inspectLoadedImage(e.currentTarget)}
             onError={handleError}
             style={{ maxWidth: `${naturalDims.width}px`, maxHeight: "100%" }}
-            className={`w-auto h-auto max-h-full object-contain rounded border border-[#293B50] shadow-card transition-opacity duration-300 ${
+            className={`w-auto h-auto max-h-full object-contain border border-[#E5E7EB] dark:border-[#12313A] transition-opacity duration-300 ${
               isLoaded ? "opacity-100" : "opacity-0"
             }`}
           />

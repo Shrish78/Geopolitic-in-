@@ -177,7 +177,7 @@ export default function SubscriptionModal({
         description: `${plan.name} Intelligence Plan (${billingCycle === "annual" ? "Annual" : "Monthly"})`,
         order_id: orderData.order_id,
         prefill: { email: userEmail },
-        theme: { color: "#0B1524" },
+        theme: { color: "#111111" },
         modal: {
           ondismiss: () => {
             setCheckoutPlanId(null);
@@ -325,20 +325,20 @@ export default function SubscriptionModal({
     <div
       className={`w-full ${
         isFullPage
-          ? "max-w-6xl mx-auto bg-[#FFFFFF] dark:bg-[#132238] text-[#0B1524] dark:text-[#F1F0EB]"
-          : "max-w-5xl max-h-[92vh] overflow-y-auto rounded-lg bg-[#FFFFFF] dark:bg-[#132238] text-[#0B1524] dark:text-[#F1F0EB] border border-[#D5DDE6] dark:border-[#293B50] shadow-editorial"
+          ? "max-w-6xl mx-auto bg-white dark:bg-[#101923] text-[#111111] dark:text-[#F3F2ED]"
+          : "max-w-5xl max-h-[92vh] overflow-y-auto rounded-lg bg-white dark:bg-[#101923] text-[#111111] dark:text-[#F3F2ED] border border-[#E5E7EB] dark:border-[#1E2E3B] shadow-editorial"
       }`}
     >
       {/* Top Header Band */}
-      <div className="px-6 py-6 border-b border-[#D5DDE6] dark:border-[#293B50] flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#EBF0F5]/70 dark:bg-[#0B1524]/70">
+      <div className="px-6 py-6 border-b border-[#E5E7EB] dark:border-[#1E2E3B] flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#F8F8F7] dark:bg-[#080E15]/80">
         <div>
-          <p className="font-mono text-[10px] tracking-[0.2em] uppercase text-[#9E762A] dark:text-[#E6BD72] font-semibold">
+          <p className="font-mono text-[10px] tracking-[0.2em] uppercase text-[#C81E1E] dark:text-[#E99A38] font-semibold">
             GEOPOLITIC.IN INTELLIGENCE ACCESS
           </p>
-          <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#0B1524] dark:text-[#F1F0EB] mt-1">
+          <h2 className="font-serif text-2xl sm:text-3xl font-bold text-[#111111] dark:text-[#F3F2ED] mt-1">
             Choose Your Intelligence Clearance
           </h2>
-          <p className="text-xs sm:text-sm text-[#475A72] dark:text-[#B2BDCA] mt-1">
+          <p className="text-xs sm:text-sm text-[#525252] dark:text-[#AAB6C0] mt-1">
             BEYOND THE HEADLINES. INTO THE INTELLIGENCE. — Transparent plans with verified Razorpay
             billing.
           </p>
@@ -346,14 +346,14 @@ export default function SubscriptionModal({
 
         <div className="flex items-center gap-3 self-start sm:self-center">
           {/* Monthly / Annual Billing Toggle */}
-          <div className="inline-flex items-center p-1 rounded-md bg-[#D5DDE6]/70 dark:bg-[#0B1524] border border-[#D5DDE6] dark:border-[#293B50]">
+          <div className="inline-flex items-center p-1 rounded-md bg-[#E5E7EB]/80 dark:bg-[#080E15] border border-[#D1D5DB] dark:border-[#1E2E3B]">
             <button
               type="button"
               onClick={() => setBillingCycle("monthly")}
               className={`px-3 py-1.5 rounded font-mono text-[11px] font-semibold transition-colors ${
                 billingCycle === "monthly"
-                  ? "bg-[#9E762A] dark:bg-[#E6BD72] text-[#FFFFFF] dark:text-[#0B1524] shadow-sm"
-                  : "text-[#475A72] dark:text-[#B2BDCA] hover:text-[#0B1524] dark:hover:text-[#F1F0EB]"
+                  ? "bg-[#111111] dark:bg-[#E99A38] text-white dark:text-[#080E15] shadow-sm"
+                  : "text-[#525252] dark:text-[#AAB6C0] hover:text-[#111111] dark:hover:text-[#F3F2ED]"
               }`}
             >
               Monthly
@@ -363,8 +363,8 @@ export default function SubscriptionModal({
               onClick={() => setBillingCycle("annual")}
               className={`px-3 py-1.5 rounded font-mono text-[11px] font-semibold transition-colors flex items-center gap-1.5 ${
                 billingCycle === "annual"
-                  ? "bg-[#9E762A] dark:bg-[#E6BD72] text-[#FFFFFF] dark:text-[#0B1524] shadow-sm"
-                  : "text-[#475A72] dark:text-[#B2BDCA] hover:text-[#0B1524] dark:hover:text-[#F1F0EB]"
+                  ? "bg-[#111111] dark:bg-[#E99A38] text-white dark:text-[#080E15] shadow-sm"
+                  : "text-[#525252] dark:text-[#AAB6C0] hover:text-[#111111] dark:hover:text-[#F3F2ED]"
               }`}
             >
               <span>Annual</span>
@@ -379,7 +379,7 @@ export default function SubscriptionModal({
               type="button"
               onClick={onClose}
               aria-label="Close subscription dialog"
-              className="w-9 h-9 rounded-md flex items-center justify-center bg-[#EBF0F5] dark:bg-[#192B40] border border-[#D5DDE6] dark:border-[#293B50] text-[#0B1524] dark:text-[#F1F0EB] hover:border-[#9E762A] dark:hover:border-[#E6BD72] transition-colors"
+              className="w-9 h-9 rounded-md flex items-center justify-center bg-white dark:bg-[#12313A] border border-[#D1D5DB] dark:border-[#247C83]/45 text-[#111111] dark:text-[#F3F2ED] hover:border-[#111111] dark:hover:border-[#E99A38] transition-colors"
             >
               <X size={16} />
             </button>
@@ -390,10 +390,10 @@ export default function SubscriptionModal({
       {/* Notices */}
       <div className="px-6 pt-5 space-y-3">
         {!razorpayConfigured && !loadingConfig && (
-          <div className="p-3.5 rounded-md bg-[#9E762A]/10 dark:bg-[#E6BD72]/10 border border-[#9E762A]/30 dark:border-[#E6BD72]/35 flex items-start gap-2.5 text-xs text-[#24364B] dark:text-[#F1F0EB]">
-            <Lock size={15} className="shrink-0 mt-0.5 text-[#9E762A] dark:text-[#E6BD72]" />
+          <div className="p-3.5 rounded-md bg-[#F8F8F7] dark:bg-[#12313A]/50 border border-[#E5E7EB] dark:border-[#E99A38]/35 flex items-start gap-2.5 text-xs text-[#374151] dark:text-[#F3F2ED]">
+            <Lock size={15} className="shrink-0 mt-0.5 text-[#C81E1E] dark:text-[#E99A38]" />
             <p>
-              <strong className="text-[#9E762A] dark:text-[#E6BD72]">
+              <strong className="text-[#111111] dark:text-[#E99A38]">
                 Merchant-Independent Mode:
               </strong>{" "}
               Paid checkout buttons are gracefully paused until the site owner connects their own{" "}
@@ -411,7 +411,7 @@ export default function SubscriptionModal({
                 ? "bg-emerald-50 dark:bg-emerald-950/35 border-emerald-300 dark:border-emerald-700 text-emerald-900 dark:text-emerald-200"
                 : statusNotice.type === "error"
                   ? "bg-rose-50 dark:bg-rose-950/35 border-rose-300 dark:border-rose-700 text-rose-900 dark:text-rose-200"
-                  : "bg-[#EBF0F5] dark:bg-[#192B40] border-[#D5DDE6] dark:border-[#293B50] text-[#0B1524] dark:text-[#F1F0EB]"
+                  : "bg-[#F8F8F7] dark:bg-[#12313A] border-[#E5E7EB] dark:border-[#247C83]/45 text-[#111111] dark:text-[#F3F2ED]"
             }`}
           >
             {statusNotice.type === "success" ? (
@@ -433,7 +433,7 @@ export default function SubscriptionModal({
           ? [0, 1, 2].map((skeleton) => (
               <div
                 key={skeleton}
-                className="h-96 rounded-lg bg-[#EBF0F5] dark:bg-[#192B40] border border-[#D5DDE6] dark:border-[#293B50] animate-pulse"
+                className="h-96 rounded-lg bg-[#F8F8F7] dark:bg-[#12313A]/40 border border-[#E5E7EB] dark:border-[#1E2E3B] animate-pulse"
               />
             ))
           : plans.map((plan) => {
@@ -454,10 +454,10 @@ export default function SubscriptionModal({
                   key={plan.id}
                   className={`relative rounded-lg p-5 flex flex-col justify-between transition-all ${
                     isHighlighted
-                      ? "bg-[#EBF0F5]/80 dark:bg-[#192B40] border-2 border-[#9E762A] dark:border-[#E6BD72] shadow-card"
+                      ? "bg-[#F8F8F7] dark:bg-[#12313A]/60 border-2 border-[#111111] dark:border-[#E99A38] shadow-card"
                       : plan.id === "ELITE"
-                        ? "bg-[#FFFFFF] dark:bg-[#0B1524] border border-[#3B6282]/50 dark:border-[#779AB8]/55"
-                        : "bg-[#FFFFFF] dark:bg-[#0B1524]/70 border border-[#D5DDE6] dark:border-[#293B50]"
+                        ? "bg-white dark:bg-[#080E15] border border-[#D1D5DB] dark:border-[#247C83]/60"
+                        : "bg-white dark:bg-[#080E15]/80 border border-[#E5E7EB] dark:border-[#1E2E3B]"
                   }`}
                 >
                   <div>
@@ -465,10 +465,10 @@ export default function SubscriptionModal({
                       <span
                         className={`inline-flex items-center gap-1.5 font-mono text-[10px] font-bold tracking-[0.14em] uppercase ${
                           isHighlighted
-                            ? "text-[#9E762A] dark:text-[#E6BD72]"
+                            ? "text-[#C81E1E] dark:text-[#E99A38]"
                             : plan.id === "ELITE"
-                              ? "text-[#3B6282] dark:text-[#779AB8]"
-                              : "text-[#475A72] dark:text-[#B2BDCA]"
+                              ? "text-[#111111] dark:text-[#247C83]"
+                              : "text-[#525252] dark:text-[#AAB6C0]"
                         }`}
                       >
                         <TierIcon size={13} />
@@ -482,19 +482,19 @@ export default function SubscriptionModal({
                       )}
                     </div>
 
-                    <h3 className="font-serif text-2xl font-bold text-[#0B1524] dark:text-[#F1F0EB]">
+                    <h3 className="font-serif text-2xl font-bold text-[#111111] dark:text-[#F3F2ED]">
                       {plan.name}
                     </h3>
-                    <p className="text-xs text-[#475A72] dark:text-[#B2BDCA] mt-1 leading-relaxed min-h-[36px]">
+                    <p className="text-xs text-[#525252] dark:text-[#AAB6C0] mt-1 leading-relaxed min-h-[36px]">
                       {plan.tagline}
                     </p>
 
-                    <div className="mt-4 pb-4 border-b border-[#D5DDE6] dark:border-[#293B50]">
+                    <div className="mt-4 pb-4 border-b border-[#E5E7EB] dark:border-[#1E2E3B]">
                       <div className="flex items-baseline gap-1.5">
-                        <span className="font-mono text-3xl sm:text-4xl font-bold text-[#0B1524] dark:text-[#F1F0EB] tabular-nums">
+                        <span className="font-mono text-3xl sm:text-4xl font-bold text-[#111111] dark:text-[#F3F2ED] tabular-nums">
                           {formatInr(displayPrice)}
                         </span>
-                        <span className="font-mono text-xs text-[#475A72] dark:text-[#779AB8]">
+                        <span className="font-mono text-xs text-[#525252] dark:text-[#247C83]">
                           {isPaid
                             ? billingCycle === "annual"
                               ? "/ year"
@@ -504,33 +504,33 @@ export default function SubscriptionModal({
                       </div>
 
                       {isPaid && billingCycle === "annual" && (
-                        <p className="font-mono text-[11px] text-[#9E762A] dark:text-[#E6BD72] mt-1 tabular-nums">
+                        <p className="font-mono text-[11px] text-[#C81E1E] dark:text-[#E99A38] mt-1 tabular-nums">
                           {formatInr(effectiveMonthly)}/mo billed annually
                           {plan.savingsPercent > 0 ? ` · Save ${plan.savingsPercent}%` : ""}
                         </p>
                       )}
                       {isPaid && billingCycle === "monthly" && (
-                        <p className="font-mono text-[11px] text-[#475A72] dark:text-[#779AB8] mt-1 tabular-nums">
+                        <p className="font-mono text-[11px] text-[#525252] dark:text-[#247C83] mt-1 tabular-nums">
                           Or {formatInr(plan.annualInr)}/year
                         </p>
                       )}
                       {!isPaid && (
-                        <p className="font-mono text-[11px] text-[#475A72] dark:text-[#779AB8] mt-1">
+                        <p className="font-mono text-[11px] text-[#525252] dark:text-[#247C83] mt-1">
                           No credit card required
                         </p>
                       )}
                     </div>
 
-                    <ul className="mt-4 space-y-2.5 text-xs text-[#24364B] dark:text-[#D5DEE8]">
+                    <ul className="mt-4 space-y-2.5 text-xs text-[#374151] dark:text-[#AAB6C0]">
                       {plan.features.map((feature, idx) => (
                         <li key={idx} className="flex items-start gap-2 leading-relaxed">
                           <Check
                             size={14}
                             className={`shrink-0 mt-0.5 ${
                               isHighlighted
-                                ? "text-[#9E762A] dark:text-[#E6BD72]"
+                                ? "text-[#C81E1E] dark:text-[#E99A38]"
                                 : plan.id === "ELITE"
-                                  ? "text-[#3B6282] dark:text-[#779AB8]"
+                                  ? "text-[#111111] dark:text-[#247C83]"
                                   : "text-emerald-600 dark:text-emerald-400"
                             }`}
                           />
@@ -540,7 +540,7 @@ export default function SubscriptionModal({
                     </ul>
                   </div>
 
-                  <div className="mt-6 pt-4 border-t border-[#D5DDE6] dark:border-[#293B50]">
+                  <div className="mt-6 pt-4 border-t border-[#E5E7EB] dark:border-[#1E2E3B]">
                     <button
                       type="button"
                       disabled={
@@ -553,12 +553,12 @@ export default function SubscriptionModal({
                         isCurrent
                           ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 cursor-default"
                           : isPaid && !razorpayConfigured
-                            ? "bg-[#EBF0F5] dark:bg-[#132238] text-[#475A72] dark:text-[#779AB8] border border-[#D5DDE6] dark:border-[#293B50] cursor-not-allowed"
+                            ? "bg-[#F8F8F7] dark:bg-[#101923] text-[#525252] dark:text-[#AAB6C0] border border-[#E5E7EB] dark:border-[#1E2E3B] cursor-not-allowed"
                             : isHighlighted
-                              ? "bg-[#9E762A] dark:bg-[#E6BD72] hover:bg-[#8A6522] dark:hover:bg-[#F1D293] text-[#FFFFFF] dark:text-[#0B1524]"
+                              ? "bg-[#111111] dark:bg-[#E99A38] hover:bg-[#C81E1E] dark:hover:bg-[#F2A64A] text-white dark:text-[#080E15]"
                               : plan.id === "ELITE"
-                                ? "bg-[#3B6282] dark:bg-[#779AB8] hover:opacity-90 text-[#FFFFFF] dark:text-[#0B1524]"
-                                : "bg-[#FFFFFF] dark:bg-[#192B40] hover:border-[#9E762A] dark:hover:border-[#E6BD72] text-[#0B1524] dark:text-[#F1F0EB] border border-[#D5DDE6] dark:border-[#293B50]"
+                                ? "bg-[#C81E1E] dark:bg-[#247C83] hover:opacity-90 text-white dark:text-[#080E15]"
+                                : "bg-white dark:bg-[#12313A] hover:border-[#111111] dark:hover:border-[#E99A38] text-[#111111] dark:text-[#F3F2ED] border border-[#D1D5DB] dark:border-[#247C83]/45"
                       }`}
                     >
                       {isCurrent
@@ -576,9 +576,9 @@ export default function SubscriptionModal({
       </div>
 
       {/* Authenticated Site Owner Pricing Configuration Panel */}
-      <div className="px-6 pb-6 pt-2 border-t border-[#D5DDE6] dark:border-[#293B50]">
+      <div className="px-6 pb-6 pt-2 border-t border-[#E5E7EB] dark:border-[#1E2E3B]">
         <div className="flex flex-wrap items-center justify-between gap-2 pt-3">
-          <p className="font-mono text-[10px] text-[#475A72] dark:text-[#779AB8]">
+          <p className="font-mono text-[10px] text-[#525252] dark:text-[#247C83]">
             Verified Razorpay HMAC-SHA256 signature + server-side order verification · Cancel
             anytime
           </p>
@@ -586,7 +586,7 @@ export default function SubscriptionModal({
           <button
             type="button"
             onClick={() => setShowAdminEditor((prev) => !prev)}
-            className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[#475A72] dark:text-[#B2BDCA] hover:text-[#9E762A] dark:hover:text-[#E6BD72] transition-colors"
+            className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[#525252] dark:text-[#AAB6C0] hover:text-[#C81E1E] dark:hover:text-[#E99A38] transition-colors"
           >
             <Settings2 size={13} />
             <span>{showAdminEditor ? "Hide Owner Pricing Config" : "Owner Pricing Config"}</span>
@@ -594,13 +594,13 @@ export default function SubscriptionModal({
         </div>
 
         {showAdminEditor && (
-          <div className="mt-4 p-4 rounded-lg bg-[#EBF0F5]/70 dark:bg-[#0B1524] border border-[#D5DDE6] dark:border-[#293B50] space-y-4">
+          <div className="mt-4 p-4 rounded-lg bg-[#F8F8F7] dark:bg-[#080E15] border border-[#E5E7EB] dark:border-[#1E2E3B] space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h4 className="font-mono text-xs font-bold uppercase tracking-wider text-[#0B1524] dark:text-[#F1F0EB]">
+                <h4 className="font-mono text-xs font-bold uppercase tracking-wider text-[#111111] dark:text-[#F3F2ED]">
                   Admin Subscription Pricing Configuration
                 </h4>
-                <p className="text-[11px] text-[#475A72] dark:text-[#B2BDCA] mt-0.5">
+                <p className="text-[11px] text-[#525252] dark:text-[#AAB6C0] mt-0.5">
                   {adminAuthMode === "unclaimed"
                     ? "First-run setup: claim an owner passphrase (min 8 chars) or set ADMIN_SECRET in your environment."
                     : adminAuthMode === "env"
@@ -631,12 +631,12 @@ export default function SubscriptionModal({
                   placeholder="Create owner passphrase (8+ characters)"
                   required
                   minLength={8}
-                  className="flex-1 px-3 py-2 rounded-md bg-[#FFFFFF] dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] text-xs font-mono text-[#0B1524] dark:text-[#F1F0EB] focus:outline-none focus:border-[#9E762A] dark:focus:border-[#E6BD72]"
+                  className="flex-1 px-3 py-2 rounded-md bg-white dark:bg-[#101923] border border-[#D1D5DB] dark:border-[#1E2E3B] text-xs font-mono text-[#111111] dark:text-[#F3F2ED] focus:outline-none focus:border-[#111111] dark:focus:border-[#E99A38]"
                 />
                 <button
                   type="submit"
                   disabled={adminSaving}
-                  className="px-4 py-2 rounded-md bg-[#9E762A] dark:bg-[#E6BD72] hover:opacity-90 text-[#FFFFFF] dark:text-[#0B1524] font-mono text-xs font-bold disabled:opacity-50"
+                  className="px-4 py-2 rounded-md bg-[#111111] dark:bg-[#E99A38] hover:opacity-90 text-white dark:text-[#080E15] font-mono text-xs font-bold disabled:opacity-50"
                 >
                   {adminSaving ? "Configuring..." : "Claim Owner Access"}
                 </button>
@@ -645,7 +645,7 @@ export default function SubscriptionModal({
               <form onSubmit={handleSaveAdminPrices} className="space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                   <div>
-                    <label className="block font-mono text-[10px] text-[#475A72] dark:text-[#779AB8] uppercase mb-1">
+                    <label className="block font-mono text-[10px] text-[#525252] dark:text-[#247C83] uppercase mb-1">
                       Pro Monthly (₹)
                     </label>
                     <input
@@ -655,11 +655,11 @@ export default function SubscriptionModal({
                       value={proMonthlyInput}
                       onChange={(e) => setProMonthlyInput(e.target.value)}
                       required
-                      className="w-full px-3 py-2 rounded-md bg-[#FFFFFF] dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] text-xs font-mono text-[#0B1524] dark:text-[#F1F0EB]"
+                      className="w-full px-3 py-2 rounded-md bg-white dark:bg-[#101923] border border-[#D1D5DB] dark:border-[#1E2E3B] text-xs font-mono text-[#111111] dark:text-[#F3F2ED]"
                     />
                   </div>
                   <div>
-                    <label className="block font-mono text-[10px] text-[#475A72] dark:text-[#779AB8] uppercase mb-1">
+                    <label className="block font-mono text-[10px] text-[#525252] dark:text-[#247C83] uppercase mb-1">
                       Pro Annual (₹)
                     </label>
                     <input
@@ -669,11 +669,11 @@ export default function SubscriptionModal({
                       value={proAnnualInput}
                       onChange={(e) => setProAnnualInput(e.target.value)}
                       required
-                      className="w-full px-3 py-2 rounded-md bg-[#FFFFFF] dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] text-xs font-mono text-[#0B1524] dark:text-[#F1F0EB]"
+                      className="w-full px-3 py-2 rounded-md bg-white dark:bg-[#101923] border border-[#D1D5DB] dark:border-[#1E2E3B] text-xs font-mono text-[#111111] dark:text-[#F3F2ED]"
                     />
                   </div>
                   <div>
-                    <label className="block font-mono text-[10px] text-[#475A72] dark:text-[#779AB8] uppercase mb-1">
+                    <label className="block font-mono text-[10px] text-[#525252] dark:text-[#247C83] uppercase mb-1">
                       Elite Monthly (₹)
                     </label>
                     <input
@@ -683,11 +683,11 @@ export default function SubscriptionModal({
                       value={eliteMonthlyInput}
                       onChange={(e) => setEliteMonthlyInput(e.target.value)}
                       required
-                      className="w-full px-3 py-2 rounded-md bg-[#FFFFFF] dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] text-xs font-mono text-[#0B1524] dark:text-[#F1F0EB]"
+                      className="w-full px-3 py-2 rounded-md bg-white dark:bg-[#101923] border border-[#D1D5DB] dark:border-[#1E2E3B] text-xs font-mono text-[#111111] dark:text-[#F3F2ED]"
                     />
                   </div>
                   <div>
-                    <label className="block font-mono text-[10px] text-[#475A72] dark:text-[#779AB8] uppercase mb-1">
+                    <label className="block font-mono text-[10px] text-[#525252] dark:text-[#247C83] uppercase mb-1">
                       Elite Annual (₹)
                     </label>
                     <input
@@ -697,11 +697,11 @@ export default function SubscriptionModal({
                       value={eliteAnnualInput}
                       onChange={(e) => setEliteAnnualInput(e.target.value)}
                       required
-                      className="w-full px-3 py-2 rounded-md bg-[#FFFFFF] dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] text-xs font-mono text-[#0B1524] dark:text-[#F1F0EB]"
+                      className="w-full px-3 py-2 rounded-md bg-white dark:bg-[#101923] border border-[#D1D5DB] dark:border-[#1E2E3B] text-xs font-mono text-[#111111] dark:text-[#F3F2ED]"
                     />
                   </div>
                   <div>
-                    <label className="block font-mono text-[10px] text-[#475A72] dark:text-[#779AB8] uppercase mb-1">
+                    <label className="block font-mono text-[10px] text-[#525252] dark:text-[#247C83] uppercase mb-1">
                       Admin Passphrase
                     </label>
                     <input
@@ -710,7 +710,7 @@ export default function SubscriptionModal({
                       onChange={(e) => setAdminPassphrase(e.target.value)}
                       placeholder="Enter secret"
                       required
-                      className="w-full px-3 py-2 rounded-md bg-[#FFFFFF] dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] text-xs font-mono text-[#0B1524] dark:text-[#F1F0EB]"
+                      className="w-full px-3 py-2 rounded-md bg-white dark:bg-[#101923] border border-[#D1D5DB] dark:border-[#1E2E3B] text-xs font-mono text-[#111111] dark:text-[#F3F2ED]"
                     />
                   </div>
                 </div>
@@ -719,7 +719,7 @@ export default function SubscriptionModal({
                   <button
                     type="submit"
                     disabled={adminSaving}
-                    className="px-4 py-2 rounded-md bg-[#9E762A] dark:bg-[#E6BD72] hover:opacity-90 text-[#FFFFFF] dark:text-[#0B1524] font-mono text-xs font-bold disabled:opacity-50"
+                    className="px-4 py-2 rounded-md bg-[#111111] dark:bg-[#E99A38] hover:opacity-90 text-white dark:text-[#080E15] font-mono text-xs font-bold disabled:opacity-50"
                   >
                     {adminSaving ? "Saving Prices..." : "Update Plan Prices"}
                   </button>
@@ -738,7 +738,7 @@ export default function SubscriptionModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#060D17]/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5"
+      className="fixed inset-0 z-50 bg-black/60 dark:bg-[#080E15]/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5"
       onClick={(e) => {
         if (e.target === e.currentTarget && onClose) onClose();
       }}

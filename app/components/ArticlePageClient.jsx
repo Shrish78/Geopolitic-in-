@@ -84,7 +84,7 @@ export default function ArticlePageClient({
 }) {
   const router = useRouter();
 
-  const [darkMode, setDarkMode] = useState(true);
+  const [darkMode, setDarkMode] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -291,20 +291,20 @@ export default function ArticlePageClient({
 
   return (
     <div className={darkMode ? "dark" : ""}>
-      <div className="min-h-screen overflow-x-clip bg-[#F4F2EC] dark:bg-[#0B1524] text-[#0B1524] dark:text-[#F1F0EB] transition-colors">
+      <div className="min-h-screen overflow-x-clip bg-[#F8F8F7] dark:bg-[#080E15] text-[#111111] dark:text-[#F3F2ED] transition-colors">
         {/* CHAMPAGNE GOLD READING PROGRESS INDICATOR */}
         <div
           aria-hidden="true"
           className="fixed top-0 left-0 right-0 h-[2.5px] z-50 bg-transparent pointer-events-none"
         >
           <div
-            className="h-full bg-[#9E762A] dark:bg-[#E6BD72] origin-left transition-transform duration-100 ease-out"
+            className="h-full bg-[#C81E1E] dark:bg-[#E99A38] origin-left transition-transform duration-100 ease-out"
             style={{ transform: `scaleX(${readingProgress})` }}
           />
         </div>
 
         {/* EDITORIAL PUBLICATION HEADER */}
-        <header className="sticky top-0 z-40 bg-[#FFFFFF]/95 dark:bg-[#0B1524]/95 backdrop-blur-md border-b border-[#D5DDE6] dark:border-[#293B50]">
+        <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#080E15]/95 backdrop-blur-md border-b border-[#E5E7EB] dark:border-[#1E2E3B]">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
             {/* Brand + Mobile Menu */}
             <div className="flex items-center gap-2.5 shrink-0">
@@ -313,7 +313,7 @@ export default function ArticlePageClient({
                 onClick={() => setMobileMenuOpen((prev) => !prev)}
                 aria-label="Toggle navigation menu"
                 aria-expanded={mobileMenuOpen}
-                className="lg:hidden w-8 h-8 rounded-md flex items-center justify-center bg-[#EBF0F5] dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] text-[#0B1524] dark:text-[#F1F0EB] hover:border-[#9E762A] dark:hover:border-[#E6BD72] transition-colors"
+                className="lg:hidden w-8 h-8 rounded-md flex items-center justify-center bg-[#F8F8F7] dark:bg-[#101923] border border-[#E5E7EB] dark:border-[#1E2E3B] text-[#111111] dark:text-[#F3F2ED] hover:border-[#111111] dark:hover:border-[#E99A38] transition-colors"
               >
                 {mobileMenuOpen ? (
                   <X size={16} strokeWidth={1.75} aria-hidden="true" />
@@ -333,13 +333,13 @@ export default function ArticlePageClient({
             {/* Desktop Primary Navigation */}
             <nav
               aria-label="Publication sections"
-              className="hidden lg:flex items-center gap-6 text-[13px] font-medium text-[#475A72] dark:text-[#B2BDCA]"
+              className="hidden lg:flex items-center gap-6 text-[13px] font-medium text-[#525252] dark:text-[#AAB6C0]"
             >
               {NAV_ITEMS.map((item) => (
                 <Link
                   key={item.label}
                   href={item.href}
-                  className="hover:text-[#9E762A] dark:hover:text-[#E6BD72] transition-colors whitespace-nowrap shrink-0"
+                  className="hover:text-[#C81E1E] dark:hover:text-[#F2A64A] transition-colors whitespace-nowrap shrink-0"
                 >
                   {item.label}
                 </Link>
@@ -352,7 +352,7 @@ export default function ArticlePageClient({
                 type="button"
                 onClick={() => setSearchOpen((prev) => !prev)}
                 aria-label="Search articles"
-                className="w-8 h-8 rounded-md flex items-center justify-center bg-[#EBF0F5] dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] text-[#0B1524] dark:text-[#F1F0EB] hover:border-[#9E762A] dark:hover:border-[#E6BD72] transition-colors"
+                className="w-8 h-8 rounded-md flex items-center justify-center bg-[#F8F8F7] dark:bg-[#101923] border border-[#E5E7EB] dark:border-[#1E2E3B] text-[#111111] dark:text-[#F3F2ED] hover:border-[#111111] dark:hover:border-[#E99A38] transition-colors"
               >
                 <Search size={15} strokeWidth={1.75} aria-hidden="true" />
               </button>
@@ -361,7 +361,7 @@ export default function ArticlePageClient({
                 type="button"
                 onClick={toggleTheme}
                 aria-label="Toggle theme"
-                className="w-8 h-8 rounded-md flex items-center justify-center bg-[#EBF0F5] dark:bg-[#132238] border border-[#D5DDE6] dark:border-[#293B50] text-[#0B1524] dark:text-[#E6BD72] hover:border-[#9E762A] dark:hover:border-[#E6BD72] transition-colors"
+                className="w-8 h-8 rounded-md flex items-center justify-center bg-[#F8F8F7] dark:bg-[#101923] border border-[#E5E7EB] dark:border-[#1E2E3B] text-[#111111] dark:text-[#E99A38] hover:border-[#111111] dark:hover:border-[#E99A38] transition-colors"
               >
                 {darkMode ? (
                   <Sun size={15} strokeWidth={1.75} aria-hidden="true" />
@@ -374,14 +374,14 @@ export default function ArticlePageClient({
 
           {/* Search Drawer */}
           {searchOpen && (
-            <div className="border-t border-[#D5DDE6] dark:border-[#293B50] bg-[#FFFFFF] dark:bg-[#132238]">
+            <div className="border-t border-[#E5E7EB] dark:border-[#1E2E3B] bg-white dark:bg-[#101923]">
               <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3">
                 <div className="relative">
                   <Search
                     size={14}
                     strokeWidth={1.75}
                     aria-hidden="true"
-                    className="absolute left-3 top-1/2 -translate-y-1/2 text-[#475A72] dark:text-[#779AB8]"
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-[#525252] dark:text-[#247C83]"
                   />
                   <input
                     type="text"
@@ -390,12 +390,12 @@ export default function ArticlePageClient({
                     placeholder="Search GEOPOLITIC.IN reports by headline, country, or category..."
                     aria-label="Search GEOPOLITIC.IN articles"
                     autoFocus
-                    className="w-full h-10 pl-9 pr-4 rounded-md bg-[#F4F2EC] dark:bg-[#0B1524] border border-[#D5DDE6] dark:border-[#293B50] focus:border-[#9E762A] dark:focus:border-[#E6BD72] focus:outline-none text-xs font-mono text-[#0B1524] dark:text-[#F1F0EB] placeholder:text-[#475A72] dark:placeholder:text-[#779AB8]"
+                    className="w-full h-10 pl-9 pr-4 rounded-md bg-[#F8F8F7] dark:bg-[#080E15] border border-[#E5E7EB] dark:border-[#1E2E3B] focus:border-[#111111] dark:focus:border-[#E99A38] focus:outline-none text-xs font-mono text-[#111111] dark:text-[#F3F2ED] placeholder:text-[#525252] dark:placeholder:text-[#AAB6C0]"
                   />
                 </div>
 
                 {searchQuery.trim().length > 0 && (
-                  <div className="mt-2 divide-y divide-[#D5DDE6] dark:divide-[#293B50] border border-[#D5DDE6] dark:border-[#293B50] rounded-md bg-[#FFFFFF] dark:bg-[#192B40] overflow-hidden">
+                  <div className="mt-2 divide-y divide-[#E5E7EB] dark:divide-[#1E2E3B] border border-[#E5E7EB] dark:border-[#1E2E3B] rounded-md bg-white dark:bg-[#101923] overflow-hidden">
                     {searchResults.length > 0 ? (
                       searchResults.map((hit) => (
                         <Link
@@ -405,21 +405,21 @@ export default function ArticlePageClient({
                             setSearchOpen(false);
                             setSearchQuery("");
                           }}
-                          className="flex items-center justify-between gap-3 px-3.5 py-2.5 hover:bg-[#EBF0F5] dark:hover:bg-[#132238] transition-colors"
+                          className="flex items-center justify-between gap-3 px-3.5 py-2.5 hover:bg-[#F8F8F7] dark:hover:bg-[#12313A] transition-colors"
                         >
                           <div className="min-w-0">
-                            <p className="text-xs font-semibold text-[#0B1524] dark:text-[#F1F0EB] truncate">
+                            <p className="text-xs font-semibold text-[#111111] dark:text-[#F3F2ED] truncate">
                               {hit.title}
                             </p>
-                            <p className="font-mono text-[10px] text-[#475A72] dark:text-[#779AB8] mt-0.5">
+                            <p className="font-mono text-[10px] text-[#525252] dark:text-[#247C83] mt-0.5">
                               {hit.category} · {hit.region}
                             </p>
                           </div>
-                          <ChevronRight size={14} className="text-[#475A72] dark:text-[#779AB8] shrink-0" />
+                          <ChevronRight size={14} className="text-[#525252] dark:text-[#247C83] shrink-0" />
                         </Link>
                       ))
                     ) : (
-                      <p className="px-3.5 py-3 text-xs text-[#475A72] dark:text-[#B2BDCA] font-mono">
+                      <p className="px-3.5 py-3 text-xs text-[#525252] dark:text-[#AAB6C0] font-mono">
                         No articles matched &ldquo;{searchQuery}&rdquo;.
                       </p>
                     )}
@@ -433,14 +433,14 @@ export default function ArticlePageClient({
           {mobileMenuOpen && (
             <nav
               aria-label="Mobile publication sections"
-              className="lg:hidden border-t border-[#D5DDE6] dark:border-[#293B50] bg-[#FFFFFF] dark:bg-[#132238] px-4 py-3 grid grid-cols-2 gap-1.5"
+              className="lg:hidden border-t border-[#E5E7EB] dark:border-[#1E2E3B] bg-white dark:bg-[#101923] px-4 py-3 grid grid-cols-2 gap-1.5"
             >
               {NAV_ITEMS.map((item) => (
                 <Link
                   key={item.label}
                   href={item.href}
                   onClick={() => setMobileMenuOpen(false)}
-                  className="min-h-[40px] px-3 py-2 rounded-md text-xs font-medium text-[#0B1524] dark:text-[#F1F0EB] hover:bg-[#EBF0F5] dark:hover:bg-[#192B40] flex items-center"
+                  className="min-h-[40px] px-3 py-2 rounded-md text-xs font-medium text-[#111111] dark:text-[#F3F2ED] hover:bg-[#F8F8F7] dark:hover:bg-[#12313A] flex items-center"
                 >
                   {item.label}
                 </Link>
@@ -450,23 +450,23 @@ export default function ArticlePageClient({
         </header>
 
         {/* SUB-BAR: BACK NAVIGATION & BREADCRUMB */}
-        <div className="bg-[#EBF0F5]/80 dark:bg-[#132238] border-b border-[#D5DDE6] dark:border-[#293B50]">
+        <div className="bg-[#F8F8F7]/80 dark:bg-[#101923] border-b border-[#E5E7EB] dark:border-[#1E2E3B]">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3 font-mono text-[11px]">
             <button
               type="button"
               onClick={handleBack}
-              className="inline-flex items-center gap-1.5 text-[#0B1524] dark:text-[#B2BDCA] hover:text-[#9E762A] dark:hover:text-[#E6BD72] font-semibold transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 text-[#111111] dark:text-[#AAB6C0] hover:text-[#C81E1E] dark:hover:text-[#F2A64A] font-semibold transition-colors whitespace-nowrap"
             >
               <ArrowLeft size={14} strokeWidth={1.75} aria-hidden="true" />
               <span>Back to News</span>
             </button>
 
-            <div className="flex items-center gap-2 text-[#475A72] dark:text-[#779AB8] truncate">
-              <Link href="/" className="hover:text-[#0B1524] dark:hover:text-[#F1F0EB] transition-colors">
+            <div className="flex items-center gap-2 text-[#525252] dark:text-[#247C83] truncate">
+              <Link href="/" className="hover:text-[#111111] dark:hover:text-[#F3F2ED] transition-colors">
                 GEOPOLITIC.IN
               </Link>
               <span aria-hidden="true">/</span>
-              <span className="text-[#9E762A] dark:text-[#E6BD72] font-semibold">
+              <span className="text-[#C81E1E] dark:text-[#E99A38] font-semibold">
                 {article.category || article.deskLabel || "Geopolitics"}
               </span>
             </div>
@@ -474,13 +474,13 @@ export default function ArticlePageClient({
         </div>
 
         {/* MAIN EDITORIAL CANVAS */}
-        <div className="max-w-6xl mx-auto bg-[#FFFFFF] dark:bg-[#0B1524] border-x border-[#D5DDE6] dark:border-[#293B50]">
+        <div className="max-w-6xl mx-auto bg-white dark:bg-[#080E15] border-x border-[#E5E7EB] dark:border-[#1E2E3B]">
           <div className="px-4 sm:px-8 py-6 sm:py-10 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10">
             {/* LEFT 8 COLUMNS: ARTICLE CONTENT */}
             <article className="lg:col-span-8 min-w-0">
               {/* Unboxed Editorial Kicker */}
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[11px] text-[#475A72] dark:text-[#779AB8] mb-3.5">
-                <span className="text-[#9E762A] dark:text-[#E6BD72] font-bold uppercase tracking-[0.14em]">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[11px] text-[#525252] dark:text-[#247C83] mb-3.5">
+                <span className="text-[#C81E1E] dark:text-[#E99A38] font-bold uppercase tracking-[0.14em]">
                   {article.category || "Geopolitics"}
                 </span>
                 <span aria-hidden="true">·</span>
@@ -497,7 +497,7 @@ export default function ArticlePageClient({
 
               {/* Large Broadsheet Headline */}
               <h1
-                className="font-serif text-3xl sm:text-4xl lg:text-[42px] font-bold tracking-tight leading-[1.14] text-[#0B1524] dark:text-[#F1F0EB] mb-4"
+                className="font-serif text-3xl sm:text-4xl lg:text-[42px] font-bold tracking-tight leading-[1.14] text-[#111111] dark:text-[#F3F2ED] mb-4"
                 style={{ textWrap: "balance" }}
               >
                 {article.title}
@@ -505,22 +505,22 @@ export default function ArticlePageClient({
 
               {/* Subheadline */}
               {dossier?.subheadline && (
-                <p className="text-base sm:text-lg text-[#475A72] dark:text-[#B2BDCA] leading-relaxed mb-5 max-w-2xl">
+                <p className="text-base sm:text-lg text-[#525252] dark:text-[#AAB6C0] leading-relaxed mb-5 max-w-2xl">
                   {dossier.subheadline}
                 </p>
               )}
 
               {/* Byline, Publication & Updated Dates + Share/Bookmark Controls */}
-              <div className="py-3.5 border-y border-[#D5DDE6] dark:border-[#293B50] flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-7">
+              <div className="py-3.5 border-y border-[#E5E7EB] dark:border-[#1E2E3B] flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-7">
                 <div className="space-y-0.5">
-                  <p className="text-xs font-semibold text-[#0B1524] dark:text-[#F1F0EB]">
+                  <p className="text-xs font-semibold text-[#111111] dark:text-[#F3F2ED]">
                     GEOPOLITIC.IN Intelligence Desk
-                    <span className="font-normal text-[#475A72] dark:text-[#B2BDCA]">
+                    <span className="font-normal text-[#525252] dark:text-[#AAB6C0]">
                       {" "}
                       · Synthesized from verified international reporting
                     </span>
                   </p>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono text-[11px] text-[#475A72] dark:text-[#779AB8] tabular-nums">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono text-[11px] text-[#525252] dark:text-[#247C83] tabular-nums">
                     {publishedFormatted && <span>Published: {publishedFormatted}</span>}
                     {updatedFormatted && (
                       <>
@@ -535,7 +535,7 @@ export default function ArticlePageClient({
                   <button
                     type="button"
                     onClick={handleShare}
-                    className="h-9 px-3 rounded-md border border-[#D5DDE6] dark:border-[#293B50] bg-[#EBF0F5] dark:bg-[#132238] hover:border-[#9E762A] dark:hover:border-[#E6BD72] text-xs font-medium text-[#0B1524] dark:text-[#F1F0EB] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                    className="h-9 px-3 rounded-md border border-[#E5E7EB] dark:border-[#1E2E3B] bg-[#F8F8F7] dark:bg-[#101923] hover:border-[#111111] dark:hover:border-[#E99A38] text-xs font-medium text-[#111111] dark:text-[#F3F2ED] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
                   >
                     {copiedLink ? (
                       <>
@@ -555,8 +555,8 @@ export default function ArticlePageClient({
                     onClick={toggleBookmark}
                     className={`h-9 px-3 rounded-md border text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
                       isBookmarked
-                        ? "bg-[#9E762A] dark:bg-[#E6BD72] text-[#FFFFFF] dark:text-[#0B1524] border-[#9E762A] dark:border-[#E6BD72] font-semibold"
-                        : "border-[#D5DDE6] dark:border-[#293B50] bg-[#EBF0F5] dark:bg-[#132238] hover:border-[#9E762A] dark:hover:border-[#E6BD72] text-[#0B1524] dark:text-[#F1F0EB]"
+                        ? "bg-[#111111] dark:bg-[#E99A38] text-white dark:text-[#080E15] border-[#111111] dark:border-[#E99A38] font-semibold"
+                        : "border-[#E5E7EB] dark:border-[#1E2E3B] bg-[#F8F8F7] dark:bg-[#101923] hover:border-[#111111] dark:hover:border-[#E99A38] text-[#111111] dark:text-[#F3F2ED]"
                     }`}
                   >
                     <Bookmark
@@ -571,7 +571,7 @@ export default function ArticlePageClient({
 
               {/* Large High-Resolution Cover Image with Smart Anti-Stretch Framing */}
               <figure className="mb-8">
-                <div className="w-full rounded-lg overflow-hidden border border-[#D5DDE6] dark:border-[#293B50] bg-[#132238]">
+                <div className="w-full rounded-lg overflow-hidden border border-[#E5E7EB] dark:border-[#1E2E3B] bg-[#101923]">
                   <EditorialImage
                     src={article.image_url}
                     alt={article.title}
@@ -583,7 +583,7 @@ export default function ArticlePageClient({
                     fallbackTitle={article.title}
                   />
                 </div>
-                <figcaption className="mt-2 font-mono text-[11px] text-[#475A72] dark:text-[#779AB8] flex items-center justify-between gap-2">
+                <figcaption className="mt-2 font-mono text-[11px] text-[#525252] dark:text-[#247C83] flex items-center justify-between gap-2">
                   <span>GEOPOLITIC.IN Editorial Dispatch · {article.locationLabel}</span>
                   <span className="uppercase">{article.region || "Global"}</span>
                 </figcaption>
@@ -595,20 +595,20 @@ export default function ArticlePageClient({
                   <div className="flex items-center justify-between gap-2 mb-3.5">
                     <h2
                       id="factual-report-heading"
-                      className="font-mono text-[11px] font-bold tracking-[0.14em] text-[#9E762A] dark:text-[#E6BD72] uppercase"
+                      className="font-mono text-[11px] font-bold tracking-[0.14em] text-[#C81E1E] dark:text-[#E99A38] uppercase"
                     >
                       Factual Reporting · What Happened
                     </h2>
                     {aiStatus === "loading" && (
-                      <span className="font-mono text-[10px] text-[#475A72] dark:text-[#779AB8] inline-flex items-center gap-1.5">
-                        <RefreshCw size={11} className="animate-spin text-[#E6BD72]" />
+                      <span className="font-mono text-[10px] text-[#525252] dark:text-[#247C83] inline-flex items-center gap-1.5">
+                        <RefreshCw size={11} className="animate-spin text-[#E99A38]" />
                         Compiling full dossier...
                       </span>
                     )}
                   </div>
 
                   {dossier?.introduction && (
-                    <p className="text-[16px] sm:text-[17.5px] leading-[1.8] text-[#0B1524] dark:text-[#F1F0EB] font-normal mb-5">
+                    <p className="text-[16px] sm:text-[17.5px] leading-[1.8] text-[#111111] dark:text-[#F3F2ED] font-normal mb-5">
                       {dossier.introduction}
                     </p>
                   )}
@@ -617,7 +617,7 @@ export default function ArticlePageClient({
                     {(dossier?.whatHappened || []).map((para, idx) => (
                       <p
                         key={idx}
-                        className="text-[15.5px] leading-[1.8] text-[#24364B] dark:text-[#D5DEE8]"
+                        className="text-[15.5px] leading-[1.8] text-[#374151] dark:text-[#AAB6C0]"
                       >
                         {para}
                       </p>
@@ -627,15 +627,15 @@ export default function ArticlePageClient({
 
                 {/* SECTION 2: IMPORTANT FACTS & KEY TAKEAWAYS */}
                 {Array.isArray(dossier?.keyTakeaways) && dossier.keyTakeaways.length > 0 && (
-                  <section className="p-5 sm:p-6 rounded-md border border-[#D5DDE6] dark:border-[#293B50] bg-[#EBF0F5]/70 dark:bg-[#132238]">
-                    <h2 className="font-mono text-[11px] font-bold tracking-[0.14em] text-[#0B1524] dark:text-[#F1F0EB] uppercase mb-3.5 flex items-center gap-2">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#9E762A] dark:bg-[#E6BD72]" />
+                  <section className="p-5 sm:p-6 rounded-md border border-[#E5E7EB] dark:border-[#1E2E3B] bg-[#F8F8F7]/70 dark:bg-[#101923]">
+                    <h2 className="font-mono text-[11px] font-bold tracking-[0.14em] text-[#111111] dark:text-[#F3F2ED] uppercase mb-3.5 flex items-center gap-2">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#C81E1E] dark:bg-[#E99A38]" />
                       Key Facts &amp; Takeaways
                     </h2>
-                    <ol className="space-y-2.5 text-[14.5px] leading-relaxed text-[#24364B] dark:text-[#D5DEE8]">
+                    <ol className="space-y-2.5 text-[14.5px] leading-relaxed text-[#374151] dark:text-[#AAB6C0]">
                       {dossier.keyTakeaways.map((point, idx) => (
                         <li key={idx} className="flex items-start gap-2.5">
-                          <span className="font-mono text-xs font-bold text-[#9E762A] dark:text-[#E6BD72] shrink-0 mt-0.5 tabular-nums">
+                          <span className="font-mono text-xs font-bold text-[#C81E1E] dark:text-[#E99A38] shrink-0 mt-0.5 tabular-nums">
                             0{idx + 1}.
                           </span>
                           <span>{point}</span>
@@ -647,18 +647,18 @@ export default function ArticlePageClient({
 
                 {/* SECTION 3: IMPORTANT DEVELOPMENTS & TIMELINE */}
                 {Array.isArray(dossier?.timeline) && dossier.timeline.length > 0 && (
-                  <section className="pt-6 border-t border-[#D5DDE6] dark:border-[#293B50]">
-                    <h2 className="font-serif text-2xl font-bold text-[#0B1524] dark:text-[#F1F0EB] mb-4">
+                  <section className="pt-6 border-t border-[#E5E7EB] dark:border-[#1E2E3B]">
+                    <h2 className="font-serif text-2xl font-bold text-[#111111] dark:text-[#F3F2ED] mb-4">
                       Important Developments &amp; Timeline
                     </h2>
-                    <div className="space-y-4 border-l-2 border-[#D5DDE6] dark:border-[#293B50] pl-4 ml-1">
+                    <div className="space-y-4 border-l-2 border-[#E5E7EB] dark:border-[#1E2E3B] pl-4 ml-1">
                       {dossier.timeline.map((step, idx) => (
                         <div key={idx} className="relative pb-3 last:pb-0">
-                          <span className="absolute -left-[21px] top-1.5 w-2 h-2 rounded-full bg-[#9E762A] dark:bg-[#E6BD72]" />
-                          <p className="font-mono text-[11px] font-semibold text-[#9E762A] dark:text-[#E6BD72] uppercase tracking-wide mb-1">
+                          <span className="absolute -left-[21px] top-1.5 w-2 h-2 rounded-full bg-[#C81E1E] dark:bg-[#E99A38]" />
+                          <p className="font-mono text-[11px] font-semibold text-[#C81E1E] dark:text-[#E99A38] uppercase tracking-wide mb-1">
                             0{idx + 1} · {step.stage}
                           </p>
-                          <p className="text-[14.5px] leading-relaxed text-[#24364B] dark:text-[#D5DEE8]">
+                          <p className="text-[14.5px] leading-relaxed text-[#374151] dark:text-[#AAB6C0]">
                             {step.detail}
                           </p>
                         </div>
@@ -670,14 +670,14 @@ export default function ArticlePageClient({
                 {/* SECTION 4: COUNTRIES & ORGANIZATIONS INVOLVED */}
                 {((dossier?.countriesInvolved?.length || 0) > 0 ||
                   (dossier?.organizationsInvolved?.length || 0) > 0) && (
-                  <section className="pt-6 border-t border-[#D5DDE6] dark:border-[#293B50] space-y-4">
-                    <h2 className="font-serif text-2xl font-bold text-[#0B1524] dark:text-[#F1F0EB]">
+                  <section className="pt-6 border-t border-[#E5E7EB] dark:border-[#1E2E3B] space-y-4">
+                    <h2 className="font-serif text-2xl font-bold text-[#111111] dark:text-[#F3F2ED]">
                       Countries &amp; Organizations Involved
                     </h2>
 
                     {dossier?.countriesInvolved?.length > 0 && (
                       <div>
-                        <p className="font-mono text-[10px] tracking-[0.14em] text-[#475A72] dark:text-[#779AB8] uppercase mb-2.5">
+                        <p className="font-mono text-[10px] tracking-[0.14em] text-[#525252] dark:text-[#247C83] uppercase mb-2.5">
                           Nations in Focus (Click for Country Intelligence)
                         </p>
                         <div className="flex flex-wrap gap-2">
@@ -686,11 +686,11 @@ export default function ArticlePageClient({
                               key={c.name}
                               type="button"
                               onClick={(e) => openCountryPopup(c.name, e)}
-                              className="min-h-[36px] px-3 py-1.5 rounded-md border border-[#D5DDE6] dark:border-[#293B50] bg-[#EBF0F5] dark:bg-[#192B40] hover:border-[#9E762A] dark:hover:border-[#E6BD72] text-xs font-medium text-[#0B1524] dark:text-[#F1F0EB] inline-flex items-center gap-1.5 transition-colors"
+                              className="min-h-[36px] px-3 py-1.5 rounded-md border border-[#E5E7EB] dark:border-[#1E2E3B] bg-[#F8F8F7] dark:bg-[#101923] hover:border-[#111111] dark:hover:border-[#E99A38] text-xs font-medium text-[#111111] dark:text-[#F3F2ED] inline-flex items-center gap-1.5 transition-colors"
                             >
                               <span>{c.flag}</span>
                               <span>{c.name}</span>
-                              <span className="font-mono text-[10px] text-[#475A72] dark:text-[#779AB8]">
+                              <span className="font-mono text-[10px] text-[#525252] dark:text-[#247C83]">
                                 {c.region}
                               </span>
                             </button>
@@ -701,10 +701,10 @@ export default function ArticlePageClient({
 
                     {dossier?.organizationsInvolved?.length > 0 && (
                       <div>
-                        <p className="font-mono text-[10px] tracking-[0.14em] text-[#475A72] dark:text-[#779AB8] uppercase mb-1.5">
+                        <p className="font-mono text-[10px] tracking-[0.14em] text-[#525252] dark:text-[#247C83] uppercase mb-1.5">
                           Institutions &amp; Alliances Referenced
                         </p>
-                        <p className="text-sm text-[#24364B] dark:text-[#B2BDCA] leading-relaxed">
+                        <p className="text-sm text-[#374151] dark:text-[#AAB6C0] leading-relaxed">
                           {dossier.organizationsInvolved.join("  ·  ")}
                         </p>
                       </div>
@@ -713,36 +713,36 @@ export default function ArticlePageClient({
                 )}
 
                 {/* SECTION 5: CLEARLY DISTINGUISHED AI-ASSISTED GEOPOLITICAL ANALYSIS */}
-                <section className="pt-6 border-t border-[#D5DDE6] dark:border-[#293B50] space-y-6">
+                <section className="pt-6 border-t border-[#E5E7EB] dark:border-[#1E2E3B] space-y-6">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <Layers
                         size={15}
                         strokeWidth={1.75}
-                        className="text-[#9E762A] dark:text-[#E6BD72]"
+                        className="text-[#C81E1E] dark:text-[#E99A38]"
                         aria-hidden="true"
                       />
-                      <span className="font-mono text-[11px] font-bold tracking-[0.14em] uppercase text-[#0B1524] dark:text-[#F1F0EB]">
+                      <span className="font-mono text-[11px] font-bold tracking-[0.14em] uppercase text-[#111111] dark:text-[#F3F2ED]">
                         {dossier?.mode === "ai-synthesized"
                           ? "GEOPOLITIC.IN AI-Assisted Strategic Analysis"
                           : "GEOPOLITIC.IN Strategic Context"}
                       </span>
                     </div>
 
-                    <span className="font-mono text-[10px] text-[#475A72] dark:text-[#779AB8]">
+                    <span className="font-mono text-[10px] text-[#525252] dark:text-[#247C83]">
                       Analysis separated from factual reporting
                     </span>
                   </div>
 
                   {aiStatus === "unavailable" && aiError && (
-                    <div className="p-3.5 rounded-md border border-[#D5DDE6] dark:border-[#293B50] bg-[#EBF0F5] dark:bg-[#132238] flex items-start gap-2.5 text-xs text-[#475A72] dark:text-[#B2BDCA]">
-                      <AlertCircle size={15} className="shrink-0 mt-0.5 text-[#779AB8]" />
+                    <div className="p-3.5 rounded-md border border-[#E5E7EB] dark:border-[#1E2E3B] bg-[#F8F8F7] dark:bg-[#101923] flex items-start gap-2.5 text-xs text-[#525252] dark:text-[#AAB6C0]">
+                      <AlertCircle size={15} className="shrink-0 mt-0.5 text-[#247C83]" />
                       <div className="space-y-1">
                         <p>{aiError}</p>
                         <button
                           type="button"
                           onClick={() => loadEditorialReport({ forceRefresh: true })}
-                          className="font-mono text-[11px] font-semibold text-[#9E762A] dark:text-[#E6BD72] hover:underline"
+                          className="font-mono text-[11px] font-semibold text-[#C81E1E] dark:text-[#E99A38] hover:underline"
                         >
                           Retry AI analysis
                         </button>
@@ -753,10 +753,10 @@ export default function ArticlePageClient({
                   {/* Background & Historical Context */}
                   {dossier?.backgroundContext && (
                     <div>
-                      <h3 className="font-serif text-xl font-bold text-[#0B1524] dark:text-[#F1F0EB] mb-2">
+                      <h3 className="font-serif text-xl font-bold text-[#111111] dark:text-[#F3F2ED] mb-2">
                         Background &amp; Historical Context
                       </h3>
-                      <p className="text-[15px] leading-[1.8] text-[#24364B] dark:text-[#D5DEE8]">
+                      <p className="text-[15px] leading-[1.8] text-[#374151] dark:text-[#AAB6C0]">
                         {dossier.backgroundContext}
                       </p>
                     </div>
@@ -765,10 +765,10 @@ export default function ArticlePageClient({
                   {/* Geopolitical Significance */}
                   {dossier?.geopoliticalSignificance && (
                     <div>
-                      <h3 className="font-serif text-xl font-bold text-[#0B1524] dark:text-[#F1F0EB] mb-2">
+                      <h3 className="font-serif text-xl font-bold text-[#111111] dark:text-[#F3F2ED] mb-2">
                         Geopolitical Significance
                       </h3>
-                      <p className="text-[15px] leading-[1.8] text-[#24364B] dark:text-[#D5DEE8]">
+                      <p className="text-[15px] leading-[1.8] text-[#374151] dark:text-[#AAB6C0]">
                         {dossier.geopoliticalSignificance}
                       </p>
                     </div>
@@ -777,20 +777,20 @@ export default function ArticlePageClient({
                   {/* Impact on India and the World */}
                   {dossier?.impactIndiaAndWorld && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div className="p-4 sm:p-5 rounded-md border border-[#D5DDE6] dark:border-[#293B50] bg-[#EBF0F5]/60 dark:bg-[#192B40]">
-                        <h3 className="font-mono text-[11px] font-bold tracking-wider uppercase text-[#9E762A] dark:text-[#E6BD72] mb-2">
+                      <div className="p-4 sm:p-5 rounded-md border border-[#E5E7EB] dark:border-[#1E2E3B] bg-[#F8F8F7]/60 dark:bg-[#101923]">
+                        <h3 className="font-mono text-[11px] font-bold tracking-wider uppercase text-[#C81E1E] dark:text-[#E99A38] mb-2">
                           Impact on India
                         </h3>
-                        <p className="text-[13.5px] leading-relaxed text-[#24364B] dark:text-[#D5DEE8]">
+                        <p className="text-[13.5px] leading-relaxed text-[#374151] dark:text-[#AAB6C0]">
                           {dossier.impactIndiaAndWorld.indiaImpact}
                         </p>
                       </div>
 
-                      <div className="p-4 sm:p-5 rounded-md border border-[#D5DDE6] dark:border-[#293B50] bg-[#EBF0F5]/60 dark:bg-[#192B40]">
-                        <h3 className="font-mono text-[11px] font-bold tracking-wider uppercase text-[#3B6282] dark:text-[#779AB8] mb-2">
+                      <div className="p-4 sm:p-5 rounded-md border border-[#E5E7EB] dark:border-[#1E2E3B] bg-[#F8F8F7]/60 dark:bg-[#101923]">
+                        <h3 className="font-mono text-[11px] font-bold tracking-wider uppercase text-[#111111] dark:text-[#247C83] mb-2">
                           Global Implications
                         </h3>
-                        <p className="text-[13.5px] leading-relaxed text-[#24364B] dark:text-[#D5DEE8]">
+                        <p className="text-[13.5px] leading-relaxed text-[#374151] dark:text-[#AAB6C0]">
                           {dossier.impactIndiaAndWorld.globalImpact}
                         </p>
                       </div>
@@ -801,13 +801,13 @@ export default function ArticlePageClient({
                   {Array.isArray(dossier?.futureImplications) &&
                     dossier.futureImplications.length > 0 && (
                       <div>
-                        <h3 className="font-serif text-xl font-bold text-[#0B1524] dark:text-[#F1F0EB] mb-2.5">
+                        <h3 className="font-serif text-xl font-bold text-[#111111] dark:text-[#F3F2ED] mb-2.5">
                           Future Implications &amp; What to Watch
                         </h3>
-                        <ul className="space-y-2 text-[14.5px] leading-relaxed text-[#24364B] dark:text-[#D5DEE8]">
+                        <ul className="space-y-2 text-[14.5px] leading-relaxed text-[#374151] dark:text-[#AAB6C0]">
                           {dossier.futureImplications.map((item, idx) => (
                             <li key={idx} className="flex items-start gap-2.5">
-                              <span className="font-mono text-xs text-[#9E762A] dark:text-[#E6BD72] mt-1">
+                              <span className="font-mono text-xs text-[#C81E1E] dark:text-[#E99A38] mt-1">
                                 —
                               </span>
                               <span>{item}</span>
@@ -820,11 +820,11 @@ export default function ArticlePageClient({
 
                 {/* DISCREET SOURCES & REFERENCES (TRANSPARENT ATTRIBUTION) */}
                 {Array.isArray(dossier?.sources) && dossier.sources.length > 0 && (
-                  <section className="pt-6 mt-6 border-t border-[#D5DDE6] dark:border-[#293B50]">
-                    <h2 className="font-mono text-[11px] font-semibold tracking-[0.14em] text-[#475A72] dark:text-[#779AB8] uppercase mb-2">
+                  <section className="pt-6 mt-6 border-t border-[#E5E7EB] dark:border-[#1E2E3B]">
+                    <h2 className="font-mono text-[11px] font-semibold tracking-[0.14em] text-[#525252] dark:text-[#247C83] uppercase mb-2">
                       Sources &amp; References
                     </h2>
-                    <p className="text-[11.5px] text-[#475A72] dark:text-[#B2BDCA] leading-relaxed mb-3">
+                    <p className="text-[11.5px] text-[#525252] dark:text-[#AAB6C0] leading-relaxed mb-3">
                       This GEOPOLITIC.IN report is an original synthesis compiled from verified
                       international reporting listed below. Analytical commentary is editorial
                       context prepared separately from factual source reports.
@@ -833,17 +833,17 @@ export default function ArticlePageClient({
                       {dossier.sources.map((src, idx) => (
                         <li
                           key={idx}
-                          className="flex flex-wrap items-baseline justify-between gap-2 py-1.5 border-b border-[#D5DDE6]/70 dark:border-[#293B50]/70 last:border-b-0"
+                          className="flex flex-wrap items-baseline justify-between gap-2 py-1.5 border-b border-[#E5E7EB]/70 dark:border-[#1E2E3B]/70 last:border-b-0"
                         >
                           <div className="min-w-0">
-                            <span className="font-mono text-[10px] text-[#779AB8] mr-2">
+                            <span className="font-mono text-[10px] text-[#247C83] mr-2">
                               [{idx + 1}]
                             </span>
-                            <span className="font-medium text-[#0B1524] dark:text-[#F1F0EB]">
+                            <span className="font-medium text-[#111111] dark:text-[#F3F2ED]">
                               {src.publisher}
                             </span>
                             {src.publishedAt && (
-                              <span className="font-mono text-[10px] text-[#475A72] dark:text-[#779AB8] ml-2 tabular-nums">
+                              <span className="font-mono text-[10px] text-[#525252] dark:text-[#247C83] ml-2 tabular-nums">
                                 {formatCompactDate(src.publishedAt)}
                               </span>
                             )}
@@ -853,7 +853,7 @@ export default function ArticlePageClient({
                               href={src.url}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 font-mono text-[11px] text-[#3B6282] dark:text-[#779AB8] hover:text-[#9E762A] dark:hover:text-[#E6BD72] underline underline-offset-2 shrink-0"
+                              className="inline-flex items-center gap-1 font-mono text-[11px] text-[#111111] dark:text-[#247C83] hover:text-[#C81E1E] dark:hover:text-[#F2A64A] underline underline-offset-2 shrink-0"
                             >
                               <span>Reference link</span>
                               <ExternalLink size={11} strokeWidth={1.75} aria-hidden="true" />
@@ -868,14 +868,14 @@ export default function ArticlePageClient({
 
               {/* RELATED NEWS ARTICLES (ALL INTERNAL TO GEOPOLITIC.IN) */}
               {relatedArticles.length > 0 && (
-                <section className="mt-10 pt-8 border-t border-[#D5DDE6] dark:border-[#293B50]">
+                <section className="mt-10 pt-8 border-t border-[#E5E7EB] dark:border-[#1E2E3B]">
                   <div className="flex items-center justify-between gap-2 mb-4">
-                    <h2 className="font-serif text-2xl font-bold text-[#0B1524] dark:text-[#F1F0EB]">
+                    <h2 className="font-serif text-2xl font-bold text-[#111111] dark:text-[#F3F2ED]">
                       Related Geopolitical Reports
                     </h2>
                     <Link
                       href="/"
-                      className="font-mono text-[11px] font-semibold text-[#9E762A] dark:text-[#E6BD72] hover:underline"
+                      className="font-mono text-[11px] font-semibold text-[#C81E1E] dark:text-[#E99A38] hover:underline"
                     >
                       All Reports →
                     </Link>
@@ -886,21 +886,21 @@ export default function ArticlePageClient({
                       <Link
                         key={rel.id}
                         href={`/news/${rel.slug}`}
-                        className="editorial-card group p-4 rounded-md border border-[#D5DDE6] dark:border-[#293B50] bg-[#EBF0F5]/60 dark:bg-[#192B40] hover:border-[#9E762A] dark:hover:border-[#E6BD72]/60 flex flex-col justify-between"
+                        className="editorial-card group p-4 rounded-md border border-[#E5E7EB] dark:border-[#1E2E3B] bg-[#F8F8F7]/60 dark:bg-[#101923] hover:border-[#111111] dark:hover:border-[#E99A38]/60 flex flex-col justify-between"
                       >
                         <div>
-                          <div className="font-mono text-[10px] text-[#475A72] dark:text-[#779AB8] mb-1.5 flex items-center gap-1.5">
-                            <span className="text-[#9E762A] dark:text-[#E6BD72] font-semibold uppercase">
+                          <div className="font-mono text-[10px] text-[#525252] dark:text-[#247C83] mb-1.5 flex items-center gap-1.5">
+                            <span className="text-[#C81E1E] dark:text-[#E99A38] font-semibold uppercase">
                               {rel.category || "Geopolitics"}
                             </span>
                             <span aria-hidden="true">·</span>
                             <span>{rel.region || rel.theater || "Global"}</span>
                           </div>
-                          <h3 className="font-serif text-base font-bold leading-snug text-[#0B1524] dark:text-[#F1F0EB] group-hover:text-[#9E762A] dark:group-hover:text-[#E6BD72] transition-colors mb-2">
+                          <h3 className="font-serif text-base font-bold leading-snug text-[#111111] dark:text-[#F3F2ED] group-hover:text-[#C81E1E] dark:group-hover:text-[#E99A38] transition-colors mb-2">
                             {rel.title}
                           </h3>
                         </div>
-                        <p className="font-mono text-[10px] text-[#475A72] dark:text-[#779AB8] tabular-nums">
+                        <p className="font-mono text-[10px] text-[#525252] dark:text-[#247C83] tabular-nums">
                           GEOPOLITIC.IN · {formatCompactDate(rel.published_at || rel.created_at)} ·{" "}
                           {estimateReadingMinutes([rel.title, rel.summary])}m read
                         </p>
@@ -914,49 +914,49 @@ export default function ArticlePageClient({
             {/* RIGHT 4 COLUMNS: EDITORIAL SIDEBAR */}
             <aside className="lg:col-span-4 space-y-6">
               {/* IMPORTANT FACTS DOSSIER BOX */}
-              <div className="p-4 sm:p-5 rounded-md border border-[#D5DDE6] dark:border-[#293B50] bg-[#EBF0F5]/70 dark:bg-[#132238]">
-                <h2 className="font-mono text-[11px] font-bold tracking-[0.14em] uppercase text-[#0B1524] dark:text-[#F1F0EB] pb-2.5 mb-3 border-b border-[#D5DDE6] dark:border-[#293B50] flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#9E762A] dark:bg-[#E6BD72]" />
+              <div className="p-4 sm:p-5 rounded-md border border-[#E5E7EB] dark:border-[#1E2E3B] bg-[#F8F8F7]/70 dark:bg-[#101923]">
+                <h2 className="font-mono text-[11px] font-bold tracking-[0.14em] uppercase text-[#111111] dark:text-[#F3F2ED] pb-2.5 mb-3 border-b border-[#E5E7EB] dark:border-[#1E2E3B] flex items-center gap-2">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#C81E1E] dark:bg-[#E99A38]" />
                   Important Facts
                 </h2>
                 <dl className="space-y-2.5 text-xs">
-                  <div className="flex items-baseline justify-between gap-2 pb-2 border-b border-[#D5DDE6]/70 dark:border-[#293B50]/70">
-                    <dt className="font-mono text-[10px] text-[#475A72] dark:text-[#779AB8] uppercase">
+                  <div className="flex items-baseline justify-between gap-2 pb-2 border-b border-[#E5E7EB]/70 dark:border-[#1E2E3B]/70">
+                    <dt className="font-mono text-[10px] text-[#525252] dark:text-[#247C83] uppercase">
                       Desk
                     </dt>
-                    <dd className="font-semibold text-[#0B1524] dark:text-[#F1F0EB] text-right">
+                    <dd className="font-semibold text-[#111111] dark:text-[#F3F2ED] text-right">
                       {article.category || "Geopolitics"}
                     </dd>
                   </div>
-                  <div className="flex items-baseline justify-between gap-2 pb-2 border-b border-[#D5DDE6]/70 dark:border-[#293B50]/70">
-                    <dt className="font-mono text-[10px] text-[#475A72] dark:text-[#779AB8] uppercase">
+                  <div className="flex items-baseline justify-between gap-2 pb-2 border-b border-[#E5E7EB]/70 dark:border-[#1E2E3B]/70">
+                    <dt className="font-mono text-[10px] text-[#525252] dark:text-[#247C83] uppercase">
                       Region
                     </dt>
-                    <dd className="font-semibold text-[#0B1524] dark:text-[#F1F0EB] text-right">
+                    <dd className="font-semibold text-[#111111] dark:text-[#F3F2ED] text-right">
                       {article.region || article.theater || "Global"}
                     </dd>
                   </div>
-                  <div className="flex items-baseline justify-between gap-2 pb-2 border-b border-[#D5DDE6]/70 dark:border-[#293B50]/70">
-                    <dt className="font-mono text-[10px] text-[#475A72] dark:text-[#779AB8] uppercase">
+                  <div className="flex items-baseline justify-between gap-2 pb-2 border-b border-[#E5E7EB]/70 dark:border-[#1E2E3B]/70">
+                    <dt className="font-mono text-[10px] text-[#525252] dark:text-[#247C83] uppercase">
                       Location
                     </dt>
-                    <dd className="font-semibold text-[#0B1524] dark:text-[#F1F0EB] text-right">
+                    <dd className="font-semibold text-[#111111] dark:text-[#F3F2ED] text-right">
                       {article.locationLabel}
                     </dd>
                   </div>
-                  <div className="flex items-baseline justify-between gap-2 pb-2 border-b border-[#D5DDE6]/70 dark:border-[#293B50]/70">
-                    <dt className="font-mono text-[10px] text-[#475A72] dark:text-[#779AB8] uppercase">
+                  <div className="flex items-baseline justify-between gap-2 pb-2 border-b border-[#E5E7EB]/70 dark:border-[#1E2E3B]/70">
+                    <dt className="font-mono text-[10px] text-[#525252] dark:text-[#247C83] uppercase">
                       Read Time
                     </dt>
-                    <dd className="font-mono font-semibold text-[#0B1524] dark:text-[#F1F0EB] tabular-nums">
+                    <dd className="font-mono font-semibold text-[#111111] dark:text-[#F3F2ED] tabular-nums">
                       {readingMinutes} min
                     </dd>
                   </div>
                   <div className="flex items-baseline justify-between gap-2">
-                    <dt className="font-mono text-[10px] text-[#475A72] dark:text-[#779AB8] uppercase">
+                    <dt className="font-mono text-[10px] text-[#525252] dark:text-[#247C83] uppercase">
                       References
                     </dt>
-                    <dd className="font-mono font-semibold text-[#9E762A] dark:text-[#E6BD72] tabular-nums">
+                    <dd className="font-mono font-semibold text-[#C81E1E] dark:text-[#E99A38] tabular-nums">
                       {dossier?.sources?.length || 1} verified
                     </dd>
                   </div>
@@ -965,26 +965,26 @@ export default function ArticlePageClient({
 
               {/* TRENDING NEWS */}
               {trendingArticles.length > 0 && (
-                <div className="p-4 sm:p-5 rounded-md border border-[#D5DDE6] dark:border-[#293B50] bg-[#FFFFFF] dark:bg-[#192B40]">
-                  <h2 className="font-mono text-[11px] font-bold tracking-[0.14em] uppercase text-[#0B1524] dark:text-[#F1F0EB] pb-2.5 mb-3 border-b border-[#D5DDE6] dark:border-[#293B50] flex items-center gap-2">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#9E762A] dark:bg-[#E6BD72]" />
+                <div className="p-4 sm:p-5 rounded-md border border-[#E5E7EB] dark:border-[#1E2E3B] bg-white dark:bg-[#101923]">
+                  <h2 className="font-mono text-[11px] font-bold tracking-[0.14em] uppercase text-[#111111] dark:text-[#F3F2ED] pb-2.5 mb-3 border-b border-[#E5E7EB] dark:border-[#1E2E3B] flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#C81E1E] dark:bg-[#E99A38]" />
                     Trending News
                   </h2>
                   <ol className="space-y-3">
                     {trendingArticles.map((item, idx) => (
                       <li
                         key={item.id}
-                        className="pb-3 border-b border-[#D5DDE6]/60 dark:border-[#293B50]/70 last:border-b-0 last:pb-0"
+                        className="pb-3 border-b border-[#E5E7EB]/60 dark:border-[#1E2E3B]/70 last:border-b-0 last:pb-0"
                       >
                         <Link href={`/news/${item.slug}`} className="group flex items-start gap-2.5">
-                          <span className="font-mono text-xs font-bold text-[#9E762A] dark:text-[#E6BD72] shrink-0 mt-0.5 tabular-nums">
+                          <span className="font-mono text-xs font-bold text-[#C81E1E] dark:text-[#E99A38] shrink-0 mt-0.5 tabular-nums">
                             0{idx + 1}
                           </span>
                           <div className="min-w-0">
-                            <p className="text-xs font-semibold leading-snug text-[#0B1524] dark:text-[#F1F0EB] group-hover:text-[#9E762A] dark:group-hover:text-[#E6BD72] transition-colors">
+                            <p className="text-xs font-semibold leading-snug text-[#111111] dark:text-[#F3F2ED] group-hover:text-[#C81E1E] dark:group-hover:text-[#E99A38] transition-colors">
                               {item.title}
                             </p>
-                            <p className="font-mono text-[10px] text-[#475A72] dark:text-[#779AB8] mt-1 tabular-nums">
+                            <p className="font-mono text-[10px] text-[#525252] dark:text-[#247C83] mt-1 tabular-nums">
                               {item.category || "Geopolitics"} ·{" "}
                               {formatCompactDate(item.published_at || item.created_at)}
                             </p>
@@ -998,9 +998,9 @@ export default function ArticlePageClient({
 
               {/* RELATED STORIES */}
               {relatedArticles.length > 0 && (
-                <div className="p-4 sm:p-5 rounded-md border border-[#D5DDE6] dark:border-[#293B50] bg-[#FFFFFF] dark:bg-[#192B40]">
-                  <h2 className="font-mono text-[11px] font-bold tracking-[0.14em] uppercase text-[#0B1524] dark:text-[#F1F0EB] pb-2.5 mb-3 border-b border-[#D5DDE6] dark:border-[#293B50] flex items-center gap-2">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#3B6282] dark:bg-[#779AB8]" />
+                <div className="p-4 sm:p-5 rounded-md border border-[#E5E7EB] dark:border-[#1E2E3B] bg-white dark:bg-[#101923]">
+                  <h2 className="font-mono text-[11px] font-bold tracking-[0.14em] uppercase text-[#111111] dark:text-[#F3F2ED] pb-2.5 mb-3 border-b border-[#E5E7EB] dark:border-[#1E2E3B] flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#525252] dark:bg-[#247C83]" />
                     Related Stories
                   </h2>
                   <div className="space-y-3">
@@ -1008,12 +1008,12 @@ export default function ArticlePageClient({
                       <Link
                         key={rel.id}
                         href={`/news/${rel.slug}`}
-                        className="block pb-3 border-b border-[#D5DDE6]/60 dark:border-[#293B50]/70 last:border-b-0 last:pb-0 group"
+                        className="block pb-3 border-b border-[#E5E7EB]/60 dark:border-[#1E2E3B]/70 last:border-b-0 last:pb-0 group"
                       >
-                        <p className="text-xs font-semibold leading-snug text-[#0B1524] dark:text-[#F1F0EB] group-hover:text-[#9E762A] dark:group-hover:text-[#E6BD72] transition-colors">
+                        <p className="text-xs font-semibold leading-snug text-[#111111] dark:text-[#F3F2ED] group-hover:text-[#C81E1E] dark:group-hover:text-[#E99A38] transition-colors">
                           {rel.title}
                         </p>
-                        <p className="font-mono text-[10px] text-[#475A72] dark:text-[#779AB8] mt-1 tabular-nums">
+                        <p className="font-mono text-[10px] text-[#525252] dark:text-[#247C83] mt-1 tabular-nums">
                           {rel.region || "Global"} ·{" "}
                           {formatCompactDate(rel.published_at || rel.created_at)}
                         </p>
@@ -1025,22 +1025,22 @@ export default function ArticlePageClient({
 
               {/* LATEST UPDATES */}
               {latestUpdates.length > 0 && (
-                <div className="p-4 sm:p-5 rounded-md border border-[#D5DDE6] dark:border-[#293B50] bg-[#EBF0F5]/70 dark:bg-[#132238]">
-                  <h2 className="font-mono text-[11px] font-bold tracking-[0.14em] uppercase text-[#0B1524] dark:text-[#F1F0EB] pb-2.5 mb-3 border-b border-[#D5DDE6] dark:border-[#293B50] flex items-center gap-2">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#9E762A] dark:bg-[#E6BD72]" />
+                <div className="p-4 sm:p-5 rounded-md border border-[#E5E7EB] dark:border-[#1E2E3B] bg-[#F8F8F7]/70 dark:bg-[#101923]">
+                  <h2 className="font-mono text-[11px] font-bold tracking-[0.14em] uppercase text-[#111111] dark:text-[#F3F2ED] pb-2.5 mb-3 border-b border-[#E5E7EB] dark:border-[#1E2E3B] flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#C81E1E] dark:bg-[#E99A38]" />
                     Latest Updates
                   </h2>
                   <ul className="space-y-2.5">
                     {latestUpdates.map((item) => (
                       <li
                         key={item.id}
-                        className="pb-2.5 border-b border-[#D5DDE6]/60 dark:border-[#293B50]/70 last:border-b-0 last:pb-0"
+                        className="pb-2.5 border-b border-[#E5E7EB]/60 dark:border-[#1E2E3B]/70 last:border-b-0 last:pb-0"
                       >
                         <Link href={`/news/${item.slug}`} className="group block">
-                          <span className="font-mono text-[10px] text-[#9E762A] dark:text-[#E6BD72] tabular-nums">
+                          <span className="font-mono text-[10px] text-[#C81E1E] dark:text-[#E99A38] tabular-nums">
                             {formatCompactDate(item.published_at || item.created_at)}
                           </span>
-                          <p className="text-xs font-medium text-[#0B1524] dark:text-[#F1F0EB] group-hover:text-[#9E762A] dark:group-hover:text-[#E6BD72] transition-colors leading-snug mt-0.5">
+                          <p className="text-xs font-medium text-[#111111] dark:text-[#F3F2ED] group-hover:text-[#C81E1E] dark:group-hover:text-[#E99A38] transition-colors leading-snug mt-0.5">
                             {item.title}
                           </p>
                         </Link>
@@ -1051,21 +1051,21 @@ export default function ArticlePageClient({
               )}
 
               {/* GOVT EXAM ESSENTIALS CALLOUT */}
-              <div className="p-5 rounded-md bg-[#132238] text-[#F1F0EB] border border-[#293B50]">
-                <div className="flex items-center gap-2 font-mono text-[10px] tracking-[0.14em] text-[#E6BD72] uppercase mb-1.5">
+              <div className="p-5 rounded-md bg-[#101923] text-[#F3F2ED] border border-[#1E2E3B]">
+                <div className="flex items-center gap-2 font-mono text-[10px] tracking-[0.14em] text-[#E99A38] uppercase mb-1.5">
                   <BookOpen size={13} strokeWidth={1.75} aria-hidden="true" />
                   <span>UPSC &amp; Exam Prep</span>
                 </div>
-                <p className="font-serif text-base font-bold text-[#F1F0EB] mb-1.5">
+                <p className="font-serif text-base font-bold text-[#F3F2ED] mb-1.5">
                   Govt Exam Essentials &amp; Daily Quiz
                 </p>
-                <p className="text-xs text-[#B2BDCA] leading-relaxed mb-3.5">
+                <p className="text-xs text-[#AAB6C0] leading-relaxed mb-3.5">
                   Study structured international relations notes and test yourself with today&apos;s
                   geopolitics quiz.
                 </p>
                 <Link
                   href="/exam-essentials"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-[#E6BD72] text-[#0B1524] hover:bg-[#F1D293] font-mono text-[11px] font-bold transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-[#E99A38] text-[#111111] hover:bg-[#F2A64A] font-mono text-[11px] font-bold transition-colors"
                 >
                   <span>Open Exam Essentials</span>
                   <ChevronRight size={13} strokeWidth={1.75} aria-hidden="true" />
@@ -1075,61 +1075,61 @@ export default function ArticlePageClient({
           </div>
 
           {/* PUBLICATION FOOTER (100% GEOPOLITIC.IN BRANDED) */}
-          <footer className="px-4 sm:px-8 py-8 border-t border-[#D5DDE6] dark:border-[#293B50] bg-[#EBF0F5]/70 dark:bg-[#132238]">
-            <div className="flex flex-col md:flex-row md:items-start justify-between gap-6 pb-6 border-b border-[#D5DDE6] dark:border-[#293B50]">
+          <footer className="px-4 sm:px-8 py-8 border-t border-[#E5E7EB] dark:border-[#1E2E3B] bg-[#F8F8F7]/70 dark:bg-[#101923]">
+            <div className="flex flex-col md:flex-row md:items-start justify-between gap-6 pb-6 border-b border-[#E5E7EB] dark:border-[#1E2E3B]">
               <div className="max-w-md">
-                <Link href="/" className="text-xl font-black tracking-tight text-[#0B1524] dark:text-[#F1F0EB]">
-                  GEOPOLITIC<span className="text-[#9E762A] dark:text-[#E6BD72]">.IN</span>
+                <Link href="/" className="text-xl font-black tracking-tight text-[#111111] dark:text-[#F3F2ED]">
+                  GEOPOLITIC<span className="text-[#C81E1E] dark:text-[#E99A38]">.IN</span>
                 </Link>
-                <p className="font-mono text-[10px] tracking-[0.14em] text-[#475A72] dark:text-[#779AB8] mt-1 uppercase">
+                <p className="font-mono text-[10px] tracking-[0.14em] text-[#525252] dark:text-[#247C83] mt-1 uppercase">
                   BEYOND THE HEADLINES. INTO THE INTELLIGENCE.
                 </p>
-                <p className="text-xs text-[#475A72] dark:text-[#B2BDCA] leading-relaxed mt-2">
+                <p className="text-xs text-[#525252] dark:text-[#AAB6C0] leading-relaxed mt-2">
                   Independent geopolitical news, defence analysis, country intelligence, and
                   competitive exam briefings published on GEOPOLITIC.IN.
                 </p>
               </div>
 
-              <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium text-[#475A72] dark:text-[#B2BDCA]">
+              <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium text-[#525252] dark:text-[#AAB6C0]">
                 <button
                   type="button"
                   onClick={() => setFooterModal("about")}
-                  className="hover:text-[#9E762A] dark:hover:text-[#E6BD72] transition-colors"
+                  className="hover:text-[#C81E1E] dark:hover:text-[#F2A64A] transition-colors"
                 >
                   About Us
                 </button>
                 <button
                   type="button"
                   onClick={() => setFooterModal("contact")}
-                  className="hover:text-[#9E762A] dark:hover:text-[#E6BD72] transition-colors"
+                  className="hover:text-[#C81E1E] dark:hover:text-[#F2A64A] transition-colors"
                 >
                   Contact Us
                 </button>
                 <button
                   type="button"
                   onClick={() => setFooterModal("privacy")}
-                  className="hover:text-[#9E762A] dark:hover:text-[#E6BD72] transition-colors"
+                  className="hover:text-[#C81E1E] dark:hover:text-[#F2A64A] transition-colors"
                 >
                   Privacy Policy
                 </button>
                 <button
                   type="button"
                   onClick={() => setFooterModal("terms")}
-                  className="hover:text-[#9E762A] dark:hover:text-[#E6BD72] transition-colors"
+                  className="hover:text-[#C81E1E] dark:hover:text-[#F2A64A] transition-colors"
                 >
                   Terms and Conditions
                 </button>
                 <button
                   type="button"
                   onClick={() => setFooterModal("editorial")}
-                  className="hover:text-[#9E762A] dark:hover:text-[#E6BD72] transition-colors"
+                  className="hover:text-[#C81E1E] dark:hover:text-[#F2A64A] transition-colors"
                 >
                   Editorial Policy
                 </button>
               </div>
             </div>
 
-            <div className="pt-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 font-mono text-[11px] text-[#475A72] dark:text-[#779AB8]">
+            <div className="pt-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 font-mono text-[11px] text-[#525252] dark:text-[#247C83]">
               <span>© {new Date().getFullYear()} GEOPOLITIC.IN. All rights reserved.</span>
               <span>Global Geopolitical Intelligence Publication</span>
             </div>
@@ -1140,18 +1140,18 @@ export default function ArticlePageClient({
         {footerModal && (
           <div
             onClick={() => setFooterModal(null)}
-            className="fixed inset-0 z-50 bg-[#060D17]/75 backdrop-blur-[3px] flex items-center justify-center p-4"
+            className="fixed inset-0 z-50 bg-black/60 dark:bg-[#080E15]/80 backdrop-blur-[3px] flex items-center justify-center p-4"
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="bg-[#132238] text-[#F1F0EB] border border-[#293B50] rounded-lg p-5 max-w-md w-full shadow-editorial"
+              className="bg-[#101923] text-[#F3F2ED] border border-[#1E2E3B] rounded-lg p-5 max-w-md w-full shadow-editorial"
             >
-              <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-[#293B50]">
+              <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-[#1E2E3B]">
                 <div>
-                  <p className="font-mono text-[10px] tracking-[0.14em] text-[#E6BD72] uppercase">
+                  <p className="font-mono text-[10px] tracking-[0.14em] text-[#E99A38] uppercase">
                     GEOPOLITIC.IN
                   </p>
-                  <h3 className="font-serif text-xl font-bold text-[#F1F0EB] mt-0.5">
+                  <h3 className="font-serif text-xl font-bold text-[#F3F2ED] mt-0.5">
                     {footerModal === "about" && "About GEOPOLITIC.IN"}
                     {footerModal === "contact" && "Contact Us"}
                     {footerModal === "privacy" && "Privacy Policy"}
@@ -1163,13 +1163,13 @@ export default function ArticlePageClient({
                   type="button"
                   onClick={() => setFooterModal(null)}
                   aria-label="Close modal"
-                  className="w-8 h-8 rounded-md flex items-center justify-center text-[#B2BDCA] hover:text-[#F1F0EB] hover:bg-[#192B40]"
+                  className="w-8 h-8 rounded-md flex items-center justify-center text-[#AAB6C0] hover:text-[#F3F2ED] hover:bg-[#12313A]"
                 >
                   <X size={15} strokeWidth={1.75} />
                 </button>
               </div>
 
-              <div className="space-y-3 text-xs text-[#B2BDCA] leading-relaxed">
+              <div className="space-y-3 text-xs text-[#AAB6C0] leading-relaxed">
                 {footerModal === "about" && (
                   <>
                     <p>
@@ -1189,7 +1189,7 @@ export default function ArticlePageClient({
                     desk at{" "}
                     <a
                       href="mailto:geopolitics.csv.business@gmail.com"
-                      className="text-[#E6BD72] underline"
+                      className="text-[#E99A38] underline"
                     >
                       geopolitics.csv.business@gmail.com
                     </a>
