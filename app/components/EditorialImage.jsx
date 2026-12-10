@@ -238,7 +238,7 @@ export default function EditorialImage({
           aria-hidden="true"
           className={`absolute inset-0 ${
             isBrief ? "bg-[#101923]" : "bg-[#EFEFED] dark:bg-[#101923]"
-          } animate-pulse`}
+          } geo-skeleton-shimmer`}
         />
       )}
 
@@ -256,8 +256,8 @@ export default function EditorialImage({
             onLoad={(e) => inspectLoadedImage(e.currentTarget)}
             onError={handleError}
             style={{ maxWidth: `${naturalDims.width}px`, maxHeight: "100%" }}
-            className={`w-auto h-auto max-h-full object-contain border border-[#E5E7EB] dark:border-[#12313A] transition-opacity duration-300 ${
-              isLoaded ? "opacity-100" : "opacity-0"
+            className={`w-auto h-auto max-h-full object-contain border border-[#E5E7EB] dark:border-[#12313A] transition-[opacity,transform] duration-500 ease-out ${
+              isLoaded ? "opacity-100 scale-100" : "opacity-0 scale-[1.02]"
             }`}
           />
         </div>
@@ -274,8 +274,8 @@ export default function EditorialImage({
           referrerPolicy="no-referrer"
           onLoad={(e) => inspectLoadedImage(e.currentTarget)}
           onError={handleError}
-          className={`editorial-photo w-full h-full object-cover object-center transition-opacity duration-300 ${
-            isLoaded ? "opacity-100" : "opacity-0"
+          className={`editorial-photo w-full h-full object-cover object-center ${
+            isLoaded ? "opacity-100 scale-100" : "opacity-0 scale-[1.03]"
           } ${imgClassName}`.trim()}
         />
       )}

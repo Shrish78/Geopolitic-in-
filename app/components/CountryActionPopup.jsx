@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Radar, Newspaper, BookOpen, ChevronRight, X } from "lucide-react";
+import { dispatchCountryTransition } from "./CinematicTransitionProvider";
 
 const POPUP_WIDTH = 296;
 const POPUP_ESTIMATED_HEIGHT = 276;
@@ -140,6 +141,7 @@ export default function CountryActionPopup({
           <Link
             href={intelHref}
             onClick={() => {
+              dispatchCountryTransition(profile);
               if (onViewIntelligence) onViewIntelligence(profile);
               onClose();
             }}

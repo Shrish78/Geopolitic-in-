@@ -1,5 +1,6 @@
 import { Playfair_Display, Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
+import CinematicTransitionProvider from "./components/CinematicTransitionProvider";
 
 const serif = Playfair_Display({
   subsets: ["latin"],
@@ -100,7 +101,7 @@ export default function RootLayout({ children }) {
         />
       </head>
       <body className="bg-white text-[#111111] font-sans antialiased selection:bg-[#FDE047]/65 selection:text-[#111111]">
-        {children}
+        <CinematicTransitionProvider>{children}</CinematicTransitionProvider>
       </body>
     </html>
   );

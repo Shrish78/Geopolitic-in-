@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Bookmark, Clock, ArrowUpRight, TrendingUp, TrendingDown } from "lucide-react";
 import EditorialImage from "./EditorialImage";
 import HighlightedHeadline from "./HighlightedHeadline";
+import MotionCard from "./MotionCard";
 import {
   generateArticleSlug,
   estimateReadingMinutes,
@@ -383,7 +384,7 @@ export const BroadsheetPillarsAndMonitored = memo(function BroadsheetPillarsAndM
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <article className="lg:col-span-7 group">
+            <MotionCard as="article" staggerIndex={0} className="lg:col-span-7 group">
               <Link href={`/news/${generateArticleSlug(worldLead)}`} className="block">
                 <div className="border border-[#E5E7EB] dark:border-[#12313A] overflow-hidden mb-3.5 bg-[#F8F8F7] dark:bg-[#101923]">
                   <EditorialImage
@@ -413,7 +414,7 @@ export const BroadsheetPillarsAndMonitored = memo(function BroadsheetPillarsAndM
                   {formatShortTime(worldLead.published_at || worldLead.created_at)}
                 </p>
               </Link>
-            </article>
+            </MotionCard>
 
             <div className="lg:col-span-5 divide-y divide-[#E5E7EB] dark:divide-[#12313A] lg:border-l lg:border-[#E5E7EB] dark:lg:border-[#12313A] lg:pl-6">
               {worldRest.map((item) => (
@@ -439,14 +440,16 @@ export const BroadsheetPillarsAndMonitored = memo(function BroadsheetPillarsAndM
       {/* 3-COLUMN EDITORIAL PILLARS: GEOPOLITICS, DEFENCE, DIPLOMACY */}
       <section className="px-4 sm:px-6 lg:px-8 py-8 border-b-2 border-[#111111] dark:border-[#247C83]/50 bg-[#F8F8F7]/60 dark:bg-[#101923]/40">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-7">
-          {pillars.map((pillar) => {
+          {pillars.map((pillar, pillarIdx) => {
             const topItem = pillar.items[0];
             const subItems = pillar.items.slice(1);
             if (!topItem) return null;
 
             return (
-              <div
+              <MotionCard
+                as="div"
                 key={pillar.id}
+                staggerIndex={pillarIdx}
                 className="flex flex-col bg-white dark:bg-[#101923] border border-[#E5E7EB] dark:border-[#12313A] p-4"
               >
                 <div className="flex items-center justify-between pb-2 mb-3.5 border-b-2 border-[#111111] dark:border-[#247C83]">
@@ -502,7 +505,7 @@ export const BroadsheetPillarsAndMonitored = memo(function BroadsheetPillarsAndM
                     </Link>
                   ))}
                 </div>
-              </div>
+              </MotionCard>
             );
           })}
         </div>
@@ -621,22 +624,28 @@ export const BroadsheetPillarsAndMonitored = memo(function BroadsheetPillarsAndM
               </Link>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {marketRest.map((item) => (
-                  <Link
+                {marketRest.map((item, mIdx) => (
+                  <MotionCard
+                    as="div"
                     key={item.id}
-                    href={`/news/${generateArticleSlug(item)}`}
-                    className="p-3.5 border border-[#E5E7EB] dark:border-[#12313A] bg-[#F8F8F7]/60 dark:bg-[#101923] hover:border-[#111111] dark:hover:border-[#247C83] transition-colors group"
+                    staggerIndex={mIdx}
+                    className="border border-[#E5E7EB] dark:border-[#12313A] bg-[#F8F8F7]/60 dark:bg-[#101923] hover:border-[#111111] dark:hover:border-[#247C83] transition-colors group"
                   >
-                    <p className="font-mono text-[9.5px] font-bold uppercase tracking-[0.14em] text-[#C81E1E] dark:text-[#E99A38] mb-1">
-                      {item.category || "ECONOMY"} · {formatShortTime(item.published_at || item.created_at)}
-                    </p>
-                    <h4 className="font-serif text-[15px] font-bold leading-[1.3] text-[#111111] dark:text-[#F3F2ED] group-hover:text-[#C81E1E] dark:group-hover:text-[#F2A64A] transition-colors line-clamp-2">
-                      {item.title}
-                    </h4>
-                    <p className="font-mono text-[10px] text-[#525252] dark:text-[#AAB6C0] mt-1.5">
-                      {item.source_name || "GEOPOLITIC.IN"}
-                    </p>
-                  </Link>
+                    <Link
+                      href={`/news/${generateArticleSlug(item)}`}
+                      className="block p-3.5 h-full"
+                    >
+                      <p className="font-mono text-[9.5px] font-bold uppercase tracking-[0.14em] text-[#C81E1E] dark:text-[#E99A38] mb-1">
+                        {item.category || "ECONOMY"} · {formatShortTime(item.published_at || item.created_at)}
+                      </p>
+                      <h4 className="font-serif text-[15px] font-bold leading-[1.3] text-[#111111] dark:text-[#F3F2ED] group-hover:text-[#C81E1E] dark:group-hover:text-[#F2A64A] transition-colors line-clamp-2">
+                        {item.title}
+                      </h4>
+                      <p className="font-mono text-[10px] text-[#525252] dark:text-[#AAB6C0] mt-1.5">
+                        {item.source_name || "GEOPOLITIC.IN"}
+                      </p>
+                    </Link>
+                  </MotionCard>
                 ))}
               </div>
             </div>

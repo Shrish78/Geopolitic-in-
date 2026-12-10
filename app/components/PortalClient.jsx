@@ -40,7 +40,9 @@ import {
   Crown,
   MapPin,
   Sparkles,
-  ShieldAlert
+  ShieldAlert,
+  Pause,
+  Play
 } from "lucide-react";
 import {
   generateArticleSlug,
@@ -51,6 +53,7 @@ import { isLowValueImageUrl } from "../lib/imageQuality";
 import GeopoliticBrand from "./GeopoliticBrand";
 import EditorialImage from "./EditorialImage";
 import HighlightedHeadline from "./HighlightedHeadline";
+import MotionCard from "./MotionCard";
 import {
   VerifiedMarketsBar,
   LeadAndLatestSection,
@@ -510,6 +513,7 @@ export default function PortalClient({
   const [savedIds, setSavedIds] = useState([]);
   const [expandedId, setExpandedId] = useState(null);
   const [subscribed, setSubscribed] = useState(false);
+  const [tickerPaused, setTickerPaused] = useState(false);
 
   const [user, setUser] = useState(null);
   const [isPro, setIsPro] = useState(false);
@@ -2190,10 +2194,14 @@ export default function PortalClient({
           {tickerHeadlines.length > 0 && (
             <div className="bg-white dark:bg-[#101923] text-[#111111] dark:text-[#F3F2ED] border-b border-[#E5E7EB] dark:border-[#12313A] flex items-center overflow-hidden font-mono text-xs">
               <span className="px-3 sm:px-4 py-2 bg-[#C81E1E] dark:bg-[#E99A38] text-white dark:text-[#080E15] font-bold text-[10px] tracking-[0.18em] uppercase shrink-0 flex items-center gap-1.5 z-10">
+                <span className="w-1.5 h-1.5 rounded-full bg-white dark:bg-[#080E15] animate-pulse" aria-hidden="true" />
                 BREAKING
               </span>
-              <div className="flex-1 overflow-hidden py-2">
-                <div className="geo-ticker-track">
+              <div className="flex-1 overflow-hidden py-2 geo-ticker-mask">
+                <div
+                  key={syncCycleKey}
+                  className={`geo-ticker-track geo-ticker-arrive${tickerPaused ? " geo-ticker-paused" : ""}`}
+                >
                   {[...tickerHeadlines, ...tickerHeadlines].map((item, idx) => (
                     <Link
                       key={`${item.id}-${idx}`}
@@ -2206,6 +2214,20 @@ export default function PortalClient({
                   ))}
                 </div>
               </div>
+              <button
+                type="button"
+                onClick={() => setTickerPaused((prev) => !prev)}
+                aria-pressed={tickerPaused}
+                aria-label={tickerPaused ? "Resume breaking news ticker" : "Pause breaking news ticker"}
+                title={tickerPaused ? "Resume ticker" : "Pause ticker"}
+                className="shrink-0 px-2.5 py-2 border-l border-[#E5E7EB] dark:border-[#12313A] text-[#525252] dark:text-[#AAB6C0] hover:text-[#111111] dark:hover:text-[#E99A38] transition-colors"
+              >
+                {tickerPaused ? (
+                  <Play size={12} strokeWidth={2} aria-hidden="true" />
+                ) : (
+                  <Pause size={12} strokeWidth={2} aria-hidden="true" />
+                )}
+              </button>
             </div>
           )}
 
@@ -2502,7 +2524,7 @@ export default function PortalClient({
               {/* SPOTLIGHT PAIR (ONLY IN FILTERED DESK MODE TO KEEP BROADSHEET CLEAN) */}
               {hasActiveFilter && spotlightPair.length > 0 && (
                 <section aria-label="Featured geopolitical dispatches" className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                  {spotlightPair.map((item) => {
+                  {spotlightPair.map((item, spotIdx) => {
                     const itemHref = `/news/${generateArticleSlug(item)}`;
                     const pubTime = formatPublishedTimestamp(item.published_at || item.created_at);
                     const readMin = estimateReadingMinutes([item.title, item.summary]);
@@ -2510,8 +2532,11 @@ export default function PortalClient({
                     const showImg = Boolean(item.image_url && !failedImages[item.id]);
 
                     return (
-                      <article
+                      <MotionCard
+                        as="article"
                         key={item.id}
+                        staggerIndex={spotIdx}
+                        immediate
                         className="border border-[#E5E7EB] dark:border-[#12313A] bg-white dark:bg-[#101923] overflow-hidden flex flex-col justify-between"
                       >
                         <div>
@@ -2585,7 +2610,7 @@ export default function PortalClient({
                             Read →
                           </Link>
                         </div>
-                      </article>
+                      </MotionCard>
                     );
                   })}
                 </section>
@@ -2631,7 +2656,7 @@ export default function PortalClient({
                 {/* COMPACT HORIZONTAL WIRE CARDS */}
                 {visibleWire.length > 0 && (
                   <div className="space-y-4">
-                    {visibleWire.map((item) => {
+                    {visibleWire.map((item, wireIdx) => {
                       const locked = item.is_exclusive && !isPro;
                       const itemSlug = generateArticleSlug(item);
                       const itemHref = `/news/${itemSlug}`;
@@ -2648,8 +2673,11 @@ export default function PortalClient({
                       );
 
                       return (
-                        <article
+                        <MotionCard
+                          as="article"
                           key={item.id}
+                          staggerIndex={wireIdx % 6}
+                          immediate={wireIdx < 2}
                           className="border border-[#E5E7EB] dark:border-[#12313A] bg-white dark:bg-[#101923] hover:border-[#111111] dark:hover:border-[#247C83] transition-colors p-4 sm:p-5"
                         >
                           <div className="flex flex-col sm:flex-row gap-4 sm:gap-5">
@@ -2814,7 +2842,7 @@ export default function PortalClient({
                               </div>
                             </div>
                           </div>
-                        </article>
+                        </MotionCard>
                       );
                     })}
 
@@ -3005,7 +3033,7 @@ export default function PortalClient({
             </aside>
           </div>
 
-          {/* GLOBAL THEATER COMMAND (INTERACTIVE WORLD MAP & STRATEGIC FLASHPOINTS) */}
+          {/* GLOBAL THEATER COMMAND (INTERACTIVE 3D GLOBE, WORLD MAP & STRATEGIC FLASHPOINTS) */}
           <TheaterCommandSection
             mapSectionRef={mapSectionRef}
             hotspotFilter={hotspotFilter}
@@ -3016,6 +3044,8 @@ export default function PortalClient({
             setActiveSpot={setActiveSpot}
             selectedCountry={selectedCountry}
             onOpenCountryPopup={openCountryPopup}
+            articles={liveArticles}
+            countryCounts={countryCounts}
           />
 
           {/* EDITORIAL FOOTER (CLICKABLE GLOBAL BUREAUS + PUBLICATION LINKS) */}

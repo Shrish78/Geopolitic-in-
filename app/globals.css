@@ -19,6 +19,9 @@
   --night-orange: #F2A64A;
   --night-text: #F3F2ED;
   --night-text-muted: #AAB6C0;
+
+  --ease-cinematic: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-tactile: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 html, body {
@@ -33,17 +36,132 @@ h1, h2, h3 {
   text-wrap: balance;
 }
 
+/* ============================================================
+   PART 1 — CINEMATIC PAGE TRANSITIONS & OVERLAY MOTION
+   ============================================================ */
 @keyframes fadeSlideUp {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translate3d(0, 10px, 0);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
   }
 }
 
+@keyframes geoPageEnter {
+  from {
+    opacity: 0.92;
+    transform: translate3d(0, 8px, 0) scale(0.996);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.geo-page-enter {
+  animation: geoPageEnter 340ms var(--ease-cinematic) both;
+}
+
+@keyframes geoModalIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.geo-modal-enter {
+  animation: geoModalIn 220ms var(--ease-cinematic) both;
+}
+
+@keyframes geoHudLockIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.88);
+  }
+  22% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  78% {
+    opacity: 1;
+    transform: scale(1.02);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.06);
+  }
+}
+
+.geo-hud-lock {
+  animation: geoHudLockIn 620ms var(--ease-cinematic) forwards;
+}
+
+@keyframes geoOrbitSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes geoOrbitSpinReverse {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes geoRadarRing {
+  0% {
+    transform: scale(0.65);
+    opacity: 0.8;
+  }
+  100% {
+    transform: scale(1.85);
+    opacity: 0;
+  }
+}
+
+@keyframes geoParticleFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.35;
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+    opacity: 0.85;
+  }
+}
+
+.geo-orbit-spin {
+  animation: geoOrbitSpin 9s linear infinite;
+}
+
+.geo-orbit-spin-reverse {
+  animation: geoOrbitSpinReverse 14s linear infinite;
+}
+
+.geo-radar-ring {
+  animation: geoRadarRing 2.2s var(--ease-cinematic) infinite;
+}
+
+.geo-particle-float {
+  animation: geoParticleFloat 3.6s ease-in-out infinite;
+}
+
+/* ============================================================
+   PART 4 — LIVE WIRE & BREAKING NEWS TICKER
+   ============================================================ */
 @keyframes liveBlink {
   0%, 100% {
     opacity: 1;
@@ -67,48 +185,292 @@ h1, h2, h3 {
 
 @keyframes geoTickerScroll {
   0% {
-    transform: translateX(0%);
+    transform: translate3d(0%, 0, 0);
   }
   100% {
-    transform: translateX(-50%);
+    transform: translate3d(-50%, 0, 0);
   }
+}
+
+@keyframes geoTickerFlash {
+  0% {
+    opacity: 0.45;
+    transform: translate3d(10px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.geo-ticker-mask {
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 3%, #000 96%, transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 3%, #000 96%, transparent 100%);
 }
 
 .geo-ticker-track {
   display: flex;
   width: max-content;
-  animation: geoTickerScroll 42s linear infinite;
+  will-change: transform;
+  animation: geoTickerScroll 46s linear infinite;
 }
 
-.geo-ticker-track:hover {
+.geo-ticker-track:hover,
+.geo-ticker-track:focus-within,
+.geo-ticker-track.geo-ticker-paused {
   animation-play-state: paused;
 }
 
-.editorial-card {
-  transition: border-color 0.18s ease, background-color 0.18s ease;
+.geo-ticker-arrive {
+  animation: geoTickerFlash 420ms var(--ease-cinematic) both;
 }
 
-button, a {
-  transition: color 0.16s ease, background-color 0.16s ease, border-color 0.16s ease, opacity 0.16s ease;
+/* ============================================================
+   PART 3 & 5 — PREMIUM NEWS CARD 3D TILT, REVEAL & SHIMMER
+   ============================================================ */
+.editorial-card,
+.geo-motion-card {
+  position: relative;
+  transform: perspective(1000px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translate3d(0, var(--ty, 0px), 0);
+  transition:
+    transform 240ms var(--ease-cinematic),
+    border-color 200ms ease,
+    background-color 200ms ease,
+    box-shadow 260ms var(--ease-cinematic),
+    opacity 380ms var(--ease-cinematic);
+  will-change: transform;
 }
 
+@media (hover: hover) and (pointer: fine) {
+  .editorial-card:hover,
+  .geo-motion-card:hover {
+    --ty: -2px;
+    box-shadow: 0 12px 28px -12px rgba(17, 17, 17, 0.14), 0 4px 10px -4px rgba(17, 17, 17, 0.06);
+  }
+
+  .dark .editorial-card:hover,
+  .dark .geo-motion-card:hover {
+    box-shadow: 0 14px 32px -12px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(233, 154, 56, 0.18);
+  }
+
+  /* Subtle pointer-following specular edge sheen (never obscures content) */
+  .geo-motion-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(
+      340px circle at var(--gx, 50%) var(--gy, 50%),
+      rgba(233, 154, 56, 0.08),
+      transparent 65%
+    );
+    transition: opacity 240ms ease;
+    z-index: 1;
+  }
+
+  .geo-motion-card:hover::after {
+    opacity: 1;
+  }
+}
+
+/* Mobile lightweight touch press feedback */
+@media (hover: none), (pointer: coarse) {
+  .editorial-card:active,
+  .geo-motion-card:active {
+    transform: scale(0.988);
+    transition-duration: 110ms;
+  }
+}
+
+/* Staggered scroll-reveal entrance (always starts visible for immediate / SSR items) */
+.geo-reveal-hidden {
+  opacity: 0;
+  transform: translate3d(0, 14px, 0);
+}
+
+.geo-reveal-visible {
+  opacity: 1;
+  transform: perspective(1000px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translate3d(0, var(--ty, 0px), 0);
+}
+
+/* Premium shimmer skeleton for loading images & panels */
+@keyframes geoShimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.geo-skeleton-shimmer {
+  background-image: linear-gradient(
+    90deg,
+    rgba(229, 231, 235, 0.25) 0%,
+    rgba(255, 255, 255, 0.65) 50%,
+    rgba(229, 231, 235, 0.25) 100%
+  );
+  background-size: 200% 100%;
+  animation: geoShimmer 1.45s ease-in-out infinite;
+}
+
+.dark .geo-skeleton-shimmer {
+  background-image: linear-gradient(
+    90deg,
+    rgba(16, 25, 35, 0.4) 0%,
+    rgba(36, 124, 131, 0.22) 50%,
+    rgba(16, 25, 35, 0.4) 100%
+  );
+}
+
+/* Smooth EditorialImage reveal & hover zoom */
 .editorial-photo {
-  transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease;
+  transition: transform 520ms var(--ease-cinematic), opacity 340ms ease;
   backface-visibility: hidden;
 }
 
-.editorial-card:hover .editorial-photo {
-  transform: scale(1.02);
+.editorial-card:hover .editorial-photo,
+.geo-motion-card:hover .editorial-photo,
+.group:hover .editorial-photo {
+  transform: scale(1.028);
 }
 
-/* Respect reduced motion preferences */
-@media (prefers-reduced-motion: reduce) {
-  .geo-ticker-track,
-  .live-red-dot {
-    animation: none;
+/* ============================================================
+   PART 5 — SMOOTH ACCORDION EXPAND / COLLAPSE FOR BRIEFS
+   ============================================================ */
+.geo-accordion {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 280ms var(--ease-cinematic), opacity 240ms ease;
+  opacity: 1;
+}
+
+.geo-accordion[data-collapsed="true"] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
+.geo-accordion > .geo-accordion-inner {
+  overflow: hidden;
+}
+
+/* ============================================================
+   PART 7 — MICRO-INTERACTIONS (BUTTONS, LINKS, INPUTS, SAVES)
+   ============================================================ */
+button, a {
+  transition:
+    color 160ms ease,
+    background-color 160ms ease,
+    border-color 160ms ease,
+    opacity 160ms ease,
+    transform 160ms var(--ease-tactile),
+    box-shadow 180ms ease;
+}
+
+button:not(:disabled):active {
+  transform: scale(0.975);
+}
+
+input[type="text"],
+input[type="search"],
+input[type="email"],
+input[type="password"],
+textarea,
+select {
+  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+
+input[type="text"]:focus,
+input[type="search"]:focus,
+input[type="email"]:focus,
+input[type="password"]:focus,
+textarea:focus {
+  box-shadow: 0 0 0 2px rgba(200, 30, 30, 0.14);
+}
+
+.dark input[type="text"]:focus,
+.dark input[type="search"]:focus,
+.dark input[type="email"]:focus,
+.dark input[type="password"]:focus,
+.dark textarea:focus {
+  box-shadow: 0 0 0 2px rgba(233, 154, 56, 0.22);
+}
+
+/* Animated hairline underline for navigation links */
+.geo-nav-underline {
+  position: relative;
+}
+
+.geo-nav-underline::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 1.5px;
+  background-color: currentColor;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 220ms var(--ease-cinematic);
+}
+
+.geo-nav-underline:hover::after,
+.geo-nav-underline:focus-visible::after {
+  transform: scaleX(1);
+}
+
+@keyframes geoBookmarkPop {
+  0% {
+    transform: scale(1);
   }
-  .editorial-card:hover .editorial-photo {
-    transform: none;
+  45% {
+    transform: scale(1.24);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.geo-bookmark-pop {
+  animation: geoBookmarkPop 260ms var(--ease-cinematic);
+}
+
+/* Respect reduced motion preferences strictly */
+@media (prefers-reduced-motion: reduce) {
+  html, body {
+    scroll-behavior: auto;
+  }
+  .geo-ticker-track,
+  .live-red-dot,
+  .geo-page-enter,
+  .geo-modal-enter,
+  .geo-hud-lock,
+  .geo-orbit-spin,
+  .geo-orbit-spin-reverse,
+  .geo-radar-ring,
+  .geo-particle-float,
+  .geo-skeleton-shimmer,
+  .geo-ticker-arrive,
+  .geo-bookmark-pop {
+    animation: none !important;
+  }
+  .geo-reveal-hidden {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .editorial-card,
+  .geo-motion-card,
+  .editorial-photo,
+  button,
+  a {
+    transition: none !important;
+    transform: none !important;
+  }
+  .editorial-card:hover .editorial-photo,
+  .geo-motion-card:hover .editorial-photo,
+  .group:hover .editorial-photo {
+    transform: none !important;
   }
 }
 

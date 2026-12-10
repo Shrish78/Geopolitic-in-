@@ -42,6 +42,7 @@ import { isLowValueImageUrl } from "../lib/imageQuality";
 import CountryActionPopup from "./CountryActionPopup";
 import GeopoliticBrand from "./GeopoliticBrand";
 import EditorialImage from "./EditorialImage";
+import { dispatchCountryTransition } from "./CinematicTransitionProvider";
 
 const CATEGORY_ICONS = {
   All: Layers,
@@ -521,7 +522,7 @@ export default function CountryIntelligenceClient({
                         onClick={() => setSwitcherOpen(false)}
                         aria-hidden="true"
                       />
-                      <div className="absolute right-0 mt-1.5 z-50 w-64 rounded-lg bg-white dark:bg-[#101923] border border-[#E5E7EB] dark:border-[#1E2E3B] shadow-editorial overflow-hidden">
+                      <div className="geo-modal-enter absolute right-0 mt-1.5 z-50 w-64 rounded-lg bg-white dark:bg-[#101923] border border-[#E5E7EB] dark:border-[#1E2E3B] shadow-editorial overflow-hidden">
                         <div className="p-2 border-b border-[#E5E7EB] dark:border-[#1E2E3B]">
                           <div className="relative">
                             <Search
@@ -549,6 +550,7 @@ export default function CountryIntelligenceClient({
                                 key={c.slug}
                                 href={`/country/${c.slug}`}
                                 onClick={() => {
+                                  if (!isCurrent) dispatchCountryTransition(c);
                                   setSwitcherOpen(false);
                                   setSwitcherSearch("");
                                 }}

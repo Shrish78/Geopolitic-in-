@@ -20,6 +20,11 @@ import {
 } from "../lib/imageQuality";
 import { buildStructuredBrief } from "../lib/briefIntelligence";
 import EditorialImage from "../components/EditorialImage";
+import {
+  BriefReadingProgress,
+  BriefAnimatedCard,
+  BriefCollapsibleAnalysis
+} from "../components/BriefMotionShell";
 
 export const dynamic = "force-dynamic";
 
@@ -127,6 +132,7 @@ export default async function BriefScroll({ searchParams }) {
             </span>
           </div>
         </div>
+        <BriefReadingProgress />
       </header>
 
       <main className="max-w-3xl mx-auto px-3 sm:px-4 py-5 sm:py-6">
@@ -160,8 +166,9 @@ export default async function BriefScroll({ searchParams }) {
               ]);
 
               return (
-                <article
+                <BriefAnimatedCard
                   key={item.id}
+                  index={idx}
                   className="w-full rounded-lg bg-[#101923] text-[#F3F2ED] border border-[#1E2E3B] overflow-hidden shadow-sm"
                 >
                   {/* HERO PHOTOGRAPH — STRICTLY VERIFIED FOR THIS ARTICLE ONLY */}
@@ -265,6 +272,16 @@ export default async function BriefScroll({ searchParams }) {
                       </section>
                     )}
 
+                    {/* 4-8. EXPANDABLE STRUCTURED ANALYSIS, DEVELOPMENTS, STAKEHOLDERS & OUTLOOK */}
+                    <BriefCollapsibleAnalysis
+                      sectionCount={
+                        (brief.whyItMatters ? 1 : 0) +
+                        (brief.keyDevelopments.length > 0 ? 1 : 0) +
+                        (brief.countries.length > 0 || brief.organizations.length > 0 ? 1 : 0) +
+                        (brief.implications.length > 0 ? 1 : 0) +
+                        (brief.whatToWatch.length > 0 ? 1 : 0)
+                      }
+                    >
                     {/* 4. WHY IT MATTERS (GEOPOLITICAL ANALYSIS) */}
                     {brief.whyItMatters && (
                       <section className="pt-4 border-t border-[#1E2E3B] space-y-1.5">
@@ -392,6 +409,7 @@ export default async function BriefScroll({ searchParams }) {
                         </ul>
                       </section>
                     )}
+                    </BriefCollapsibleAnalysis>
 
                     {/* 9. ORIGINAL NEWS SOURCES & ARTICLE LINKS */}
                     {brief.sources.length > 0 && (
@@ -454,7 +472,7 @@ export default async function BriefScroll({ searchParams }) {
                       </a>
                     </div>
                   </div>
-                </article>
+                </BriefAnimatedCard>
               );
             })}
           </div>
