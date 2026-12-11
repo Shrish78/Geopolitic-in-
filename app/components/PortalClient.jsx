@@ -50,6 +50,7 @@ import {
   isDuplicateHeadlineText
 } from "../lib/articles";
 import { isLowValueImageUrl } from "../lib/imageQuality";
+import { deduplicateArticlesList } from "../lib/deduplication";
 import GeopoliticBrand from "./GeopoliticBrand";
 import EditorialImage from "./EditorialImage";
 import HighlightedHeadline from "./HighlightedHeadline";
@@ -439,20 +440,13 @@ function getCategoryDisplayTitle(category) {
 }
 
 function mergeArticleLists(incoming, existing) {
-  const map = new Map();
-  for (const item of [...(incoming || []), ...(existing || [])]) {
-    if (!item) continue;
-    const key = item.canonical_url || item.source_url || item.id;
-    if (!key) continue;
-    if (!map.has(key)) {
-      map.set(key, item);
-    }
-  }
-  return Array.from(map.values()).sort(
+  const combined = [...(incoming || []), ...(existing || [])].filter(Boolean);
+  combined.sort(
     (a, b) =>
       new Date(b.published_at || b.created_at || 0).getTime() -
       new Date(a.published_at || a.created_at || 0).getTime()
   );
+  return deduplicateArticlesList(combined);
 }
 
 export default function PortalClient({
@@ -492,7 +486,9 @@ export default function PortalClient({
   const [showSearch, setShowSearch] = useState(false);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
-  const [liveArticles, setLiveArticles] = useState(articles || []);
+  const [liveArticles, setLiveArticles] = useState(() =>
+    deduplicateArticlesList(articles || [])
+  );
   const [latestPublishedAt, setLatestPublishedAt] = useState(initialLatestPublishedAt);
   const [lastUpdated, setLastUpdated] = useState(initialLastUpdated);
   const [nextScheduledUpdate, setNextScheduledUpdate] = useState(initialNextUpdate);
@@ -563,7 +559,8 @@ export default function PortalClient({
     if (region && region !== "ALL") url.searchParams.set("region", region);
     if (view) url.searchParams.set("view", view);
 
-    window.history.replaceState({}, "", url.toString());
+    // Preserve Next.js App Router internal history state so Link clicks & Back navigation never break
+    window.history.replaceState(window.history.state, "", url.toString());
   }, []);
 
   // Refresh live global wire (optionally forcing backend ingestion check on manual click)
@@ -601,12 +598,9 @@ export default function PortalClient({
 
         if (incoming.length > 0) {
           setLiveArticles((prev) => {
-            const prevKeys = new Set(
-              prev.map((a) => a.canonical_url || a.source_url || a.id)
-            );
-            const brandNewCount = incoming.filter(
-              (a) => !prevKeys.has(a.canonical_url || a.source_url || a.id)
-            ).length;
+            const merged = mergeArticleLists(incoming, prev);
+            const prevIds = new Set(prev.map((a) => a.id));
+            const brandNewCount = merged.filter((a) => !prevIds.has(a.id)).length;
 
             if (brandNewCount > 0) {
               setRefreshBanner({
@@ -621,7 +615,7 @@ export default function PortalClient({
                 text: "Feed checked — you are viewing the latest available dispatches."
               });
             }
-            return mergeArticleLists(incoming, prev);
+            return merged;
           });
         } else if (force) {
           setRefreshBanner({
@@ -1189,18 +1183,84 @@ export default function PortalClient({
     [filteredAll, lead]
   );
 
+  const hasActiveFilter =
+    myWireOnly ||
+    selectedCountry !== "ALL" ||
+    selectedRegion !== "ALL" ||
+    selectedCategory !== "ALL" ||
+    Boolean(searchQuery.trim());
+
   const spotlightPair = useMemo(() => {
-    if (remainingAfterLead.length < 2) return [];
+    if (!hasActiveFilter || remainingAfterLead.length < 2) return [];
     const withPhotos = remainingAfterLead.filter((a) => hasVerifiedPhoto(a));
     const withoutPhotos = remainingAfterLead.filter((a) => !hasVerifiedPhoto(a));
     return [...withPhotos, ...withoutPhotos].slice(0, 2);
-  }, [remainingAfterLead, hasVerifiedPhoto]);
+  }, [hasActiveFilter, remainingAfterLead, hasVerifiedPhoto]);
+
+  // Curated broadsheet sections for default unfiltered homepage view — strictly zero duplicates across sections
+  const broadsheetData = useMemo(() => {
+    const usedIds = new Set();
+    if (lead?.id != null) usedIds.add(lead.id);
+
+    const takeUnique = (candidates, count, preferPhotos = true) => {
+      if (!Array.isArray(candidates) || candidates.length === 0 || count <= 0) return [];
+      const available = candidates.filter((a) => a && a.id != null && !usedIds.has(a.id));
+      const ordered = preferPhotos
+        ? [...available.filter((a) => hasVerifiedPhoto(a)), ...available.filter((a) => !hasVerifiedPhoto(a))]
+        : available;
+      const picked = ordered.slice(0, count);
+      for (const item of picked) {
+        usedIds.add(item.id);
+      }
+      return picked;
+    };
+
+    const latestHeadlines = takeUnique(filteredAll, 5, true);
+    const worldNews = takeUnique(liveArticles, 5, true);
+
+    const pickByCategory = (catKey, count = 4) => {
+      const matched = liveArticles.filter((a) => articleMatchesCategory(a, catKey, savedIds));
+      return takeUnique(matched, count, true);
+    };
+
+    const geopoliticsStories = pickByCategory("GEOPOLITICS", 4);
+    const defenceStories = pickByCategory("DEFENSE", 4);
+    const diplomacyStories = pickByCategory("DIPLOMACY", 4);
+    const strategicMarkets = pickByCategory("ECONOMY", 5);
+
+    const priorityRank = { critical: 0, high: 1, medium: 2, standard: 3 };
+    const prioritySorted = [...liveArticles].sort((a, b) => {
+      const pa = priorityRank[a.priority] ?? 3;
+      const pb = priorityRank[b.priority] ?? 3;
+      if (pa !== pb) return pa - pb;
+      return (
+        new Date(b.published_at || b.created_at || 0).getTime() -
+        new Date(a.published_at || a.created_at || 0).getTime()
+      );
+    });
+    const mostMonitored = takeUnique(prioritySorted, 5, false);
+
+    return {
+      latestHeadlines,
+      worldNews,
+      geopoliticsStories,
+      defenceStories,
+      diplomacyStories,
+      mostMonitored,
+      strategicMarkets,
+      usedIds
+    };
+  }, [filteredAll, lead, liveArticles, savedIds, hasVerifiedPhoto]);
 
   const wireList = useMemo(() => {
+    if (!hasActiveFilter) {
+      // Exclude articles already displayed in the broadsheet sections above so every card on `/` is unique
+      return remainingAfterLead.filter((a) => !broadsheetData.usedIds.has(a.id));
+    }
     if (spotlightPair.length === 0) return remainingAfterLead;
     const spotIds = new Set(spotlightPair.map((a) => a.id));
     return remainingAfterLead.filter((a) => !spotIds.has(a.id));
-  }, [remainingAfterLead, spotlightPair]);
+  }, [hasActiveFilter, remainingAfterLead, spotlightPair, broadsheetData.usedIds]);
   const visibleWire = useMemo(() => wireList.slice(0, visibleCount), [wireList, visibleCount]);
 
   // Real intelligence statistics derived directly from liveArticles
@@ -1273,13 +1333,6 @@ export default function PortalClient({
     latestPublishedAt || liveArticles[0]?.published_at || liveArticles[0]?.created_at
   );
 
-  const hasActiveFilter =
-    myWireOnly ||
-    selectedCountry !== "ALL" ||
-    selectedRegion !== "ALL" ||
-    selectedCategory !== "ALL" ||
-    Boolean(searchQuery.trim());
-
   const activeSectionHeading = myWireOnly
     ? "My Personalized Intelligence Wire"
     : selectedCountry !== "ALL"
@@ -1349,59 +1402,6 @@ export default function PortalClient({
     }`;
 
   const tickerHeadlines = useMemo(() => liveArticles.slice(0, 6), [liveArticles]);
-
-  // Curated broadsheet sections for default unfiltered homepage view
-  const broadsheetData = useMemo(() => {
-    const promotePhotographedFirst = (list, count) => {
-      if (!Array.isArray(list) || list.length === 0) return [];
-      const withPhotos = list.filter((a) => hasVerifiedPhoto(a));
-      const withoutPhotos = list.filter((a) => !hasVerifiedPhoto(a));
-      return [...withPhotos, ...withoutPhotos].slice(0, count);
-    };
-
-    const nonLeadAll = filteredAll.filter((a) => a && a.id !== lead?.id);
-    const latestHeadlines = promotePhotographedFirst(nonLeadAll, 5);
-    const usedIds = new Set([lead?.id, ...latestHeadlines.map((a) => a.id)].filter(Boolean));
-
-    const nonLeadPool = liveArticles.filter((a) => !usedIds.has(a.id));
-    const worldSource = nonLeadPool.length >= 5 ? nonLeadPool : liveArticles;
-    const worldNews = promotePhotographedFirst(worldSource, 5);
-
-    const pickByCategory = (catKey, count = 4) => {
-      const matched = liveArticles.filter((a) => articleMatchesCategory(a, catKey, savedIds));
-      const pool = matched.length > 0 ? matched : liveArticles;
-      return promotePhotographedFirst(pool, count);
-    };
-
-    const geopoliticsStories = pickByCategory("GEOPOLITICS", 4);
-    const defenceStories = pickByCategory("DEFENSE", 4);
-    const diplomacyStories = pickByCategory("DIPLOMACY", 4);
-    const strategicMarkets = pickByCategory("ECONOMY", 5);
-
-    const priorityRank = { critical: 0, high: 1, medium: 2, standard: 3 };
-    const mostMonitored = [...liveArticles]
-      .filter((a) => a && a.id !== lead?.id)
-      .sort((a, b) => {
-        const pa = priorityRank[a.priority] ?? 3;
-        const pb = priorityRank[b.priority] ?? 3;
-        if (pa !== pb) return pa - pb;
-        return (
-          new Date(b.published_at || b.created_at || 0).getTime() -
-          new Date(a.published_at || a.created_at || 0).getTime()
-        );
-      })
-      .slice(0, 5);
-
-    return {
-      latestHeadlines,
-      worldNews,
-      geopoliticsStories,
-      defenceStories,
-      diplomacyStories,
-      mostMonitored,
-      strategicMarkets
-    };
-  }, [filteredAll, lead, liveArticles, savedIds, hasVerifiedPhoto]);
 
   return (
     <div className={darkMode ? "dark" : ""}>
@@ -2850,7 +2850,7 @@ export default function PortalClient({
                     {wireList.length > visibleCount && (
                       <div className="pt-4 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-[#E5E7EB] dark:border-[#12313A]">
                         <span className="font-mono text-xs text-[#525252] dark:text-[#AAB6C0] tabular-nums">
-                          Showing {visibleWire.length + spotlightPair.length + 1} of {filteredAll.length} dispatches
+                          Showing {visibleWire.length} of {wireList.length} wire dispatches
                         </span>
                         <button
                           type="button"

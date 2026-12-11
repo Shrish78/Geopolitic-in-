@@ -5,6 +5,10 @@ import {
   tokenizeHeadline,
   isNearDuplicateHeadline
 } from "./newsIngestion.js";
+import {
+  buildArticleDedupSignature,
+  areSignaturesDuplicates
+} from "./deduplication.js";
 import { classifyDeterministic, cleanSnippet } from "./classifier.js";
 import { getSupabaseClient, fetchLatestArticles, saveIngestedArticles } from "./supabase.js";
 import { getCountryProfile, articleMatchesCountry } from "./countries.js";
@@ -270,18 +274,13 @@ export async function ensureCountryCoverage(countryInput, { force = false } = {}
       // Build fast dedup lookup from recent stored articles
       const existingCanonical = new Set();
       const existingFingerprints = new Set();
-      const existingTokenSets = [];
+      const existingSignatures = [];
       const recentStored = await fetchLatestArticles({ limit: 300 });
       for (const r of recentStored) {
-        if (r.canonical_url) existingCanonical.add(r.canonical_url);
-        if (r.source_url) {
-          const c = canonicalizeUrl(r.source_url);
-          if (c) existingCanonical.add(c);
-        }
-        if (r.title) {
-          existingFingerprints.add(normalizeHeadlineFingerprint(r.title));
-          existingTokenSets.push(tokenizeHeadline(r.title));
-        }
+        const sig = buildArticleDedupSignature(r);
+        existingSignatures.push(sig);
+        if (sig.canonicalUrl) existingCanonical.add(sig.canonicalUrl);
+        if (sig.normalizedTitle) existingFingerprints.add(sig.normalizedTitle.slice(0, 110));
       }
 
       const settled = await Promise.all(
@@ -327,11 +326,17 @@ export async function ensureCountryCoverage(countryInput, { force = false } = {}
           const { title, publisher } = parsePublisherAndTitle(item, source);
           if (!title || title.length < 12) continue;
 
-          const fp = normalizeHeadlineFingerprint(title);
+          const candidateSig = buildArticleDedupSignature({
+            title,
+            canonical_url: canonicalUrl,
+            source_url: item.link || canonicalUrl,
+            published_at: publishedAt
+          });
+          const fp = candidateSig.normalizedTitle.slice(0, 110);
           if (
             existingCanonical.has(canonicalUrl) ||
-            existingFingerprints.has(fp) ||
-            isNearDuplicateHeadline(title, existingTokenSets)
+            (fp && existingFingerprints.has(fp)) ||
+            existingSignatures.some((prevSig) => areSignaturesDuplicates(candidateSig, prevSig))
           ) {
             continue;
           }
@@ -376,8 +381,8 @@ export async function ensureCountryCoverage(countryInput, { force = false } = {}
           ).slice(0, 6);
 
           existingCanonical.add(canonicalUrl);
-          existingFingerprints.add(fp);
-          existingTokenSets.push(tokenizeHeadline(title));
+          if (fp) existingFingerprints.add(fp);
+          existingSignatures.push(candidateSig);
 
           rowsToInsert.push({
             title,

@@ -1,15 +1,12 @@
 import { NextResponse } from "next/server";
-import { fetchLatestArticles } from "../../lib/supabase.js";
+import { findArticleBySlugInDatabase } from "../../lib/supabase.js";
 import {
   startNewsScheduler,
   waitForInitialIngestion,
   runNewsIngestion,
   getIngestionStatus
 } from "../../lib/newsIngestion.js";
-import {
-  findArticleBySlug,
-  findCorroboratingArticles
-} from "../../lib/articles.js";
+import { findCorroboratingArticles } from "../../lib/articles.js";
 import { generateArticleEditorialReport } from "../../lib/articleReport.js";
 import { fetchArticleMetadataFromPage, canEnrichArticleUrl } from "../../lib/imageQuality.js";
 
@@ -31,19 +28,20 @@ export async function GET(req) {
       );
     }
 
-    let allArticles = await fetchLatestArticles({ limit: 150 });
+    let { article, pool: allArticles } = await findArticleBySlugInDatabase(slug);
     const status = getIngestionStatus();
 
-    if (allArticles.length === 0) {
+    if (!article && allArticles.length === 0) {
       if (status.isRunning) {
         await waitForInitialIngestion();
       } else if (!status.lastRunAt) {
         await runNewsIngestion({ trigger: "article-report-cold-boot" });
       }
-      allArticles = await fetchLatestArticles({ limit: 150 });
+      const retried = await findArticleBySlugInDatabase(slug);
+      article = retried.article;
+      allArticles = retried.pool;
     }
 
-    const article = findArticleBySlug(allArticles, slug);
     if (!article) {
       return NextResponse.json(
         { error: "Article not found." },

@@ -34,14 +34,15 @@ export default function CinematicTransitionProvider({ children }) {
   const [navProgress, setNavProgress] = useState(0);
   const [navActive, setNavActive] = useState(false);
   const [countryHud, setCountryHud] = useState(null);
-  const [routePulseKey, setRoutePulseKey] = useState(0);
 
   const prevPathnameRef = useRef(pathname);
+  const contentWrapperRef = useRef(null);
   const progressTimerRef = useRef(null);
   const finishTimerRef = useRef(null);
+  const enterAnimTimerRef = useRef(null);
   const hudTimerRef = useRef(null);
 
-  // Start subtle top progress sweep on internal link clicks (never delays navigation)
+  // Start subtle top progress sweep on internal link clicks (never delays or intercepts navigation)
   useEffect(() => {
     const handleClick = (e) => {
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
@@ -90,11 +91,22 @@ export default function CinematicTransitionProvider({ children }) {
     };
   }, []);
 
-  // Complete progress sweep & apply subtle cinematic page enter on route change
+  // Complete progress sweep & apply subtle CSS entrance class WITHOUT remounting children
   useEffect(() => {
     if (prevPathnameRef.current !== pathname) {
       prevPathnameRef.current = pathname;
-      setRoutePulseKey((k) => k + 1);
+
+      const wrapper = contentWrapperRef.current;
+      if (wrapper && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+        clearTimeout(enterAnimTimerRef.current);
+        wrapper.classList.remove("geo-page-enter");
+        // Force single reflow so CSS animation replays smoothly without touching React tree
+        void wrapper.offsetWidth;
+        wrapper.classList.add("geo-page-enter");
+        enterAnimTimerRef.current = setTimeout(() => {
+          wrapper.classList.remove("geo-page-enter");
+        }, 420);
+      }
 
       clearTimeout(progressTimerRef.current);
       clearTimeout(finishTimerRef.current);
@@ -106,6 +118,12 @@ export default function CinematicTransitionProvider({ children }) {
       }, 240);
     }
   }, [pathname]);
+
+  useEffect(() => {
+    return () => {
+      clearTimeout(enterAnimTimerRef.current);
+    };
+  }, []);
 
   // Listen for cinematic country selection lock-on transitions
   useEffect(() => {
@@ -214,8 +232,8 @@ export default function CinematicTransitionProvider({ children }) {
         </div>
       )}
 
-      {/* Subtle directional entrance wrapper on client route navigation (never remounts children) */}
-      <div className={routePulseKey > 0 ? "geo-page-enter" : undefined} key={routePulseKey > 0 ? `route-${routePulseKey}` : "initial"}>
+      {/* Stable wrapper: NEVER keyed on pathname so Next.js App Router subtree never unmounts */}
+      <div ref={contentWrapperRef}>
         {children}
       </div>
     </>

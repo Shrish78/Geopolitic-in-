@@ -205,7 +205,7 @@ export const LeadAndLatestSection = memo(function LeadAndLatestSection({
           <div className="pt-3 border-t border-[#E5E7EB] dark:border-[#12313A] flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2 font-mono text-[11px] text-[#525252] dark:text-[#AAB6C0]">
               <span className="font-semibold text-[#111111] dark:text-[#F3F2ED]">
-                {lead.source_name || "GEOPOLITIC.IN Desk"}
+                GEOPOLITIC.IN · {lead.region || "Global"} Desk
               </span>
               {lead.published_at && (
                 <>
@@ -306,7 +306,7 @@ export const LeadAndLatestSection = memo(function LeadAndLatestSection({
 
                     <div className="mt-1.5 flex items-center gap-2 font-mono text-[10px] text-[#525252] dark:text-[#AAB6C0]">
                       <span className="truncate font-medium">
-                        {item.source_name || "GEOPOLITIC.IN"}
+                        GEOPOLITIC.IN · {item.region || "Global"} Desk
                       </span>
                       <span>·</span>
                       <span className="shrink-0">
@@ -410,7 +410,7 @@ export const BroadsheetPillarsAndMonitored = memo(function BroadsheetPillarsAndM
                   </p>
                 )}
                 <p className="font-mono text-[10.5px] text-[#525252] dark:text-[#AAB6C0]">
-                  {worldLead.source_name || "GEOPOLITIC.IN"} ·{" "}
+                  GEOPOLITIC.IN Desk ·{" "}
                   {formatShortTime(worldLead.published_at || worldLead.created_at)}
                 </p>
               </Link>
@@ -428,7 +428,7 @@ export const BroadsheetPillarsAndMonitored = memo(function BroadsheetPillarsAndM
                     </h4>
                   </Link>
                   <p className="font-mono text-[10px] text-[#525252] dark:text-[#AAB6C0] mt-1">
-                    {item.source_name || "GEOPOLITIC.IN"}
+                    GEOPOLITIC.IN · {item.category || "World"} Desk
                   </p>
                 </article>
               ))}
@@ -487,7 +487,7 @@ export const BroadsheetPillarsAndMonitored = memo(function BroadsheetPillarsAndM
                     {topItem.title}
                   </h4>
                   <p className="font-mono text-[10px] text-[#525252] dark:text-[#AAB6C0] mt-1">
-                    {topItem.source_name || "GEOPOLITIC.IN"} ·{" "}
+                    GEOPOLITIC.IN ·{" "}
                     {formatShortTime(topItem.published_at || topItem.created_at)}
                   </p>
                 </Link>
@@ -555,7 +555,7 @@ export const BroadsheetPillarsAndMonitored = memo(function BroadsheetPillarsAndM
                             <HighlightedHeadline text={item.title} />
                           </h3>
                           <p className="font-mono text-[10px] text-[#525252] dark:text-[#AAB6C0] mt-1">
-                            {item.source_name || "GEOPOLITIC.IN"} ·{" "}
+                            GEOPOLITIC.IN Desk ·{" "}
                             {formatDateStamp(item.published_at || item.created_at)}
                           </p>
                         </div>
@@ -617,7 +617,7 @@ export const BroadsheetPillarsAndMonitored = memo(function BroadsheetPillarsAndM
                     )}
                   </div>
                   <p className="font-mono text-[10px] text-[#525252] dark:text-[#AAB6C0] mt-2">
-                    {marketLead.source_name || "GEOPOLITIC.IN"} ·{" "}
+                    GEOPOLITIC.IN · {marketLead.region || "Markets"} Desk ·{" "}
                     {formatShortTime(marketLead.published_at || marketLead.created_at)}
                   </p>
                 </div>
@@ -642,7 +642,7 @@ export const BroadsheetPillarsAndMonitored = memo(function BroadsheetPillarsAndM
                         {item.title}
                       </h4>
                       <p className="font-mono text-[10px] text-[#525252] dark:text-[#AAB6C0] mt-1.5">
-                        {item.source_name || "GEOPOLITIC.IN"}
+                        GEOPOLITIC.IN · {item.region || "Markets"} Desk
                       </p>
                     </Link>
                   </MotionCard>

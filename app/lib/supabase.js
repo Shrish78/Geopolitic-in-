@@ -1,5 +1,13 @@
 import { createClient } from "@supabase/supabase-js";
 import { articleMatchesCountry } from "./countries.js";
+import { findArticleBySlug } from "./articles.js";
+import {
+  deduplicateArticlesList,
+  filterNewUniqueArticles,
+  findSafeDuplicateIdsToRemove,
+  normalizeCanonicalUrl,
+  stripPublisherSuffix
+} from "./deduplication.js";
 
 function getMemoryStore() {
   if (!globalThis.__geopoliticMemoryStore) {
@@ -350,7 +358,11 @@ async function fetchUncachedArticlesBatch(supabase, limit) {
     error = fallback.error;
   }
 
-  const rows = Array.isArray(data) ? data : [];
+  const rows = Array.isArray(data)
+    ? data.map((row) =>
+        row?.title ? { ...row, title: stripPublisherSuffix(row.title) } : row
+      )
+    : [];
 
   // Ensure deterministic latest-first sort by published_at -> created_at
   rows.sort(
@@ -359,7 +371,8 @@ async function fetchUncachedArticlesBatch(supabase, limit) {
       new Date(a.published_at || a.created_at || 0).getTime()
   );
 
-  return rows;
+  // Enforce backend-level exact + near-duplicate deduplication across all consumers
+  return deduplicateArticlesList(rows);
 }
 
 /**
@@ -418,93 +431,241 @@ export async function fetchLatestArticles({
 }
 
 /**
- * Inserts or upserts deduplicated articles into Supabase, gracefully falling
- * back to base schema columns if the user has not yet applied the SQL migration.
+ * Resolves ANY article by its URL slug reliably — checking the hot deduplicated pool first,
+ * then falling back to direct ID lookup or wider DB scan so older/deep-feed articles never 404.
+ */
+export async function findArticleBySlugInDatabase(rawSlug, existingPool = null) {
+  const slug = String(rawSlug || "").trim();
+  if (!slug) return { article: null, pool: Array.isArray(existingPool) ? existingPool : [] };
+
+  const pool =
+    Array.isArray(existingPool) && existingPool.length > 0
+      ? existingPool
+      : await fetchLatestArticles({ limit: 300 });
+
+  const fastMatch = findArticleBySlug(pool, slug);
+  if (fastMatch) {
+    return { article: fastMatch, pool };
+  }
+
+  const supabase = getSupabaseClient();
+  if (supabase.__isFallback) {
+    const wider = await fetchUncachedArticlesBatch(supabase, 800);
+    return { article: findArticleBySlug(wider, slug), pool: pool.length > 0 ? pool : wider };
+  }
+
+  // Try direct lookup by trailing numeric/UUID token from slug (e.g. "headline-slug-1088" -> id 1088)
+  const parts = slug.split("-");
+  const tail = parts[parts.length - 1] || "";
+  if (/^\d+$/.test(tail)) {
+    try {
+      const { data } = await supabase
+        .from("articles")
+        .select("*")
+        .eq("id", Number(tail))
+        .maybeSingle();
+      if (data) {
+        return { article: data, pool };
+      }
+    } catch {
+      // fall through to wider scan
+    }
+  }
+
+  // Wider DB fallback for older slugs without numeric ID match
+  try {
+    const wider = await fetchUncachedArticlesBatch(supabase, 800);
+    const match = findArticleBySlug(wider, slug);
+    return { article: match, pool: pool.length > 0 ? pool : wider.slice(0, 300) };
+  } catch {
+    return { article: null, pool };
+  }
+}
+
+function getWriteLockState() {
+  if (!globalThis.__geopoliticArticleWriteLock) {
+    globalThis.__geopoliticArticleWriteLock = { tail: Promise.resolve() };
+  }
+  return globalThis.__geopoliticArticleWriteLock;
+}
+
+function withSerializedArticleWrite(fn) {
+  const lock = getWriteLockState();
+  const next = lock.tail.then(fn, fn);
+  lock.tail = next.catch(() => {});
+  return next;
+}
+
+/**
+ * Inserts or upserts deduplicated articles into Supabase with serialized write locking
+ * and pre-insert canonical URL + normalized headline + syndicated near-duplicate protection,
+ * gracefully falling back to base schema columns if SQL migrations are not yet applied.
  */
 export async function saveIngestedArticles(supabase, rows) {
   if (!Array.isArray(rows) || rows.length === 0) {
-    return { inserted: 0, errors: [] };
+    return { inserted: 0, duplicatesSkipped: 0, errors: [] };
   }
 
-  // First try full enriched schema with canonical_url conflict protection
-  const { data, error } = await supabase
-    .from("articles")
-    .upsert(rows, { onConflict: "canonical_url", ignoreDuplicates: true })
-    .select("id");
+  return withSerializedArticleWrite(async () => {
+    // Compare against the latest 400 stored rows right inside the write lock so
+    // simultaneous ingestion / country-fetcher calls never race to double-insert
+    let existingRecent = [];
+    try {
+      const { data: recentData } = await supabase
+        .from("articles")
+        .select("id, title, canonical_url, source_url, published_at, created_at")
+        .order("created_at", { ascending: false })
+        .limit(400);
+      existingRecent = Array.isArray(recentData) ? recentData : [];
+    } catch {
+      existingRecent = [];
+    }
 
-  if (!error) {
-    const count = Array.isArray(data) ? data.length : rows.length;
-    if (count > 0) invalidateArticlesCache();
-    return { inserted: count, errors: [] };
-  }
+    const normalizedIncoming = rows.map((r) => ({
+      ...r,
+      canonical_url: normalizeCanonicalUrl(r.canonical_url || r.source_url) || r.canonical_url || r.source_url
+    }));
 
-  // If canonical_url unique index or new columns don't exist yet in user's Supabase DB,
-  // fall back to checking source_url and inserting core columns so ingestion still succeeds.
-  const isSchemaMismatch =
-    error.code === "42703" ||
-    error.code === "42P10" ||
-    error.code === "PGRST204" ||
-    /column|constraint|conflict|schema/i.test(error.message || "");
+    const { unique: safeRows, duplicatesSkipped } = filterNewUniqueArticles(
+      normalizedIncoming,
+      existingRecent
+    );
 
-  if (!isSchemaMismatch) {
-    return { inserted: 0, errors: [error.message] };
-  }
+    if (safeRows.length === 0) {
+      return { inserted: 0, duplicatesSkipped, errors: [] };
+    }
 
-  const sourceUrls = rows.map((r) => r.source_url).filter(Boolean);
-  const existingUrlSet = new Set();
-  if (sourceUrls.length > 0) {
-    const { data: existingRows } = await supabase
+    // First try full enriched schema with canonical_url conflict protection
+    const { data, error } = await supabase
       .from("articles")
-      .select("source_url")
-      .in("source_url", sourceUrls);
-    for (const r of existingRows || []) {
-      if (r?.source_url) existingUrlSet.add(r.source_url);
+      .upsert(safeRows, { onConflict: "canonical_url", ignoreDuplicates: true })
+      .select("id");
+
+    if (!error) {
+      const count = Array.isArray(data) ? data.length : safeRows.length;
+      if (count > 0) invalidateArticlesCache();
+      return { inserted: count, duplicatesSkipped, errors: [] };
+    }
+
+    // If canonical_url unique index or new columns don't exist yet in user's Supabase DB,
+    // fall back to checking source_url and inserting core columns so ingestion still succeeds.
+    const isSchemaMismatch =
+      error.code === "42703" ||
+      error.code === "42P10" ||
+      error.code === "PGRST204" ||
+      /column|constraint|conflict|schema/i.test(error.message || "");
+
+    if (!isSchemaMismatch) {
+      return { inserted: 0, duplicatesSkipped, errors: [error.message] };
+    }
+
+    const sourceUrls = safeRows.map((r) => r.source_url).filter(Boolean);
+    const existingUrlSet = new Set();
+    if (sourceUrls.length > 0) {
+      const { data: existingRows } = await supabase
+        .from("articles")
+        .select("source_url")
+        .in("source_url", sourceUrls);
+      for (const r of existingRows || []) {
+        if (r?.source_url) existingUrlSet.add(r.source_url);
+      }
+    }
+
+    const newRows = safeRows.filter((r) => !r.source_url || !existingUrlSet.has(r.source_url));
+    if (newRows.length === 0) {
+      return { inserted: 0, duplicatesSkipped: duplicatesSkipped + safeRows.length, errors: [] };
+    }
+
+    // Try batch insert of core legacy columns in a single DB round-trip first
+    const legacyBatch = newRows.map((row) => ({
+      title: row.title,
+      summary: row.summary,
+      takeaways: row.takeaways || [],
+      category: row.category,
+      theater: row.theater,
+      is_exclusive: Boolean(row.is_exclusive),
+      image_url: row.image_url,
+      source_name: row.source_name,
+      source_url: row.source_url
+    }));
+
+    const batchRes = await supabase.from("articles").insert(legacyBatch).select("id");
+    if (!batchRes.error) {
+      const count = Array.isArray(batchRes.data) ? batchRes.data.length : legacyBatch.length;
+      if (count > 0) invalidateArticlesCache();
+      return {
+        inserted: count,
+        duplicatesSkipped,
+        errors: []
+      };
+    }
+
+    // Per-row fallback if any single row hits a unique constraint or validation error
+    let inserted = 0;
+    const errors = [];
+
+    for (const legacyRow of legacyBatch) {
+      const res = await supabase.from("articles").insert(legacyRow);
+      if (!res.error) {
+        inserted++;
+      } else if (!/duplicate|unique/i.test(res.error.message || "")) {
+        errors.push(res.error.message);
+      }
+    }
+
+    if (inserted > 0) invalidateArticlesCache();
+    return { inserted, duplicatesSkipped, errors };
+  });
+}
+
+/**
+ * Safely removes verified duplicate rows from the database while strictly preserving
+ * the highest-quality / earliest canonical copy of every unique story.
+ */
+export async function cleanupDuplicateArticlesInDb(supabase, { dryRun = false, limit = 1000 } = {}) {
+  if (!supabase || supabase.__isFallback) {
+    return { scanned: 0, removed: 0, pairs: [] };
+  }
+
+  let { data, error } = await supabase
+    .from("articles")
+    .select("id, title, summary, takeaways, image_url, primary_country, countries, canonical_url, source_url, published_at, created_at")
+    .order("created_at", { ascending: false })
+    .limit(limit);
+
+  if (error) {
+    const fallbackRes = await supabase
+      .from("articles")
+      .select("id, title, summary, image_url, source_url, created_at")
+      .order("created_at", { ascending: false })
+      .limit(limit);
+    data = fallbackRes.data;
+    error = fallbackRes.error;
+  }
+
+  if (error || !Array.isArray(data)) {
+    return { scanned: 0, removed: 0, pairs: [], error: error?.message || "Query failed" };
+  }
+
+  const { duplicateIds, pairs } = findSafeDuplicateIdsToRemove(data);
+  if (dryRun || duplicateIds.length === 0) {
+    return { scanned: data.length, removed: 0, wouldRemove: duplicateIds.length, pairs };
+  }
+
+  let removed = 0;
+  for (let i = 0; i < duplicateIds.length; i += 50) {
+    const chunk = duplicateIds.slice(i, i + 50);
+    const delRes = await supabase.from("articles").delete().in("id", chunk);
+    if (!delRes.error) {
+      removed += chunk.length;
     }
   }
 
-  const newRows = rows.filter((r) => !r.source_url || !existingUrlSet.has(r.source_url));
-  if (newRows.length === 0) {
-    return { inserted: 0, errors: [] };
+  if (removed > 0) {
+    invalidateArticlesCache();
   }
 
-  // Try batch insert of core legacy columns in a single DB round-trip first
-  const legacyBatch = newRows.map((row) => ({
-    title: row.title,
-    summary: row.summary,
-    takeaways: row.takeaways || [],
-    category: row.category,
-    theater: row.theater,
-    is_exclusive: Boolean(row.is_exclusive),
-    image_url: row.image_url,
-    source_name: row.source_name,
-    source_url: row.source_url
-  }));
-
-  const batchRes = await supabase.from("articles").insert(legacyBatch).select("id");
-  if (!batchRes.error) {
-    const count = Array.isArray(batchRes.data) ? batchRes.data.length : legacyBatch.length;
-    if (count > 0) invalidateArticlesCache();
-    return {
-      inserted: count,
-      errors: []
-    };
-  }
-
-  // Per-row fallback if any single row hits a unique constraint or validation error
-  let inserted = 0;
-  const errors = [];
-
-  for (const legacyRow of legacyBatch) {
-    const res = await supabase.from("articles").insert(legacyRow);
-    if (!res.error) {
-      inserted++;
-    } else if (!/duplicate|unique/i.test(res.error.message || "")) {
-      errors.push(res.error.message);
-    }
-  }
-
-  if (inserted > 0) invalidateArticlesCache();
-  return { inserted, errors };
+  return { scanned: data.length, removed, pairs };
 }
 
 /**

@@ -4,9 +4,18 @@ import {
   getSupabaseClient,
   saveIngestedArticles,
   fetchLatestArticles,
-  updateArticleImageUrls
+  updateArticleImageUrls,
+  cleanupDuplicateArticlesInDb
 } from "./supabase.js";
 import { pickBestRssImage, enrichArticlesWithMetadataImages } from "./imageQuality.js";
+import {
+  normalizeCanonicalUrl,
+  normalizeHeadlineForDedup,
+  extractDedupTokens,
+  buildArticleDedupSignature,
+  areSignaturesDuplicates,
+  stripPublisherSuffix
+} from "./deduplication.js";
 
 export const INGESTION_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
 const MAX_ARTICLE_AGE_MS = 14 * 24 * 60 * 60 * 1000; // Ignore stale items older than 14 days
@@ -296,76 +305,37 @@ export const NEWS_SOURCES = [
   }
 ];
 
-const TRACKING_PARAM_PREFIXES = ["utm_", "at_", "ns_", "mc_", "fbclid", "gclid", "oc", "ref", "cmp", "s", "taid"];
-
 export function canonicalizeUrl(rawUrl) {
-  if (!rawUrl || typeof rawUrl !== "string") return null;
-  try {
-    const parsed = new URL(rawUrl.trim());
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-      return null;
-    }
-    parsed.hostname = parsed.hostname.toLowerCase();
-    parsed.hash = "";
-
-    const keysToDelete = [];
-    for (const [key] of parsed.searchParams.entries()) {
-      const lower = key.toLowerCase();
-      if (TRACKING_PARAM_PREFIXES.some((p) => lower === p || lower.startsWith(p))) {
-        keysToDelete.push(key);
-      }
-    }
-    for (const k of keysToDelete) {
-      parsed.searchParams.delete(k);
-    }
-
-    // Normalize trailing slash (except root path)
-    if (parsed.pathname.length > 1 && parsed.pathname.endsWith("/")) {
-      parsed.pathname = parsed.pathname.slice(0, -1);
-    }
-
-    return parsed.toString();
-  } catch {
-    return null;
-  }
+  return normalizeCanonicalUrl(rawUrl);
 }
 
 export function normalizeHeadlineFingerprint(title = "") {
-  return String(title || "")
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 90);
+  return normalizeHeadlineForDedup(title).slice(0, 110);
 }
 
-const HEADLINE_STOPWORDS = new Set([
-  "that", "this", "with", "from", "have", "been", "will", "into", "over",
-  "after", "amid", "says", "said", "what", "when", "where", "which", "about",
-  "their", "there", "more", "than", "also", "could", "would", "should"
-]);
-
 export function tokenizeHeadline(title = "") {
-  return new Set(
-    String(title || "")
-      .toLowerCase()
-      .replace(/[^a-z0-9\s]/g, " ")
-      .split(/\s+/)
-      .filter((w) => w.length >= 4 && !HEADLINE_STOPWORDS.has(w))
-  );
+  return extractDedupTokens(title);
 }
 
 export function isNearDuplicateHeadline(title, existingTokenSets) {
-  const tokens = tokenizeHeadline(title);
-  if (tokens.size < 3) return false;
+  const sig = buildArticleDedupSignature({ title });
+  if (sig.tokens.size < 3) return false;
   for (const prev of existingTokenSets) {
-    if (prev.size < 3) continue;
-    let overlap = 0;
-    for (const t of tokens) {
-      if (prev.has(t)) overlap++;
-    }
-    const union = tokens.size + prev.size - overlap;
-    if (union > 0 && overlap / union >= 0.72) {
+    if (!prev) continue;
+    // Support both Set<string> (legacy callers) and full dedup signatures
+    if (prev instanceof Set) {
+      if (prev.size < 3) continue;
+      let shared = 0;
+      for (const t of sig.tokens) {
+        if (prev.has(t)) shared++;
+      }
+      if (shared < 4) continue;
+      const minSize = Math.min(sig.tokens.size, prev.size);
+      const union = sig.tokens.size + prev.size - shared;
+      if ((union > 0 && shared / union >= 0.56) || (minSize > 0 && shared / minSize >= 0.78)) {
+        return true;
+      }
+    } else if (areSignaturesDuplicates(sig, prev)) {
       return true;
     }
   }
@@ -380,7 +350,7 @@ function parsePublisherAndTitle(item, source) {
   const rawTitle = String(item.title || "").replace(/\s+/g, " ").trim();
   if (!source.aggregator) {
     return {
-      title: rawTitle,
+      title: stripPublisherSuffix(rawTitle),
       publisher: source.name
     };
   }
@@ -406,7 +376,7 @@ function parsePublisherAndTitle(item, source) {
   }
 
   return {
-    title: cleanTitle || rawTitle,
+    title: stripPublisherSuffix(cleanTitle || rawTitle),
     publisher: publisher || source.name
   };
 }
@@ -528,7 +498,8 @@ function getIngestionState() {
       lastSummary: null,
       runCount: 0,
       hostCooldownUntil: {},
-      aggregatorCursor: 0
+      aggregatorCursor: 0,
+      dbDedupCleaned: false
     };
   }
   if (!globalThis.__geopoliticIngestionState.hostCooldownUntil) {
@@ -615,48 +586,39 @@ export async function runNewsIngestion({
       const supabase = getSupabaseClient({ serviceRole: true });
       const parser = createRssParser();
 
-      // Load existing URLs and recent headlines for fast duplicate prevention before AI classification
+      // Load existing URLs and recent article signatures for exact + syndicated duplicate prevention
       const existingCanonical = new Set();
       const existingSourceUrls = new Set();
       const existingFingerprints = new Set();
-      const existingTokenSets = [];
+      const existingSignatures = [];
 
       const { data: recentRows, error: recentErr } = await supabase
         .from("articles")
-        .select("canonical_url, source_url, title")
+        .select("id, canonical_url, source_url, title, published_at, created_at")
         .order("created_at", { ascending: false })
         .limit(450);
 
       if (!recentErr && Array.isArray(recentRows)) {
         for (const r of recentRows) {
-          if (r.canonical_url) existingCanonical.add(r.canonical_url);
-          if (r.source_url) {
-            existingSourceUrls.add(r.source_url);
-            const c = canonicalizeUrl(r.source_url);
-            if (c) existingCanonical.add(c);
-          }
-          if (r.title) {
-            existingFingerprints.add(normalizeHeadlineFingerprint(r.title));
-            existingTokenSets.push(tokenizeHeadline(r.title));
-          }
+          const sig = buildArticleDedupSignature(r);
+          existingSignatures.push(sig);
+          if (sig.canonicalUrl) existingCanonical.add(sig.canonicalUrl);
+          if (r.source_url) existingSourceUrls.add(r.source_url);
+          if (sig.normalizedTitle) existingFingerprints.add(sig.normalizedTitle.slice(0, 110));
         }
       } else if (recentErr) {
         // Fallback query if canonical_url column doesn't exist yet on user's Supabase table
         const { data: fallbackRows } = await supabase
           .from("articles")
-          .select("source_url, title")
+          .select("id, source_url, title, created_at")
           .order("created_at", { ascending: false })
           .limit(450);
         for (const r of fallbackRows || []) {
-          if (r.source_url) {
-            existingSourceUrls.add(r.source_url);
-            const c = canonicalizeUrl(r.source_url);
-            if (c) existingCanonical.add(c);
-          }
-          if (r.title) {
-            existingFingerprints.add(normalizeHeadlineFingerprint(r.title));
-            existingTokenSets.push(tokenizeHeadline(r.title));
-          }
+          const sig = buildArticleDedupSignature(r);
+          existingSignatures.push(sig);
+          if (sig.canonicalUrl) existingCanonical.add(sig.canonicalUrl);
+          if (r.source_url) existingSourceUrls.add(r.source_url);
+          if (sig.normalizedTitle) existingFingerprints.add(sig.normalizedTitle.slice(0, 110));
         }
       }
 
@@ -775,12 +737,18 @@ export async function runNewsIngestion({
             continue;
           }
 
-          const fp = normalizeHeadlineFingerprint(title);
+          const candidateSig = buildArticleDedupSignature({
+            title,
+            canonical_url: canonicalUrl,
+            source_url: item.link || canonicalUrl,
+            published_at: publishedAt
+          });
+          const fp = candidateSig.normalizedTitle.slice(0, 110);
           if (
             existingCanonical.has(canonicalUrl) ||
             existingSourceUrls.has(item.link) ||
-            existingFingerprints.has(fp) ||
-            isNearDuplicateHeadline(title, existingTokenSets)
+            (fp && existingFingerprints.has(fp)) ||
+            existingSignatures.some((prevSig) => areSignaturesDuplicates(candidateSig, prevSig))
           ) {
             duplicatesSkipped++;
             stats.duplicatesSkipped++;
@@ -788,9 +756,9 @@ export async function runNewsIngestion({
           }
 
           existingCanonical.add(canonicalUrl);
-          existingSourceUrls.add(item.link);
-          existingFingerprints.add(fp);
-          existingTokenSets.push(tokenizeHeadline(title));
+          if (item.link) existingSourceUrls.add(item.link);
+          if (fp) existingFingerprints.add(fp);
+          existingSignatures.push(candidateSig);
 
           candidates.push({
             title,
@@ -861,24 +829,39 @@ export async function runNewsIngestion({
       );
 
       const saveResult = await saveIngestedArticles(supabase, rowsToInsert);
+      duplicatesSkipped += saveResult.duplicatesSkipped || 0;
 
-      // Non-destructively backfill any existing recent articles still missing image_url
-      try {
-        const recentExisting = await fetchLatestArticles({ limit: 80 });
-        const missingExisting = recentExisting.filter((a) => !a.image_url);
-        if (missingExisting.length > 0) {
-          const backfilled = await enrichArticlesWithMetadataImages(missingExisting, {
-            maxToEnrich: 20,
-            concurrency: 8,
-            timeoutMs: 3500
-          });
-          if (backfilled.length > 0) {
-            await updateArticleImageUrls(supabase, backfilled);
-          }
-        }
-      } catch {
-        // Non-fatal background backfill
+      // One-time safe DB duplicate sweep per server lifecycle (preserves richest canonical copy of every story)
+      if (!state.dbDedupCleaned && !supabase.__isFallback) {
+        state.dbDedupCleaned = true;
+        cleanupDuplicateArticlesInDb(supabase, { dryRun: false, limit: 800 })
+          .then((res) => {
+            if (res?.removed > 0) {
+              console.log(
+                `[Ingestion] Safe DB dedup cleanup removed ${res.removed} redundant duplicate rows (scanned ${res.scanned}).`
+              );
+            }
+          })
+          .catch(() => {});
       }
+
+      // Non-blocking background backfill for any existing recent articles still missing image_url
+      Promise.resolve()
+        .then(async () => {
+          const recentExisting = await fetchLatestArticles({ limit: 80 });
+          const missingExisting = recentExisting.filter((a) => !a.image_url);
+          if (missingExisting.length > 0) {
+            const backfilled = await enrichArticlesWithMetadataImages(missingExisting, {
+              maxToEnrich: 16,
+              concurrency: 6,
+              timeoutMs: 3000
+            });
+            if (backfilled.length > 0) {
+              await updateArticleImageUrls(supabase, backfilled);
+            }
+          }
+        })
+        .catch(() => {});
 
       const finishedAt = new Date().toISOString();
       state.lastRunAt = finishedAt;

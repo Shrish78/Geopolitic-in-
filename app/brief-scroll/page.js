@@ -71,15 +71,14 @@ export default async function BriefScroll({ searchParams }) {
   // 1. Synchronously apply any cached metadata/images (0ms)
   applyCachedMetadataImages(articles);
 
-  // 2. Enrich top 8 Brief dispatches with verified publisher page metadata (lead paragraphs + genuine og:image)
-  //    cached for 6 hours so warm requests stay near-instant while Briefs carry real article substance.
-  const topTargets = articles.slice(0, 8);
-  const needsLiveMeta = topTargets.some((a) => !a._pageMeta);
-  if (needsLiveMeta) {
+  // 2. Fast bounded metadata enrichment ONLY for top 4 Brief dispatches missing a photo or cached metadata;
+  //    remaining Brief cards enrich non-blocking in the background so /brief-scroll opens fast.
+  const topTargets = articles.slice(0, 4).filter((a) => !a._pageMeta && !a.image_url);
+  if (topTargets.length > 0) {
     const updatedImgs = await enrichArticlesWithMetadataImages(topTargets, {
-      maxToEnrich: 8,
-      concurrency: 6,
-      timeoutMs: 2400,
+      maxToEnrich: 4,
+      concurrency: 4,
+      timeoutMs: 950,
       enrichText: true
     });
     if (updatedImgs.length > 0) {
@@ -87,12 +86,13 @@ export default async function BriefScroll({ searchParams }) {
     }
   }
 
-  // 3. Continue backfilling remaining Brief cards non-blocking in the background
-  if (articles.slice(8).some((a) => !a.image_url)) {
+  // 3. Continue enriching remaining Brief cards non-blocking in the background
+  const backgroundTargets = articles.filter((a) => !a._pageMeta);
+  if (backgroundTargets.length > 0) {
     scheduleBackgroundImageEnrichment(
-      articles.slice(8),
+      backgroundTargets.slice(0, 12),
       (updated) => updateArticleImageUrls(getSupabaseClient({ serviceRole: true }), updated),
-      { maxToEnrich: 12, concurrency: 6, timeoutMs: 2800 }
+      { maxToEnrich: 12, concurrency: 6, timeoutMs: 2400 }
     );
   }
 
@@ -210,9 +210,9 @@ export default async function BriefScroll({ searchParams }) {
                         ■ GEOPOLITIC.IN BRIEF · {readMins}M READ
                       </span>
                       <div className="flex items-center gap-2 text-[#247C83] tabular-nums">
-                        {item.source_name && (
-                          <span className="text-[#AAB6C0] font-semibold">{item.source_name}</span>
-                        )}
+                        <span className="text-[#AAB6C0] font-semibold">
+                          {item.region || item.theater || "Global"} Desk
+                        </span>
                         {pubTime && (
                           <>
                             <span aria-hidden="true">·</span>

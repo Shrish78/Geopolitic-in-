@@ -55,7 +55,8 @@ export async function GET(req) {
       allArticles = await fetchLatestArticles({ limit: 300 });
       status = getIngestionStatus();
     } else {
-      // Self-healing 5-minute freshness guard (also supports manual refresh button with 45s cooldown)
+      // Self-healing 5-minute freshness guard (page refreshes never block on RSS fetching;
+      // manual Refresh button triggers a bounded check respecting the 45s cooldown)
       const latestCreatedTs = allArticles[0]?.created_at || allArticles[0]?.published_at || null;
       const freshness = await ensureFreshNews({
         latestRecordTs: latestCreatedTs,

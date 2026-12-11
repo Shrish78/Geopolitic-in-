@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { runNewsIngestion, getIngestionStatus } from "../../lib/newsIngestion.js";
+import { getSupabaseClient, cleanupDuplicateArticlesInDb } from "../../lib/supabase.js";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -53,6 +54,24 @@ async function handleIngestionRequest(req) {
 
   const { searchParams } = new URL(req.url);
   const force = searchParams.get("force") === "1";
+  const wantDedup = searchParams.get("dedup") === "1";
+  const dryRun = searchParams.get("dryRun") === "1";
+
+  if (wantDedup) {
+    const supabase = getSupabaseClient({ serviceRole: true });
+    const cleanup = await cleanupDuplicateArticlesInDb(supabase, { dryRun, limit: 1000 });
+    return NextResponse.json(
+      {
+        status: cleanup.error ? "error" : "ok",
+        action: dryRun ? "dedup-dry-run" : "dedup-cleanup",
+        ...cleanup
+      },
+      {
+        status: cleanup.error ? 500 : 200,
+        headers: { "Cache-Control": "no-store" }
+      }
+    );
+  }
 
   const trigger =
     (req.headers.get("x-cron-trigger") || "").trim() ||

@@ -107,6 +107,20 @@ export function findArticleBySlug(articles, rawSlug) {
     }
   }
 
+  // 3. Headline base-slug fallback (survives duplicate row consolidation when canonical ID changes)
+  const baseTarget =
+    trailingHash && trailingHash.length === 6 && parts.length > 2
+      ? parts.slice(0, -1).join("-")
+      : target;
+  if (baseTarget.length >= 20) {
+    for (const article of articles) {
+      const slug = generateArticleSlug(article);
+      if (slug.startsWith(`${baseTarget}-`) || slug === baseTarget) {
+        return article;
+      }
+    }
+  }
+
   return null;
 }
 

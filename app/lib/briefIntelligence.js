@@ -258,11 +258,11 @@ export function buildStructuredBrief(article, allArticles = [], pageMeta = null)
   } else if (summarySentences.length === 1) {
     const contextTail =
       profiles.length > 0
-        ? `Reported by ${article?.source_name || "an international wire"}, the ${category.toLowerCase()} dispatch involves ${profiles
+        ? `Tracked by the GEOPOLITIC.IN ${regionLabel} desk, this ${category.toLowerCase()} dispatch involves ${profiles
             .slice(0, 3)
             .map((p) => p.name)
-            .join(", ")} in the ${regionLabel} theater.`
-        : `Reported by ${article?.source_name || "an international wire"}, this ${category.toLowerCase()} dispatch is tracked under the ${regionLabel} desk.`;
+            .join(", ")}.`
+        : `Tracked by the GEOPOLITIC.IN ${regionLabel} desk under ${category.toLowerCase()} coverage.`;
     executiveSummary = `${summarySentences[0]} ${contextTail}`;
   } else {
     // Honest zero-fabrication overview when the upstream feed provided only a headline
@@ -275,11 +275,9 @@ export function buildStructuredBrief(article, allArticles = [], pageMeta = null)
         : `in the ${regionLabel} theater`;
     const corrStr =
       corroborating.length > 0
-        ? ` Related reporting from ${corroborating[0].source_name || "corroborating wires"} is tracking parallel developments on this issue.`
+        ? " Parallel wire reporting is tracking related developments on this issue."
         : "";
-    executiveSummary = `A ${category.toLowerCase()} report published by ${
-      article?.source_name || "the original publisher"
-    } ${actorStr} is currently being monitored on the ${regionLabel} desk.${corrStr}`;
+    executiveSummary = `A ${category.toLowerCase()} dispatch ${actorStr} is currently being monitored on the GEOPOLITIC.IN ${regionLabel} desk.${corrStr}`;
   }
 
   // 3. What Happened (strictly verified reported facts, clearly separated from analysis)
@@ -301,14 +299,14 @@ export function buildStructuredBrief(article, allArticles = [], pageMeta = null)
     whatHappened.push(verifiedFactPool[0]);
   }
 
-  // Add distinct corroborating reported facts if available
+  // Add distinct corroborating reported facts if available (external publisher names reserved for Section 9)
   const corroboratingFacts = [];
   for (const corr of corroborating.slice(0, 2)) {
     const cSum = cleanSentence(corr.summary || "");
     if (cSum && !isDuplicateHeadlineText(corr.title, cSum) && !isDuplicateHeadlineText(headline, cSum)) {
-      corroboratingFacts.push(`${corr.source_name || "Corroborating wire"}: ${cSum}`);
+      corroboratingFacts.push(`Corroborating dispatch: ${cSum}`);
     } else if (corr.title && !isDuplicateHeadlineText(headline, corr.title)) {
-      corroboratingFacts.push(`Related coverage (${corr.source_name || "Wire"}): ${corr.title}`);
+      corroboratingFacts.push(`Related coverage: ${corr.title}`);
     }
   }
 

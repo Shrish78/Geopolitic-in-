@@ -155,7 +155,7 @@ export function buildInstantCountryOverview(profile, summary) {
     (item) => ({
       headline: item.title,
       category: item.intelCategories?.[0] || item.category || "Politics",
-      impact: item.summary || `${item.source_name || "International Wire"} verified report.`
+      impact: item.summary || `GEOPOLITIC.IN ${profile.name} Desk verified dispatch.`
     })
   );
 

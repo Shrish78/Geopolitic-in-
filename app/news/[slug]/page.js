@@ -1,10 +1,13 @@
+import { cache } from "react";
 import { notFound } from "next/navigation";
 import {
   fetchLatestArticles,
+  findArticleBySlugInDatabase,
   getSupabaseClient,
   updateArticleImageUrls
 } from "../../lib/supabase";
 import {
+  applyCachedMetadataImages,
   fetchArticleMetadataFromPage,
   canEnrichArticleUrl,
   isLowValueImageUrl
@@ -16,13 +19,13 @@ import {
   getIngestionStatus
 } from "../../lib/newsIngestion";
 import {
-  findArticleBySlug,
   generateArticleSlug,
   findCorroboratingArticles,
   findRelatedArticles,
   findTrendingArticles,
   getArticleLocationLabel,
-  getArticlePrimaryDesk
+  getArticlePrimaryDesk,
+  isDuplicateHeadlineText
 } from "../../lib/articles";
 import { buildBaselineArticleDossier } from "../../lib/articleReport";
 import { getArticleCountries } from "../../lib/countries";
@@ -30,10 +33,29 @@ import ArticlePageClient from "../../components/ArticlePageClient";
 
 export const dynamic = "force-dynamic";
 
+// Deduplicate SSR lookup between generateMetadata and NewsArticlePage within a single request
+const resolveArticleRequest = cache(async (rawSlug) => {
+  const slug = String(rawSlug || "").trim();
+  let { article, pool } = await findArticleBySlugInDatabase(slug);
+
+  if (!article && pool.length === 0) {
+    const status = getIngestionStatus();
+    if (status.isRunning) {
+      await waitForInitialIngestion();
+    } else if (!status.lastRunAt) {
+      await runNewsIngestion({ trigger: "news-article-cold-boot" });
+    }
+    const retried = await findArticleBySlugInDatabase(slug);
+    article = retried.article;
+    pool = retried.pool;
+  }
+
+  return { article, allArticles: pool };
+});
+
 export async function generateMetadata({ params }) {
   const resolved = await params;
-  const allArticles = await fetchLatestArticles({ limit: 150 });
-  const article = findArticleBySlug(allArticles, resolved?.slug);
+  const { article } = await resolveArticleRequest(resolved?.slug);
 
   if (!article) {
     return {
@@ -76,41 +98,48 @@ export default async function NewsArticlePage({ params }) {
   startNewsScheduler();
 
   const resolved = await params;
-  let allArticles = await fetchLatestArticles({ limit: 150 });
-  let status = getIngestionStatus();
+  const { article: foundArticle, allArticles } = await resolveArticleRequest(resolved?.slug);
+  const status = getIngestionStatus();
 
-  if (allArticles.length === 0) {
-    if (status.isRunning) {
-      await waitForInitialIngestion();
-    } else if (!status.lastRunAt) {
-      await runNewsIngestion({ trigger: "news-article-cold-boot" });
-    }
-    allArticles = await fetchLatestArticles({ limit: 150 });
-    status = getIngestionStatus();
-  }
-
-  const article = findArticleBySlug(allArticles, resolved?.slug);
-  if (!article) {
+  if (!foundArticle) {
     notFound();
   }
 
-  // Enrich the opened article once (cached 6h) for verified hero photo + lead paragraphs
+  // Clone so per-request enrichment never mutates shared hot cache references unexpectedly
+  const article = { ...foundArticle };
+
+  // 1. Synchronously apply cached publisher metadata/image (0ms, zero network wait)
+  applyCachedMetadataImages([article]);
+
+  // 2. Non-blocking / tightly bounded metadata enrichment so opening an article stays fast (<300ms)
   const articlePageUrl = article.source_url || article.canonical_url;
-  if (canEnrichArticleUrl(articlePageUrl)) {
-    const pageMeta = await fetchArticleMetadataFromPage(articlePageUrl, { timeoutMs: 2400 });
-    if (pageMeta) {
-      article._pageMeta = pageMeta;
-      if ((!article.image_url || isLowValueImageUrl(article.image_url)) && pageMeta.imageUrl) {
-        article.image_url = pageMeta.imageUrl;
-        updateArticleImageUrls(getSupabaseClient({ serviceRole: true }), [
-          {
-            id: article.id,
-            canonical_url: article.canonical_url,
-            source_url: article.source_url,
-            image_url: pageMeta.imageUrl
-          }
-        ]).catch(() => {});
+  const needsPhoto = !article.image_url || isLowValueImageUrl(article.image_url);
+  const needsSummary =
+    !article.summary ||
+    article.summary.trim().length < 55 ||
+    isDuplicateHeadlineText(article.title, article.summary);
+
+  if (canEnrichArticleUrl(articlePageUrl) && !article._pageMeta) {
+    if (needsPhoto || needsSummary) {
+      // Fast bounded wait (750ms max) only when the article actually lacks a photo or real summary
+      const pageMeta = await fetchArticleMetadataFromPage(articlePageUrl, { timeoutMs: 750 });
+      if (pageMeta) {
+        article._pageMeta = pageMeta;
+        if (needsPhoto && pageMeta.imageUrl) {
+          article.image_url = pageMeta.imageUrl;
+          updateArticleImageUrls(getSupabaseClient({ serviceRole: true }), [
+            {
+              id: article.id,
+              canonical_url: article.canonical_url,
+              source_url: article.source_url,
+              image_url: pageMeta.imageUrl
+            }
+          ]).catch(() => {});
+        }
       }
+    } else {
+      // Article already has a verified photograph & summary: warm metadata cache in background without delaying SSR
+      fetchArticleMetadataFromPage(articlePageUrl, { timeoutMs: 1800 }).catch(() => {});
     }
   }
 
@@ -149,6 +178,8 @@ export default async function NewsArticlePage({ params }) {
     }
   }
 
+  const aiAvailable = Boolean((process.env.GEMINI_API_KEY || "").trim());
+
   return (
     <ArticlePageClient
       article={{
@@ -158,6 +189,7 @@ export default async function NewsArticlePage({ params }) {
         deskLabel: getArticlePrimaryDesk(article)
       }}
       initialDossier={baselineDossier}
+      aiAvailable={aiAvailable}
       relatedArticles={relatedArticles}
       trendingArticles={trendingArticles}
       latestUpdates={latestUpdates}

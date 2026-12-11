@@ -77,6 +77,7 @@ function formatCompactDate(isoString) {
 export default function ArticlePageClient({
   article,
   initialDossier,
+  aiAvailable = false,
   relatedArticles = [],
   trendingArticles = [],
   latestUpdates = [],
@@ -98,7 +99,7 @@ export default function ArticlePageClient({
   const [popupTarget, setPopupTarget] = useState(null);
 
   const [dossier, setDossier] = useState(initialDossier);
-  const [aiStatus, setAiStatus] = useState("loading");
+  const [aiStatus, setAiStatus] = useState(aiAvailable ? "loading" : "ready");
   const [aiError, setAiError] = useState(null);
   const [aiGeneratedAt, setAiGeneratedAt] = useState(null);
 
@@ -218,6 +219,10 @@ export default function ArticlePageClient({
   );
 
   useEffect(() => {
+    if (!aiAvailable) {
+      setAiStatus("ready");
+      return;
+    }
     loadEditorialReport({ forceRefresh: false });
     return () => {
       if (reportAbortRef.current) {
@@ -228,7 +233,7 @@ export default function ArticlePageClient({
         }
       }
     };
-  }, [loadEditorialReport]);
+  }, [aiAvailable, loadEditorialReport]);
 
   const toggleBookmark = useCallback(() => {
     try {
