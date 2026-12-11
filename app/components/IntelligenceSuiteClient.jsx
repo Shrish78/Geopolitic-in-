@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
+  Home,
   Radar,
   ShieldAlert,
   FileText,
@@ -251,10 +252,11 @@ export default function IntelligenceSuiteClient({
               <div className="flex items-center gap-2.5 min-w-0">
                 <Link
                   href="/"
-                  aria-label="Back to GEOPOLITIC.IN Portal"
-                  className="w-9 h-9 rounded-md bg-[#F8F8F7] dark:bg-[#101923] border border-[#E5E7EB] dark:border-[#1E2E3B] hover:border-[#111111] dark:hover:border-[#E99A38] flex items-center justify-center text-[#111111] dark:text-[#F3F2ED] transition-colors shrink-0"
+                  aria-label="Go to GEOPOLITIC.IN Home"
+                  className="h-9 px-2.5 rounded-md bg-[#F8F8F7] dark:bg-[#101923] border border-[#E5E7EB] dark:border-[#1E2E3B] hover:border-[#111111] dark:hover:border-[#E99A38] inline-flex items-center justify-center gap-1.5 text-[#111111] dark:text-[#F3F2ED] font-mono text-[11px] font-semibold transition-colors shrink-0 whitespace-nowrap"
                 >
-                  <ArrowLeft size={16} />
+                  <Home size={14} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Home</span>
                 </Link>
                 <div className="flex items-center gap-2.5 min-w-0">
                   <Link href="/" className="min-w-0 focus-visible:outline-none">

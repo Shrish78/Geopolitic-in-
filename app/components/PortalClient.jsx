@@ -941,6 +941,7 @@ export default function PortalClient({
     const AUTO_REFRESH_MS = AUTO_REFRESH_SECONDS * 1000;
 
     const articleTimer = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
       refreshArticles({ force: false, silent: true });
     }, AUTO_REFRESH_MS);
 
@@ -1025,7 +1026,10 @@ export default function PortalClient({
       }
     };
     loadMarkets();
-    const marketTimer = setInterval(loadMarkets, AUTO_REFRESH_SECONDS * 1000);
+    const marketTimer = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      loadMarkets();
+    }, AUTO_REFRESH_SECONDS * 1000);
     return () => {
       active = false;
       clearInterval(marketTimer);

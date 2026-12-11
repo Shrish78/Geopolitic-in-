@@ -27,7 +27,6 @@
 html, body {
   max-width: 100vw;
   overflow-x: clip;
-  scroll-behavior: smooth;
   text-rendering: optimizeLegibility;
 }
 
@@ -37,7 +36,7 @@ h1, h2, h3 {
 }
 
 /* ============================================================
-   PART 1 — CINEMATIC PAGE TRANSITIONS & OVERLAY MOTION
+   PART 1 — LIGHTWEIGHT OVERLAY MOTION (INSTANT PAGE NAVIGATION)
    ============================================================ */
 @keyframes fadeSlideUp {
   from {
@@ -50,19 +49,8 @@ h1, h2, h3 {
   }
 }
 
-@keyframes geoPageEnter {
-  from {
-    opacity: 0.92;
-    transform: translate3d(0, 8px, 0) scale(0.996);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-}
-
 .geo-page-enter {
-  animation: geoPageEnter 340ms var(--ease-cinematic) both;
+  animation: none;
 }
 
 @keyframes geoModalIn {
@@ -231,14 +219,19 @@ h1, h2, h3 {
 .editorial-card,
 .geo-motion-card {
   position: relative;
-  transform: perspective(1000px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translate3d(0, var(--ty, 0px), 0);
   transition:
-    transform 240ms var(--ease-cinematic),
-    border-color 200ms ease,
-    background-color 200ms ease,
-    box-shadow 260ms var(--ease-cinematic),
-    opacity 380ms var(--ease-cinematic);
-  will-change: transform;
+    transform 220ms var(--ease-cinematic),
+    border-color 180ms ease,
+    background-color 180ms ease,
+    box-shadow 220ms var(--ease-cinematic),
+    opacity 260ms var(--ease-cinematic);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .editorial-card,
+  .geo-motion-card {
+    transform: perspective(1000px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translate3d(0, var(--ty, 0px), 0);
+  }
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -324,16 +317,19 @@ h1, h2, h3 {
   );
 }
 
-/* Smooth EditorialImage reveal & hover zoom */
+/* Stable EditorialImage — zero automatic zooming; subtle desktop-only hover scale */
 .editorial-photo {
-  transition: transform 520ms var(--ease-cinematic), opacity 340ms ease;
+  transform: none;
+  transition: opacity 220ms ease, transform 320ms var(--ease-cinematic);
   backface-visibility: hidden;
 }
 
-.editorial-card:hover .editorial-photo,
-.geo-motion-card:hover .editorial-photo,
-.group:hover .editorial-photo {
-  transform: scale(1.028);
+@media (hover: hover) and (pointer: fine) {
+  .editorial-card:hover .editorial-photo,
+  .geo-motion-card:hover .editorial-photo,
+  .group:hover .editorial-photo {
+    transform: scale(1.018);
+  }
 }
 
 /* ============================================================

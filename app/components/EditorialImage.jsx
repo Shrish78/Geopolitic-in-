@@ -84,48 +84,63 @@ export default function EditorialImage({
   const isBrief = variant === "brief";
   const imgRef = useRef(null);
 
-  const { originalUrl, upgradedUrl, srcSet } = useMemo(() => {
+  const onUnavailableRef = useRef(onUnavailable);
+  useEffect(() => {
+    onUnavailableRef.current = onUnavailable;
+  }, [onUnavailable]);
+
+  const { originalUrl, upgradedUrl, proxiedUrl, srcSet } = useMemo(() => {
     const clean = normalizeImageUrl(src);
     if (!clean || isLowValueImageUrl(clean)) {
-      return { originalUrl: null, upgradedUrl: null, srcSet: undefined };
+      return { originalUrl: null, upgradedUrl: null, proxiedUrl: null, srcSet: undefined };
     }
     const upgraded = upgradePublisherImageUrl(clean, cfg.targetWidth) || clean;
     const renderOriginal = resolveRenderableImageUrl(clean);
     const renderUpgraded = resolveRenderableImageUrl(upgraded);
-    const isProxied = renderUpgraded?.startsWith("/api/image-proxy");
-    const computedSrcSet = isProxied ? undefined : buildResponsiveSrcSet(clean);
+    const isAlreadyProxied = renderUpgraded?.startsWith("/api/image-proxy");
+    const fallbackProxy = !isAlreadyProxied
+      ? `/api/image-proxy?url=${encodeURIComponent(clean)}`
+      : null;
+    const computedSrcSet = isAlreadyProxied ? undefined : buildResponsiveSrcSet(clean);
     return {
       originalUrl: renderOriginal,
       upgradedUrl: renderUpgraded,
+      proxiedUrl: fallbackProxy,
       srcSet: computedSrcSet
     };
   }, [src, cfg.targetWidth]);
 
-  // 0 = upgraded high-res URL, 1 = original raw URL fallback, 2 = editorial placeholder
-  const [stage, setStage] = useState(originalUrl ? 0 : 2);
+  // 0 = upgraded high-res URL, 1 = original raw URL, 2 = server proxy fallback, 3 = branded fallback
+  const [stage, setStage] = useState(originalUrl ? 0 : 3);
   const [isLoaded, setIsLoaded] = useState(false);
   const [naturalDims, setNaturalDims] = useState({ width: 0, height: 0 });
 
   // Reset cleanly whenever the source image changes
   useEffect(() => {
-    setStage(originalUrl ? 0 : 2);
+    setStage(originalUrl ? 0 : 3);
     setIsLoaded(false);
     setNaturalDims({ width: 0, height: 0 });
   }, [originalUrl]);
 
-  const activeSrc = stage === 0 ? upgradedUrl : stage === 1 ? originalUrl : null;
+  const activeSrc =
+    stage === 0 ? upgradedUrl : stage === 1 ? originalUrl : stage === 2 ? proxiedUrl : null;
   const activeSrcSet = stage === 0 ? srcSet : undefined;
 
-  const handleError = useCallback(() => {
+  const advanceFallbackStage = useCallback(() => {
     if (stage === 0 && originalUrl && (upgradedUrl !== originalUrl || Boolean(srcSet))) {
       setStage(1);
       setIsLoaded(false);
-    } else {
+    } else if (stage < 2 && proxiedUrl) {
       setStage(2);
+      setIsLoaded(false);
+    } else {
+      setStage(3);
       setIsLoaded(true);
-      if (typeof onUnavailable === "function") onUnavailable();
+      if (typeof onUnavailableRef.current === "function") {
+        onUnavailableRef.current();
+      }
     }
-  }, [stage, originalUrl, upgradedUrl, srcSet, onUnavailable]);
+  }, [stage, originalUrl, upgradedUrl, proxiedUrl, srcSet]);
 
   const inspectLoadedImage = useCallback(
     (imgEl) => {
@@ -136,21 +151,14 @@ export default function EditorialImage({
 
       // Reject tiny tracking pixels, favicons, or micro-badges
       if (nw < 120 || nh < 75) {
-        if (stage === 0 && originalUrl && (upgradedUrl !== originalUrl || Boolean(srcSet))) {
-          setStage(1);
-          setIsLoaded(false);
-        } else {
-          setStage(2);
-          setIsLoaded(true);
-          if (typeof onUnavailable === "function") onUnavailable();
-        }
+        advanceFallbackStage();
         return;
       }
 
-      setNaturalDims({ width: nw, height: nh });
+      setNaturalDims((prev) => (prev.width === nw && prev.height === nh ? prev : { width: nw, height: nh }));
       setIsLoaded(true);
     },
-    [stage, originalUrl, upgradedUrl, srcSet, onUnavailable]
+    [advanceFallbackStage]
   );
 
   // Handle images that already loaded OR already errored before React hydration completed
@@ -160,9 +168,9 @@ export default function EditorialImage({
     if (el.naturalWidth > 0) {
       inspectLoadedImage(el);
     } else {
-      handleError();
+      advanceFallbackStage();
     }
-  }, [activeSrc, activeSrcSet, inspectLoadedImage, handleError]);
+  }, [activeSrc, activeSrcSet, inspectLoadedImage, advanceFallbackStage]);
 
   // Prevent stretching genuinely small source images across large containers
   const isSmallForSlot =
@@ -175,7 +183,7 @@ export default function EditorialImage({
   const surfaceBg = isBrief ? "bg-[#080E15]" : "bg-[#F3F3F2] dark:bg-[#101923]";
   const wrapperClass = `relative block w-full overflow-hidden ${surfaceBg} isolate ${resolvedAspect} ${className}`.trim();
 
-  if (stage === 2 || !activeSrc) {
+  if (stage === 3 || !activeSrc) {
     return (
       <div className={wrapperClass}>
         <div
@@ -254,10 +262,10 @@ export default function EditorialImage({
             decoding="async"
             referrerPolicy="no-referrer"
             onLoad={(e) => inspectLoadedImage(e.currentTarget)}
-            onError={handleError}
+            onError={advanceFallbackStage}
             style={{ maxWidth: `${naturalDims.width}px`, maxHeight: "100%" }}
-            className={`w-auto h-auto max-h-full object-contain border border-[#E5E7EB] dark:border-[#12313A] transition-[opacity,transform] duration-500 ease-out ${
-              isLoaded ? "opacity-100 scale-100" : "opacity-0 scale-[1.02]"
+            className={`w-auto h-auto max-h-full object-contain border border-[#E5E7EB] dark:border-[#12313A] transition-opacity duration-200 ease-out ${
+              isLoaded ? "opacity-100" : "opacity-0"
             }`}
           />
         </div>
@@ -273,9 +281,9 @@ export default function EditorialImage({
           decoding="async"
           referrerPolicy="no-referrer"
           onLoad={(e) => inspectLoadedImage(e.currentTarget)}
-          onError={handleError}
+          onError={advanceFallbackStage}
           className={`editorial-photo w-full h-full object-cover object-center ${
-            isLoaded ? "opacity-100 scale-100" : "opacity-0 scale-[1.03]"
+            isLoaded ? "opacity-100" : "opacity-0"
           } ${imgClassName}`.trim()}
         />
       )}

@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
+  Home,
   BookOpen,
   CheckCircle2,
   XCircle,
@@ -187,6 +188,15 @@ export default function ExamEssentialsClient({
               </nav>
 
               <div className="flex items-center gap-1.5 shrink-0">
+                <Link
+                  href="/"
+                  aria-label="Go to GEOPOLITIC.IN Home"
+                  className="h-9 px-2.5 rounded-md inline-flex items-center justify-center gap-1.5 bg-[#F8F8F7] dark:bg-[#101923] border border-[#E5E7EB] dark:border-[#1E2E3B] text-[#111111] dark:text-[#F3F2ED] hover:border-[#111111] dark:hover:border-[#E99A38] font-mono text-[11px] font-semibold transition-colors whitespace-nowrap"
+                >
+                  <Home size={14} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Home</span>
+                </Link>
+
                 <button
                   type="button"
                   onClick={toggleTheme}

@@ -162,6 +162,7 @@ export default async function CountryIntelligencePage({ params, searchParams }) 
     null;
 
   const initialTab = resolvedSearch?.tab === "profile" ? "profile" : "intelligence";
+  const aiAvailable = Boolean((process.env.GEMINI_API_KEY || "").trim());
 
   return (
     <CountryIntelligenceClient
@@ -173,6 +174,7 @@ export default async function CountryIntelligencePage({ params, searchParams }) 
       initialRelatedCountries={summary.relatedCountries}
       initialInstantOverview={initialInstantOverview}
       initialCachedBriefing={initialCachedBriefing}
+      aiAvailable={aiAvailable}
       countryDirectory={countryDirectory}
       allCountryCounts={allCountryCounts}
       initialLatestPublishedAt={latestPublishedAt}

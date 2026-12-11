@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
+  Home,
   RefreshCw,
   Sun,
   Moon,
@@ -109,6 +110,7 @@ export default function CountryIntelligenceClient({
   initialRelatedCountries = [],
   initialInstantOverview = null,
   initialCachedBriefing = null,
+  aiAvailable = false,
   countryDirectory = [],
   allCountryCounts = {},
   initialLatestPublishedAt = null,
@@ -136,9 +138,15 @@ export default function CountryIntelligenceClient({
   const [lastUpdated, setLastUpdated] = useState(initialLastUpdated);
   const [refreshError, setRefreshError] = useState("");
 
+  const hasBaselineReady = Boolean(initialInstantOverview?.briefing) && !aiAvailable;
   const [depthMode, setDepthMode] = useState("essential");
+  const depthModeRef = useRef("essential");
   const [streamStage, setStreamStage] = useState(
-    initialCachedBriefing ? "ready" : initialArticles.length > 0 ? "streaming" : "idle"
+    initialCachedBriefing || hasBaselineReady
+      ? "ready"
+      : initialArticles.length > 0
+        ? "streaming"
+        : "idle"
   );
   const [streamMessage, setStreamMessage] = useState("");
   const [streamedText, setStreamedText] = useState("");
@@ -148,7 +156,11 @@ export default function CountryIntelligenceClient({
       return { ...initialCachedBriefing, fromCache: true };
     }
     return {
-      status: initialArticles.length > 0 ? "loading" : "no_articles",
+      status: hasBaselineReady
+        ? "ready"
+        : initialArticles.length > 0
+          ? "loading"
+          : "no_articles",
       briefing: initialInstantOverview?.briefing || null,
       error: null,
       generatedAt: null,
@@ -159,6 +171,7 @@ export default function CountryIntelligenceClient({
   const [isRefreshing, setIsRefreshing] = useState(false);
   const isFetchingRef = useRef(false);
   const abortControllerRef = useRef(null);
+  const requestSeqRef = useRef(0);
   const lastSyncRef = useRef(Date.now());
 
   // Country Action Popup state for related countries & article tags
@@ -207,7 +220,7 @@ export default function CountryIntelligenceClient({
   // Fast progressive SSE intelligence stream from /api/country-intelligence/stream
   const fetchCountryIntelligence = useCallback(
     async ({ forceRefresh = false, silent = false, depth = "essential" } = {}) => {
-      if (isFetchingRef.current && !forceRefresh && depth === depthMode) return;
+      if (isFetchingRef.current && !forceRefresh && depth === depthModeRef.current) return;
       if (abortControllerRef.current) {
         try {
           abortControllerRef.current.abort();
@@ -216,7 +229,9 @@ export default function CountryIntelligenceClient({
         }
       }
 
+      const seq = ++requestSeqRef.current;
       isFetchingRef.current = true;
+      depthModeRef.current = depth;
       setIsRefreshing(true);
       setDepthMode(depth);
 
@@ -228,6 +243,7 @@ export default function CountryIntelligenceClient({
             : "Loading instant baseline & live AI synthesis..."
         );
         setStreamedText("");
+        setRefreshError("");
         setAiState((prev) => ({
           ...prev,
           status: prev.briefing ? "streaming" : "loading",
@@ -237,7 +253,11 @@ export default function CountryIntelligenceClient({
 
       const controller = new AbortController();
       abortControllerRef.current = controller;
-      const timeoutId = setTimeout(() => controller.abort(), 22000);
+      let didTimeout = false;
+      const timeoutId = setTimeout(() => {
+        didTimeout = true;
+        controller.abort();
+      }, 16000);
 
       try {
         const query = new URLSearchParams({
@@ -251,6 +271,8 @@ export default function CountryIntelligenceClient({
           signal: controller.signal
         });
 
+        if (seq !== requestSeqRef.current) return;
+
         if (!res.ok || !res.body) {
           throw new Error(`HTTP ${res.status}`);
         }
@@ -258,9 +280,10 @@ export default function CountryIntelligenceClient({
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
         let buffer = "";
+        let receivedTerminalEvent = false;
 
         const handleSseBlock = (block) => {
-          if (!block.trim()) return;
+          if (seq !== requestSeqRef.current || !block.trim()) return;
           let eventName = "message";
           const dataLines = [];
           for (const line of block.split("\n")) {
@@ -316,6 +339,7 @@ export default function CountryIntelligenceClient({
               setStreamedText(payload.accumulated);
             }
           } else if (eventName === "complete") {
+            receivedTerminalEvent = true;
             setStreamStage("ready");
             setStreamMessage("");
             if (payload.ai) {
@@ -323,21 +347,29 @@ export default function CountryIntelligenceClient({
                 ...payload.ai,
                 isBaseline: Boolean(payload.ai.fallbackMode)
               });
+            } else {
+              setAiState((prev) => ({ ...prev, status: prev.briefing ? "ready" : "unavailable" }));
             }
             setStreamedText("");
             lastSyncRef.current = Date.now();
           } else if (eventName === "error") {
+            receivedTerminalEvent = true;
             setStreamStage("fallback");
             setStreamMessage("");
             setRefreshError(
               payload.message || "Live stream interrupted — instant intelligence overview remains active."
             );
+            setAiState((prev) => ({
+              ...prev,
+              status: prev.briefing ? "ready" : "unavailable",
+              isBaseline: true
+            }));
           }
         };
 
         while (true) {
           const { done, value } = await reader.read();
-          if (done) break;
+          if (done || seq !== requestSeqRef.current) break;
           buffer += decoder.decode(value, { stream: true });
           const blocks = buffer.split("\n\n");
           buffer = blocks.pop() || "";
@@ -345,15 +377,29 @@ export default function CountryIntelligenceClient({
             handleSseBlock(block);
           }
         }
-        if (buffer.trim()) {
+        if (buffer.trim() && seq === requestSeqRef.current) {
           handleSseBlock(buffer);
         }
+
+        // Guard against streams that close without a terminal complete/error event
+        if (!receivedTerminalEvent && seq === requestSeqRef.current) {
+          setStreamStage("ready");
+          setStreamMessage("");
+          setAiState((prev) => ({
+            ...prev,
+            status: prev.briefing ? "ready" : "unavailable"
+          }));
+        }
       } catch (err) {
-        if (err?.name !== "AbortError") {
+        if (seq !== requestSeqRef.current) return;
+        const isUserCancel = err?.name === "AbortError" && !didTimeout;
+        if (!isUserCancel) {
           setStreamStage("fallback");
           setStreamMessage("");
           setRefreshError(
-            "Temporary latency on live AI synthesis. Instant country overview and verified dispatches remain ready."
+            didTimeout
+              ? "Live AI synthesis timed out. Instant country overview and verified dispatches remain ready."
+              : "Temporary latency on live AI synthesis. Instant country overview and verified dispatches remain ready."
           );
           setAiState((prev) => ({
             ...prev,
@@ -366,22 +412,25 @@ export default function CountryIntelligenceClient({
         }
       } finally {
         clearTimeout(timeoutId);
-        isFetchingRef.current = false;
-        setIsRefreshing(false);
+        if (seq === requestSeqRef.current) {
+          isFetchingRef.current = false;
+          setIsRefreshing(false);
+        }
       }
     },
-    [profile.slug, depthMode]
+    [profile.slug]
   );
 
-  // Initial load + 5-min background refresh
+  // Initial load (only when AI synthesis is enabled and not already cached) + gentle 5-min active-tab refresh
   useEffect(() => {
     const AUTO_REFRESH_MS = 5 * 60 * 1000;
-    if (!initialCachedBriefing) {
+    if (!initialCachedBriefing && aiAvailable) {
       fetchCountryIntelligence({ forceRefresh: false, silent: false, depth: "essential" });
     }
 
     const timer = setInterval(() => {
-      fetchCountryIntelligence({ forceRefresh: false, silent: true, depth: "essential" });
+      if (typeof document !== "undefined" && document.hidden) return;
+      fetchCountryIntelligence({ forceRefresh: false, silent: true, depth: depthModeRef.current });
     }, AUTO_REFRESH_MS);
 
     const onVisibility = () => {
@@ -389,7 +438,7 @@ export default function CountryIntelligenceClient({
         document.visibilityState === "visible" &&
         Date.now() - lastSyncRef.current >= AUTO_REFRESH_MS
       ) {
-        fetchCountryIntelligence({ forceRefresh: false, silent: true, depth: "essential" });
+        fetchCountryIntelligence({ forceRefresh: false, silent: true, depth: depthModeRef.current });
       }
     };
 
@@ -398,6 +447,7 @@ export default function CountryIntelligenceClient({
     return () => {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibility);
+      requestSeqRef.current += 1;
       if (abortControllerRef.current) {
         try {
           abortControllerRef.current.abort();
@@ -406,7 +456,7 @@ export default function CountryIntelligenceClient({
         }
       }
     };
-  }, [fetchCountryIntelligence, initialCachedBriefing]);
+  }, [fetchCountryIntelligence, initialCachedBriefing, aiAvailable]);
 
   // Filtered country articles by category & search query
   const filteredArticles = useMemo(() => {
@@ -469,14 +519,15 @@ export default function CountryIntelligenceClient({
           {/* STICKY TOP NAVIGATION BAR */}
           <header className="px-4 sm:px-6 py-3 border-b border-[#E5E7EB] dark:border-[#1E2E3B] sticky top-0 z-40 bg-white/95 dark:bg-[#080E15]/95 backdrop-blur-md">
             <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
-              {/* Zone 1: Back + Brand */}
-              <div className="flex items-center gap-2.5 min-w-0">
+              {/* Zone 1: Home + Brand */}
+              <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
                 <Link
                   href="/"
-                  aria-label="Back to GEOPOLITIC.IN portal"
-                  className="w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-md flex items-center justify-center bg-[#F8F8F7] dark:bg-[#101923] border border-[#E5E7EB] dark:border-[#1E2E3B] text-[#111111] dark:text-[#F3F2ED] hover:border-[#111111] dark:hover:border-[#E99A38] transition-colors"
+                  aria-label="Go to GEOPOLITIC.IN Home"
+                  className="h-8 sm:h-9 px-2.5 shrink-0 rounded-md inline-flex items-center justify-center gap-1.5 bg-[#F8F8F7] dark:bg-[#101923] border border-[#E5E7EB] dark:border-[#1E2E3B] text-[#111111] dark:text-[#F3F2ED] hover:border-[#111111] dark:hover:border-[#E99A38] font-mono text-[11px] font-semibold transition-colors whitespace-nowrap"
                 >
-                  <ArrowLeft size={15} strokeWidth={1.75} aria-hidden="true" />
+                  <Home size={14} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Home</span>
                 </Link>
 
                 <Link
@@ -721,9 +772,17 @@ export default function CountryIntelligenceClient({
             </div>
 
             {refreshError && (
-              <p className="mt-2 font-mono text-[11px] text-[#C81E1E] dark:text-[#E99A38]">
-                {refreshError}
-              </p>
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-[#C81E1E] dark:text-[#E99A38]">
+                <span>{refreshError}</span>
+                <button
+                  type="button"
+                  onClick={() => fetchCountryIntelligence({ forceRefresh: true, depth: depthModeRef.current })}
+                  disabled={isRefreshing}
+                  className="px-2.5 py-1 rounded border border-[#C81E1E]/40 dark:border-[#E99A38]/50 hover:bg-[#C81E1E] hover:text-white dark:hover:bg-[#E99A38] dark:hover:text-[#080E15] font-semibold transition-colors disabled:opacity-50"
+                >
+                  Retry
+                </button>
+              </div>
             )}
           </section>
 

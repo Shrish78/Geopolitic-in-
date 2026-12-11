@@ -6,6 +6,7 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
+  Home,
   Search,
   Sun,
   Moon,
@@ -93,6 +94,7 @@ export default function ArticlePageClient({
   const [searchQuery, setSearchQuery] = useState("");
   const progressBarRef = useRef(null);
   const reportAbortRef = useRef(null);
+  const requestSeqRef = useRef(0);
   const [isBookmarked, setIsBookmarked] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [footerModal, setFooterModal] = useState(null);
@@ -102,6 +104,14 @@ export default function ArticlePageClient({
   const [aiStatus, setAiStatus] = useState(aiAvailable ? "loading" : "ready");
   const [aiError, setAiError] = useState(null);
   const [aiGeneratedAt, setAiGeneratedAt] = useState(null);
+
+  // Keep dossier cleanly synchronized when navigating directly between article routes
+  useEffect(() => {
+    setDossier(initialDossier);
+    setAiStatus(aiAvailable ? "loading" : "ready");
+    setAiError(null);
+    setAiGeneratedAt(null);
+  }, [article.slug, initialDossier, aiAvailable]);
 
   // Sync Midnight Navy / Daytime Ivory theme preference
   useEffect(() => {
@@ -175,11 +185,16 @@ export default function ArticlePageClient({
           // ignore
         }
       }
+      const seq = ++requestSeqRef.current;
       setAiStatus("loading");
       setAiError(null);
       const controller = new AbortController();
       reportAbortRef.current = controller;
-      const timeoutId = setTimeout(() => controller.abort(), 28000);
+      let didTimeout = false;
+      const timeoutId = setTimeout(() => {
+        didTimeout = true;
+        controller.abort();
+      }, 15000);
 
       try {
         const params = new URLSearchParams({
@@ -192,7 +207,7 @@ export default function ArticlePageClient({
         });
         const data = await res.json();
 
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || seq !== requestSeqRef.current) return;
 
         if (!res.ok) {
           setAiStatus("unavailable");
@@ -203,13 +218,19 @@ export default function ArticlePageClient({
         if (data.report) {
           setDossier(data.report);
         }
-        setAiStatus(data.status || "unavailable");
+        setAiStatus(data.status || "ready");
         setAiError(data.error || null);
         setAiGeneratedAt(data.generatedAt || null);
       } catch (err) {
-        if (err?.name !== "AbortError") {
+        if (seq !== requestSeqRef.current) return;
+        const isUserCancel = err?.name === "AbortError" && !didTimeout;
+        if (!isUserCancel) {
           setAiStatus("unavailable");
-          setAiError("Extended AI analysis is temporarily unavailable.");
+          setAiError(
+            didTimeout
+              ? "Extended AI analysis timed out. Core verified dossier remains visible below."
+              : "Extended AI analysis is temporarily unavailable. Core verified dossier remains visible below."
+          );
         }
       } finally {
         clearTimeout(timeoutId);
@@ -225,6 +246,7 @@ export default function ArticlePageClient({
     }
     loadEditorialReport({ forceRefresh: false });
     return () => {
+      requestSeqRef.current += 1;
       if (reportAbortRef.current) {
         try {
           reportAbortRef.current.abort();
@@ -487,19 +509,32 @@ export default function ArticlePageClient({
           )}
         </header>
 
-        {/* SUB-BAR: BACK NAVIGATION & BREADCRUMB */}
+        {/* SUB-BAR: BACK, HOME & BREADCRUMB */}
         <div className="bg-[#F8F8F7]/80 dark:bg-[#101923] border-b border-[#E5E7EB] dark:border-[#1E2E3B]">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3 font-mono text-[11px]">
-            <button
-              type="button"
-              onClick={handleBack}
-              className="inline-flex items-center gap-1.5 text-[#111111] dark:text-[#AAB6C0] hover:text-[#C81E1E] dark:hover:text-[#F2A64A] font-semibold transition-colors whitespace-nowrap"
-            >
-              <ArrowLeft size={14} strokeWidth={1.75} aria-hidden="true" />
-              <span>Back to News</span>
-            </button>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={handleBack}
+                className="inline-flex items-center gap-1.5 text-[#111111] dark:text-[#AAB6C0] hover:text-[#C81E1E] dark:hover:text-[#F2A64A] font-semibold transition-colors whitespace-nowrap"
+              >
+                <ArrowLeft size={14} strokeWidth={1.75} aria-hidden="true" />
+                <span>Back to News</span>
+              </button>
 
-            <div className="flex items-center gap-2 text-[#525252] dark:text-[#247C83] truncate">
+              <span aria-hidden="true" className="text-[#D1D5DB] dark:text-[#1E2E3B]">|</span>
+
+              <Link
+                href="/"
+                aria-label="Go to GEOPOLITIC.IN Home"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-[#E5E7EB] dark:border-[#1E2E3B] bg-white dark:bg-[#080E15] text-[#111111] dark:text-[#F3F2ED] hover:border-[#111111] dark:hover:border-[#E99A38] hover:text-[#C81E1E] dark:hover:text-[#F2A64A] font-semibold transition-colors whitespace-nowrap"
+              >
+                <Home size={13} strokeWidth={1.75} aria-hidden="true" />
+                <span>Home</span>
+              </Link>
+            </div>
+
+            <div className="hidden sm:flex items-center gap-2 text-[#525252] dark:text-[#247C83] truncate">
               <Link href="/" className="hover:text-[#111111] dark:hover:text-[#F3F2ED] transition-colors">
                 GEOPOLITIC.IN
               </Link>

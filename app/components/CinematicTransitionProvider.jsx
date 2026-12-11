@@ -36,13 +36,22 @@ export default function CinematicTransitionProvider({ children }) {
   const [countryHud, setCountryHud] = useState(null);
 
   const prevPathnameRef = useRef(pathname);
-  const contentWrapperRef = useRef(null);
   const progressTimerRef = useRef(null);
   const finishTimerRef = useRef(null);
-  const enterAnimTimerRef = useRef(null);
   const hudTimerRef = useRef(null);
+  const isPopNavigationRef = useRef(false);
+
+  // Track browser Back/Forward so feed scroll position restores cleanly
+  useEffect(() => {
+    const onPopState = () => {
+      isPopNavigationRef.current = true;
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
 
   // Start subtle top progress sweep on internal link clicks (never delays or intercepts navigation)
+  // Also save current feed scrollY before opening an article so browser Back restores exact position
   useEffect(() => {
     const handleClick = (e) => {
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
@@ -68,19 +77,28 @@ export default function CinematicTransitionProvider({ children }) {
       const nextPath = href.split("?")[0].split("#")[0];
       if (nextPath === window.location.pathname && !href.includes("?")) return;
 
+      // Save feed scroll position when navigating from a feed route to an article/detail page
+      try {
+        const currentKey = `${window.location.pathname}${window.location.search}`;
+        sessionStorage.setItem(`geo_scroll:${currentKey}`, String(window.scrollY || 0));
+      } catch {
+        // ignore storage restrictions
+      }
+      isPopNavigationRef.current = false;
+
       clearTimeout(progressTimerRef.current);
       clearTimeout(finishTimerRef.current);
       setNavActive(true);
-      setNavProgress(28);
-      progressTimerRef.current = setTimeout(() => setNavProgress(74), 140);
+      setNavProgress(35);
+      progressTimerRef.current = setTimeout(() => setNavProgress(78), 100);
       // Failsafe cleanup in case navigation is cancelled
       finishTimerRef.current = setTimeout(() => {
         setNavProgress(100);
         setTimeout(() => {
           setNavActive(false);
           setNavProgress(0);
-        }, 220);
-      }, 3200);
+        }, 160);
+      }, 2600);
     };
 
     document.addEventListener("click", handleClick, { capture: true, passive: true });
@@ -91,21 +109,25 @@ export default function CinematicTransitionProvider({ children }) {
     };
   }, []);
 
-  // Complete progress sweep & apply subtle CSS entrance class WITHOUT remounting children
+  // Complete top hairline immediately on route change — zero whole-page animation delay
   useEffect(() => {
     if (prevPathnameRef.current !== pathname) {
       prevPathnameRef.current = pathname;
 
-      const wrapper = contentWrapperRef.current;
-      if (wrapper && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
-        clearTimeout(enterAnimTimerRef.current);
-        wrapper.classList.remove("geo-page-enter");
-        // Force single reflow so CSS animation replays smoothly without touching React tree
-        void wrapper.offsetWidth;
-        wrapper.classList.add("geo-page-enter");
-        enterAnimTimerRef.current = setTimeout(() => {
-          wrapper.classList.remove("geo-page-enter");
-        }, 420);
+      // Restore saved scroll position immediately when returning via browser Back/Forward
+      if (isPopNavigationRef.current) {
+        isPopNavigationRef.current = false;
+        try {
+          const key = `${window.location.pathname}${window.location.search}`;
+          const savedY = Number(sessionStorage.getItem(`geo_scroll:${key}`));
+          if (Number.isFinite(savedY) && savedY > 0) {
+            requestAnimationFrame(() => {
+              window.scrollTo({ top: savedY, left: 0, behavior: "instant" });
+            });
+          }
+        } catch {
+          // ignore
+        }
       }
 
       clearTimeout(progressTimerRef.current);
@@ -115,15 +137,9 @@ export default function CinematicTransitionProvider({ children }) {
       finishTimerRef.current = setTimeout(() => {
         setNavActive(false);
         setNavProgress(0);
-      }, 240);
+      }, 140);
     }
   }, [pathname]);
-
-  useEffect(() => {
-    return () => {
-      clearTimeout(enterAnimTimerRef.current);
-    };
-  }, []);
 
   // Listen for cinematic country selection lock-on transitions
   useEffect(() => {
@@ -232,10 +248,7 @@ export default function CinematicTransitionProvider({ children }) {
         </div>
       )}
 
-      {/* Stable wrapper: NEVER keyed on pathname so Next.js App Router subtree never unmounts */}
-      <div ref={contentWrapperRef}>
-        {children}
-      </div>
+      {children}
     </>
   );
 }

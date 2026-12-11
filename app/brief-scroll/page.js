@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ExternalLink, ShieldAlert, Globe2, Eye, Layers, FileText } from "lucide-react";
+import { ExternalLink, ShieldAlert, Globe2, Eye, Layers, FileText, Home } from "lucide-react";
 import {
   fetchLatestArticles,
   getSupabaseClient,
@@ -104,10 +104,12 @@ export default async function BriefScroll({ searchParams }) {
       <header className="sticky top-0 z-50 w-full bg-[#080E15]/95 backdrop-blur-md border-b border-[#1E2E3B]">
         <div className="max-w-3xl mx-auto px-4 py-2.5 flex items-center justify-between gap-2">
           <Link
-            href={activeCountry ? `/?country=${encodeURIComponent(activeCountry)}` : "/"}
-            className="bg-[#101923] text-[#F3F2ED] font-mono text-[11px] font-bold px-3 py-1.5 rounded-md border border-[#1E2E3B] hover:border-[#E99A38] transition-colors shrink-0"
+            href="/"
+            aria-label="Go to GEOPOLITIC.IN Home"
+            className="inline-flex items-center gap-1.5 bg-[#101923] text-[#F3F2ED] font-mono text-[11px] font-bold px-3 py-1.5 rounded-md border border-[#1E2E3B] hover:border-[#E99A38] hover:text-[#E99A38] transition-colors shrink-0"
           >
-            ← PORTAL
+            <Home size={13} strokeWidth={1.75} aria-hidden="true" />
+            <span>Home</span>
           </Link>
 
           <div className="flex items-center gap-1.5 min-w-0">

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { Home } from "lucide-react";
 import SubscriptionModal from "../components/SubscriptionModal";
 import GeopoliticBrand from "../components/GeopoliticBrand";
 
@@ -43,10 +43,11 @@ export default function PricingPage() {
             <div className="flex items-center gap-2.5 min-w-0">
               <Link
                 href="/"
-                className="w-9 h-9 shrink-0 rounded-md bg-[#F8F8F7] border border-[#E5E7EB] hover:border-[#111111] flex items-center justify-center text-[#111111] transition-colors"
-                aria-label="Back to GEOPOLITIC.IN"
+                className="h-9 px-2.5 shrink-0 rounded-md bg-[#F8F8F7] border border-[#E5E7EB] hover:border-[#111111] inline-flex items-center justify-center gap-1.5 text-[#111111] font-mono text-[11px] font-semibold transition-colors whitespace-nowrap"
+                aria-label="Go to GEOPOLITIC.IN Home"
               >
-                <ArrowLeft size={16} />
+                <Home size={14} strokeWidth={1.75} aria-hidden="true" />
+                <span>Home</span>
               </Link>
               <Link href="/" className="min-w-0 focus-visible:outline-none">
                 <GeopoliticBrand size="sm" showTagline taglineClassName="hidden sm:block" />
