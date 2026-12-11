@@ -1,9 +1,15 @@
 {
   "functions": {
+    "app/api/articles/route.js": {
+      "maxDuration": 60
+    },
     "app/api/fetch-news/route.js": {
       "maxDuration": 60
     },
     "app/api/country-intelligence/route.js": {
+      "maxDuration": 60
+    },
+    "app/api/country-intelligence/stream/route.js": {
       "maxDuration": 60
     },
     "app/api/article-report/route.js": {

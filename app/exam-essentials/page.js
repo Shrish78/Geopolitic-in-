@@ -19,6 +19,7 @@ import {
 import ExamEssentialsClient from "../components/ExamEssentialsClient";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 30;
 
 export const metadata = {
   title: "Govt Exam Essentials & Daily Geopolitics Quiz — GEOPOLITIC.IN",
@@ -231,16 +232,31 @@ function buildDailyQuiz(articles, dateKey) {
 export default async function ExamEssentialsPage() {
   startNewsScheduler();
 
-  let articles = await fetchLatestArticles({ limit: 120 });
+  let articles = [];
   const status = getIngestionStatus();
 
-  if (articles.length === 0) {
-    if (status.isRunning) {
-      await waitForInitialIngestion();
-    } else if (!status.lastRunAt) {
-      await runNewsIngestion({ trigger: "exam-essentials-cold-boot" });
-    }
+  try {
     articles = await fetchLatestArticles({ limit: 120 });
+
+    if (articles.length === 0) {
+      let timer;
+      const budgetWait = (p) =>
+        Promise.race([
+          Promise.resolve(p).catch(() => null),
+          new Promise((resolve) => {
+            timer = setTimeout(() => resolve(null), 3000);
+          })
+        ]).finally(() => clearTimeout(timer));
+
+      if (status.isRunning) {
+        await budgetWait(waitForInitialIngestion());
+      } else if (!status.lastRunAt) {
+        await budgetWait(runNewsIngestion({ trigger: "exam-essentials-cold-boot" }));
+      }
+      articles = await fetchLatestArticles({ limit: 120 });
+    }
+  } catch (err) {
+    console.error("[SSR /exam-essentials] Recoverable error:", err?.message || err);
   }
 
   const dateKey = getTodayDateKeyIST();

@@ -58,11 +58,11 @@ const CATEGORY_ICONS = {
 
 const PAGE_SIZE = 12;
 
-function getRecencyTier(isoString) {
-  if (!isoString) return null;
+function getRecencyTier(isoString, nowMs = null) {
+  if (!isoString || typeof nowMs !== "number") return null;
   const ts = new Date(isoString).getTime();
   if (!Number.isFinite(ts)) return null;
-  const ageMs = Date.now() - ts;
+  const ageMs = nowMs - ts;
   if (ageMs >= 0 && ageMs < 2 * 60 * 60 * 1000) {
     return { label: "Breaking", tone: "text-[#C81E1E] dark:text-[#E99A38] font-semibold" };
   }
@@ -72,20 +72,22 @@ function getRecencyTier(isoString) {
   return { label: "Report", tone: "text-[#525252] dark:text-[#AAB6C0]" };
 }
 
-function formatPublishedTimestamp(isoString) {
+function formatPublishedTimestamp(isoString, nowMs = null) {
   if (!isoString) return "";
   const date = new Date(isoString);
   const ts = date.getTime();
   if (!Number.isFinite(ts)) return "";
 
-  const diffMs = Date.now() - ts;
   let relative = "";
-  if (diffMs >= 0 && diffMs < 60 * 1000) {
-    relative = "Just now";
-  } else if (diffMs >= 60 * 1000 && diffMs < 60 * 60 * 1000) {
-    relative = `${Math.floor(diffMs / 60000)}m ago`;
-  } else if (diffMs >= 60 * 60 * 1000 && diffMs < 24 * 60 * 60 * 1000) {
-    relative = `${Math.floor(diffMs / 3600000)}h ago`;
+  if (typeof nowMs === "number") {
+    const diffMs = nowMs - ts;
+    if (diffMs >= 0 && diffMs < 60 * 1000) {
+      relative = "Just now";
+    } else if (diffMs >= 60 * 1000 && diffMs < 60 * 60 * 1000) {
+      relative = `${Math.floor(diffMs / 60000)}m ago`;
+    } else if (diffMs >= 60 * 60 * 1000 && diffMs < 24 * 60 * 60 * 1000) {
+      relative = `${Math.floor(diffMs / 3600000)}h ago`;
+    }
   }
 
   const formatted =
@@ -118,6 +120,11 @@ export default function CountryIntelligenceClient({
   initialTab = "intelligence"
 }) {
   const router = useRouter();
+  const [clientNowMs, setClientNowMs] = useState(null);
+
+  useEffect(() => {
+    setClientNowMs(Date.now());
+  }, []);
 
   const [darkMode, setDarkMode] = useState(false);
   const [activeTab, setActiveTab] = useState(initialTab);
@@ -507,9 +514,10 @@ export default function CountryIntelligenceClient({
     return Math.max(1, ...vals);
   }, [categoryCounts]);
 
-  const lastUpdatedLabel = formatPublishedTimestamp(lastUpdated);
+  const lastUpdatedLabel = formatPublishedTimestamp(lastUpdated, clientNowMs);
   const latestPublishedLabel = formatPublishedTimestamp(
-    latestPublishedAt || articles[0]?.published_at || articles[0]?.created_at
+    latestPublishedAt || articles[0]?.published_at || articles[0]?.created_at,
+    clientNowMs
   );
 
   return (
@@ -1215,9 +1223,13 @@ export default function CountryIntelligenceClient({
                       {visibleArticles.map((item) => {
                         const articleHref = `/news/${generateArticleSlug(item)}`;
                         const pubTime = formatPublishedTimestamp(
-                          item.published_at || item.created_at
+                          item.published_at || item.created_at,
+                          clientNowMs
                         );
-                        const recency = getRecencyTier(item.published_at || item.created_at);
+                        const recency = getRecencyTier(
+                          item.published_at || item.created_at,
+                          clientNowMs
+                        );
                         const itemCountries = getArticleCountries(item);
                         const intelCats = Array.isArray(item.intelCategories)
                           ? item.intelCategories
@@ -1284,6 +1296,7 @@ export default function CountryIntelligenceClient({
                               {item.image_url && !isLowValueImageUrl(item.image_url) && (
                                 <Link
                                   href={articleHref}
+                                  prefetch={false}
                                   className="w-full sm:w-40 sm:h-28 shrink-0 block rounded overflow-hidden border border-[#E5E7EB] dark:border-[#1E2E3B] bg-[#F8F8F7] dark:bg-[#080E15]"
                                 >
                                   <EditorialImage
@@ -1301,6 +1314,7 @@ export default function CountryIntelligenceClient({
                                 <h3 className="font-serif text-lg sm:text-xl font-bold leading-snug text-[#111111] dark:text-[#F3F2ED] mb-2">
                                   <Link
                                     href={articleHref}
+                                    prefetch={false}
                                     className="hover:text-[#C81E1E] dark:hover:text-[#F2A64A] transition-colors"
                                   >
                                     {item.title}
@@ -1339,6 +1353,7 @@ export default function CountryIntelligenceClient({
 
                               <Link
                                 href={articleHref}
+                                prefetch={false}
                                 className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-[#C81E1E] dark:text-[#E99A38] hover:underline whitespace-nowrap"
                               >
                                 <span>Read Full Report →</span>
@@ -1411,10 +1426,11 @@ export default function CountryIntelligenceClient({
                                 0{idx + 1}.
                               </span>
                               GEOPOLITIC.IN ·{" "}
-                              {formatPublishedTimestamp(dev.published_at || dev.created_at)}
+                              {formatPublishedTimestamp(dev.published_at || dev.created_at, clientNowMs)}
                             </div>
                             <Link
                               href={`/news/${generateArticleSlug(dev)}`}
+                              prefetch={false}
                               className="text-xs font-semibold text-[#111111] dark:text-[#F3F2ED] hover:text-[#C81E1E] dark:hover:text-[#F2A64A] transition-colors leading-snug block"
                             >
                               {dev.title}

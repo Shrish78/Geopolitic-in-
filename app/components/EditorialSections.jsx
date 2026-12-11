@@ -1,6 +1,6 @@
 "use client";
 
-import { memo } from "react";
+import { memo, useEffect, useState } from "react";
 import Link from "next/link";
 import { Bookmark, Clock, ArrowUpRight, TrendingUp, TrendingDown } from "lucide-react";
 import EditorialImage from "./EditorialImage";
@@ -13,23 +13,34 @@ import {
 } from "../lib/articles";
 import { getArticleCountries, normalizeCountryName } from "../lib/countries";
 
-function formatShortTime(ts) {
+function formatShortTime(ts, nowMs = null) {
   if (!ts) return "";
   const d = new Date(ts);
   if (Number.isNaN(d.getTime())) return "";
-  const diffMin = Math.max(0, Math.floor((Date.now() - d.getTime()) / 60000));
-  if (diffMin < 1) return "Just now";
-  if (diffMin < 60) return `${diffMin}m ago`;
-  const diffHr = Math.floor(diffMin / 60);
-  if (diffHr < 24) return `${diffHr}h ago`;
-  return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
+  if (typeof nowMs === "number") {
+    const diffMin = Math.max(0, Math.floor((nowMs - d.getTime()) / 60000));
+    if (diffMin < 1) return "Just now";
+    if (diffMin < 60) return `${diffMin}m ago`;
+    const diffHr = Math.floor(diffMin / 60);
+    if (diffHr < 24) return `${diffHr}h ago`;
+  }
+  return d.toLocaleDateString("en-GB", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "short"
+  });
 }
 
 function formatDateStamp(ts) {
   if (!ts) return "";
   const d = new Date(ts);
   if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+  return d.toLocaleDateString("en-GB", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "short",
+    year: "numeric"
+  });
 }
 
 export const VerifiedMarketsBar = memo(function VerifiedMarketsBar({ quotes }) {
@@ -88,6 +99,11 @@ export const LeadAndLatestSection = memo(function LeadAndLatestSection({
   onOpenCountryPopup,
   selectedCountry = "ALL"
 }) {
+  const [nowMs, setNowMs] = useState(null);
+  useEffect(() => {
+    setNowMs(Date.now());
+  }, []);
+
   if (!lead) return null;
 
   const leadSlug = generateArticleSlug(lead);
@@ -130,12 +146,12 @@ export const LeadAndLatestSection = memo(function LeadAndLatestSection({
 
             <div className="flex items-center gap-2 font-mono text-[10px] text-[#525252] dark:text-[#AAB6C0]">
               <Clock size={11} strokeWidth={1.8} aria-hidden="true" />
-              <span>{formatShortTime(lead.published_at || lead.created_at)}</span>
+              <span>{formatShortTime(lead.published_at || lead.created_at, nowMs)}</span>
               <span>· {leadReadMin} min read</span>
             </div>
           </div>
 
-          <Link href={leadHref} className="block group">
+          <Link href={leadHref} prefetch={false} className="block group">
             <div className="mb-4 border border-[#E5E7EB] dark:border-[#12313A] overflow-hidden bg-[#F8F8F7] dark:bg-[#101923]">
               <EditorialImage
                 src={failedImages[lead.id] ? null : lead.image_url}
@@ -231,6 +247,7 @@ export const LeadAndLatestSection = memo(function LeadAndLatestSection({
 
               <Link
                 href={leadHref}
+                prefetch={false}
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#111111] dark:bg-[#E99A38] hover:bg-[#C81E1E] dark:hover:bg-[#F2A64A] text-white dark:text-[#080E15] font-mono text-[10px] font-bold uppercase tracking-[0.12em] transition-colors"
               >
                 Read Full Briefing
@@ -265,6 +282,7 @@ export const LeadAndLatestSection = memo(function LeadAndLatestSection({
                 >
                   <Link
                     href={href}
+                    prefetch={false}
                     className="w-24 sm:w-28 shrink-0 border border-[#E5E7EB] dark:border-[#12313A] overflow-hidden bg-[#F8F8F7] dark:bg-[#101923]"
                   >
                     <EditorialImage
@@ -298,7 +316,7 @@ export const LeadAndLatestSection = memo(function LeadAndLatestSection({
                       </button>
                     </div>
 
-                    <Link href={href} className="block">
+                    <Link href={href} prefetch={false} className="block">
                       <h3 className="font-serif text-[15px] sm:text-[16px] font-bold leading-[1.28] text-[#111111] dark:text-[#F3F2ED] group-hover:text-[#C81E1E] dark:group-hover:text-[#F2A64A] transition-colors line-clamp-2">
                         {item.title}
                       </h3>
@@ -310,7 +328,7 @@ export const LeadAndLatestSection = memo(function LeadAndLatestSection({
                       </span>
                       <span>·</span>
                       <span className="shrink-0">
-                        {formatShortTime(item.published_at || item.created_at)}
+                        {formatShortTime(item.published_at || item.created_at, nowMs)}
                       </span>
                     </div>
                   </div>
@@ -336,6 +354,11 @@ export const BroadsheetPillarsAndMonitored = memo(function BroadsheetPillarsAndM
   onSelectCategory,
   onSelectRegion
 }) {
+  const [nowMs, setNowMs] = useState(null);
+  useEffect(() => {
+    setNowMs(Date.now());
+  }, []);
+
   const worldLead = worldNews[0] || null;
   const worldRest = worldNews.slice(1, 5);
   const marketLead = strategicMarkets[0] || null;
@@ -385,7 +408,7 @@ export const BroadsheetPillarsAndMonitored = memo(function BroadsheetPillarsAndM
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <MotionCard as="article" staggerIndex={0} className="lg:col-span-7 group">
-              <Link href={`/news/${generateArticleSlug(worldLead)}`} className="block">
+              <Link href={`/news/${generateArticleSlug(worldLead)}`} prefetch={false} className="block">
                 <div className="border border-[#E5E7EB] dark:border-[#12313A] overflow-hidden mb-3.5 bg-[#F8F8F7] dark:bg-[#101923]">
                   <EditorialImage
                     src={failedImages[worldLead.id] ? null : worldLead.image_url}
@@ -411,7 +434,7 @@ export const BroadsheetPillarsAndMonitored = memo(function BroadsheetPillarsAndM
                 )}
                 <p className="font-mono text-[10.5px] text-[#525252] dark:text-[#AAB6C0]">
                   GEOPOLITIC.IN Desk ·{" "}
-                  {formatShortTime(worldLead.published_at || worldLead.created_at)}
+                  {formatShortTime(worldLead.published_at || worldLead.created_at, nowMs)}
                 </p>
               </Link>
             </MotionCard>
@@ -420,9 +443,9 @@ export const BroadsheetPillarsAndMonitored = memo(function BroadsheetPillarsAndM
               {worldRest.map((item) => (
                 <article key={item.id} className="py-3.5 first:pt-0 last:pb-0 group">
                   <p className="font-mono text-[9.5px] font-bold uppercase tracking-[0.14em] text-[#C81E1E] dark:text-[#E99A38] mb-1">
-                    {item.region || "GLOBAL"} · {formatShortTime(item.published_at || item.created_at)}
+                    {item.region || "GLOBAL"} · {formatShortTime(item.published_at || item.created_at, nowMs)}
                   </p>
-                  <Link href={`/news/${generateArticleSlug(item)}`} className="block">
+                  <Link href={`/news/${generateArticleSlug(item)}`} prefetch={false} className="block">
                     <h4 className="font-serif text-[17px] font-bold leading-[1.28] text-[#111111] dark:text-[#F3F2ED] group-hover:text-[#C81E1E] dark:group-hover:text-[#F2A64A] transition-colors">
                       {item.title}
                     </h4>
@@ -470,7 +493,7 @@ export const BroadsheetPillarsAndMonitored = memo(function BroadsheetPillarsAndM
                   </button>
                 </div>
 
-                <Link href={`/news/${generateArticleSlug(topItem)}`} className="block group mb-3.5">
+                <Link href={`/news/${generateArticleSlug(topItem)}`} prefetch={false} className="block group mb-3.5">
                   <div className="border border-[#E5E7EB] dark:border-[#12313A] overflow-hidden mb-2.5 bg-[#F8F8F7] dark:bg-[#080E15]">
                     <EditorialImage
                       src={failedImages[topItem.id] ? null : topItem.image_url}
@@ -488,7 +511,7 @@ export const BroadsheetPillarsAndMonitored = memo(function BroadsheetPillarsAndM
                   </h4>
                   <p className="font-mono text-[10px] text-[#525252] dark:text-[#AAB6C0] mt-1">
                     GEOPOLITIC.IN ·{" "}
-                    {formatShortTime(topItem.published_at || topItem.created_at)}
+                    {formatShortTime(topItem.published_at || topItem.created_at, nowMs)}
                   </p>
                 </Link>
 
@@ -497,6 +520,7 @@ export const BroadsheetPillarsAndMonitored = memo(function BroadsheetPillarsAndM
                     <Link
                       key={item.id}
                       href={`/news/${generateArticleSlug(item)}`}
+                      prefetch={false}
                       className="block py-2.5 last:pb-0 group"
                     >
                       <p className="font-serif text-[14px] font-semibold leading-[1.3] text-[#111111] dark:text-[#F3F2ED] group-hover:text-[#C81E1E] dark:group-hover:text-[#F2A64A] transition-colors line-clamp-2">
@@ -542,6 +566,7 @@ export const BroadsheetPillarsAndMonitored = memo(function BroadsheetPillarsAndM
                     <li key={item.id} className="py-3.5 first:pt-0 last:pb-0">
                       <Link
                         href={`/news/${generateArticleSlug(item)}`}
+                        prefetch={false}
                         className="flex items-start gap-3.5 group"
                       >
                         <span className="font-serif text-2xl font-black leading-none text-[#C81E1E] dark:text-[#E99A38] tabular-nums shrink-0 w-7">
@@ -588,6 +613,7 @@ export const BroadsheetPillarsAndMonitored = memo(function BroadsheetPillarsAndM
 
               <Link
                 href={`/news/${generateArticleSlug(marketLead)}`}
+                prefetch={false}
                 className="grid grid-cols-1 sm:grid-cols-12 gap-4 pb-5 mb-4 border-b border-[#E5E7EB] dark:border-[#12313A] group"
               >
                 <div className="sm:col-span-6 border border-[#E5E7EB] dark:border-[#12313A] overflow-hidden bg-[#F8F8F7] dark:bg-[#101923]">
@@ -618,7 +644,7 @@ export const BroadsheetPillarsAndMonitored = memo(function BroadsheetPillarsAndM
                   </div>
                   <p className="font-mono text-[10px] text-[#525252] dark:text-[#AAB6C0] mt-2">
                     GEOPOLITIC.IN · {marketLead.region || "Markets"} Desk ·{" "}
-                    {formatShortTime(marketLead.published_at || marketLead.created_at)}
+                    {formatShortTime(marketLead.published_at || marketLead.created_at, nowMs)}
                   </p>
                 </div>
               </Link>
@@ -633,10 +659,11 @@ export const BroadsheetPillarsAndMonitored = memo(function BroadsheetPillarsAndM
                   >
                     <Link
                       href={`/news/${generateArticleSlug(item)}`}
+                      prefetch={false}
                       className="block p-3.5 h-full"
                     >
                       <p className="font-mono text-[9.5px] font-bold uppercase tracking-[0.14em] text-[#C81E1E] dark:text-[#E99A38] mb-1">
-                        {item.category || "ECONOMY"} · {formatShortTime(item.published_at || item.created_at)}
+                        {item.category || "ECONOMY"} · {formatShortTime(item.published_at || item.created_at, nowMs)}
                       </p>
                       <h4 className="font-serif text-[15px] font-bold leading-[1.3] text-[#111111] dark:text-[#F3F2ED] group-hover:text-[#C81E1E] dark:group-hover:text-[#F2A64A] transition-colors line-clamp-2">
                         {item.title}

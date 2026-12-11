@@ -10,6 +10,17 @@ import { getCountryOptionsList } from "../lib/intelligenceTools";
 import IntelligenceSuiteClient from "../components/IntelligenceSuiteClient";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 30;
+
+function raceWithBudget(promise, ms) {
+  let timer;
+  return Promise.race([
+    Promise.resolve(promise).catch(() => null),
+    new Promise((resolve) => {
+      timer = setTimeout(() => resolve(null), ms);
+    })
+  ]).finally(() => clearTimeout(timer));
+}
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://geopolitic.in").replace(/\/+$/, "");
 
@@ -47,23 +58,29 @@ export default async function IntelligencePage({ searchParams }) {
   const resolvedSearch = searchParams ? await searchParams : {};
 
   let status = getIngestionStatus();
-  let articles = await fetchLatestArticles({ limit: 140 });
+  let articles = [];
 
-  if (articles.length === 0) {
-    if (status.isRunning) {
-      await waitForInitialIngestion();
-    } else if (!status.lastRunAt) {
-      await runNewsIngestion({ trigger: "intelligence-page-cold-boot" });
-    }
+  try {
     articles = await fetchLatestArticles({ limit: 140 });
-  } else {
-    const latestRecordTs = articles[0]?.created_at || articles[0]?.published_at || null;
-    await ensureFreshNews({
-      latestRecordTs,
-      force: false,
-      background: true,
-      trigger: "intelligence-page-auto-5m"
-    });
+
+    if (articles.length === 0) {
+      if (status.isRunning) {
+        await raceWithBudget(waitForInitialIngestion(), 3000);
+      } else if (!status.lastRunAt) {
+        await raceWithBudget(runNewsIngestion({ trigger: "intelligence-page-cold-boot" }), 3000);
+      }
+      articles = await fetchLatestArticles({ limit: 140 });
+    } else {
+      const latestRecordTs = articles[0]?.created_at || articles[0]?.published_at || null;
+      await ensureFreshNews({
+        latestRecordTs,
+        force: false,
+        background: true,
+        trigger: "intelligence-page-auto-5m"
+      }).catch(() => {});
+    }
+  } catch (err) {
+    console.error("[SSR /intelligence] Recoverable error:", err?.message || err);
   }
 
   const countryOptions = getCountryOptionsList();

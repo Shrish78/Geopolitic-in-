@@ -57,16 +57,18 @@ function formatEditorialDate(isoString) {
   );
 }
 
-function formatCompactDate(isoString) {
+function formatCompactDate(isoString, nowMs = null) {
   if (!isoString) return "";
   const date = new Date(isoString);
   if (!Number.isFinite(date.getTime())) return "";
-  const diffMs = Date.now() - date.getTime();
-  if (diffMs >= 0 && diffMs < 60 * 60 * 1000) {
-    return `${Math.max(1, Math.floor(diffMs / 60000))}m ago`;
-  }
-  if (diffMs >= 60 * 60 * 1000 && diffMs < 24 * 60 * 60 * 1000) {
-    return `${Math.floor(diffMs / 3600000)}h ago`;
+  if (typeof nowMs === "number") {
+    const diffMs = nowMs - date.getTime();
+    if (diffMs >= 0 && diffMs < 60 * 60 * 1000) {
+      return `${Math.max(1, Math.floor(diffMs / 60000))}m ago`;
+    }
+    if (diffMs >= 60 * 60 * 1000 && diffMs < 24 * 60 * 60 * 1000) {
+      return `${Math.floor(diffMs / 3600000)}h ago`;
+    }
   }
   return date.toLocaleDateString("en-GB", {
     timeZone: "Asia/Kolkata",
@@ -87,6 +89,11 @@ export default function ArticlePageClient({
   siteLastUpdated = null
 }) {
   const router = useRouter();
+  const [clientNowMs, setClientNowMs] = useState(null);
+
+  useEffect(() => {
+    setClientNowMs(Date.now());
+  }, []);
 
   const [darkMode, setDarkMode] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -917,7 +924,7 @@ export default function ArticlePageClient({
                             </span>
                             {src.publishedAt && (
                               <span className="font-mono text-[10px] text-[#525252] dark:text-[#247C83] ml-2 tabular-nums">
-                                {formatCompactDate(src.publishedAt)}
+                                {formatCompactDate(src.publishedAt, clientNowMs)}
                               </span>
                             )}
                           </div>
@@ -959,6 +966,7 @@ export default function ArticlePageClient({
                       <Link
                         key={rel.id}
                         href={`/news/${rel.slug}`}
+                        prefetch={false}
                         className="editorial-card group p-4 rounded-md border border-[#E5E7EB] dark:border-[#1E2E3B] bg-[#F8F8F7]/60 dark:bg-[#101923] hover:border-[#111111] dark:hover:border-[#E99A38]/60 flex flex-col justify-between"
                       >
                         <div>
@@ -974,7 +982,7 @@ export default function ArticlePageClient({
                           </h3>
                         </div>
                         <p className="font-mono text-[10px] text-[#525252] dark:text-[#247C83] tabular-nums">
-                          GEOPOLITIC.IN · {formatCompactDate(rel.published_at || rel.created_at)} ·{" "}
+                          GEOPOLITIC.IN · {formatCompactDate(rel.published_at || rel.created_at, clientNowMs)} ·{" "}
                           {estimateReadingMinutes([rel.title, rel.summary])}m read
                         </p>
                       </Link>
@@ -1049,7 +1057,7 @@ export default function ArticlePageClient({
                         key={item.id}
                         className="pb-3 border-b border-[#E5E7EB]/60 dark:border-[#1E2E3B]/70 last:border-b-0 last:pb-0"
                       >
-                        <Link href={`/news/${item.slug}`} className="group flex items-start gap-2.5">
+                        <Link href={`/news/${item.slug}`} prefetch={false} className="group flex items-start gap-2.5">
                           <span className="font-mono text-xs font-bold text-[#C81E1E] dark:text-[#E99A38] shrink-0 mt-0.5 tabular-nums">
                             0{idx + 1}
                           </span>
@@ -1059,7 +1067,7 @@ export default function ArticlePageClient({
                             </p>
                             <p className="font-mono text-[10px] text-[#525252] dark:text-[#247C83] mt-1 tabular-nums">
                               {item.category || "Geopolitics"} ·{" "}
-                              {formatCompactDate(item.published_at || item.created_at)}
+                              {formatCompactDate(item.published_at || item.created_at, clientNowMs)}
                             </p>
                           </div>
                         </Link>
@@ -1081,6 +1089,7 @@ export default function ArticlePageClient({
                       <Link
                         key={rel.id}
                         href={`/news/${rel.slug}`}
+                        prefetch={false}
                         className="block pb-3 border-b border-[#E5E7EB]/60 dark:border-[#1E2E3B]/70 last:border-b-0 last:pb-0 group"
                       >
                         <p className="text-xs font-semibold leading-snug text-[#111111] dark:text-[#F3F2ED] group-hover:text-[#C81E1E] dark:group-hover:text-[#E99A38] transition-colors">
@@ -1088,7 +1097,7 @@ export default function ArticlePageClient({
                         </p>
                         <p className="font-mono text-[10px] text-[#525252] dark:text-[#247C83] mt-1 tabular-nums">
                           {rel.region || "Global"} ·{" "}
-                          {formatCompactDate(rel.published_at || rel.created_at)}
+                          {formatCompactDate(rel.published_at || rel.created_at, clientNowMs)}
                         </p>
                       </Link>
                     ))}
@@ -1109,9 +1118,9 @@ export default function ArticlePageClient({
                         key={item.id}
                         className="pb-2.5 border-b border-[#E5E7EB]/60 dark:border-[#1E2E3B]/70 last:border-b-0 last:pb-0"
                       >
-                        <Link href={`/news/${item.slug}`} className="group block">
+                        <Link href={`/news/${item.slug}`} prefetch={false} className="group block">
                           <span className="font-mono text-[10px] text-[#C81E1E] dark:text-[#E99A38] tabular-nums">
-                            {formatCompactDate(item.published_at || item.created_at)}
+                            {formatCompactDate(item.published_at || item.created_at, clientNowMs)}
                           </span>
                           <p className="text-xs font-medium text-[#111111] dark:text-[#F3F2ED] group-hover:text-[#C81E1E] dark:group-hover:text-[#E99A38] transition-colors leading-snug mt-0.5">
                             {item.title}

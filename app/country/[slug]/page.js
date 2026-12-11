@@ -27,6 +27,17 @@ import {
 import CountryIntelligenceClient from "../../components/CountryIntelligenceClient";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 30;
+
+function raceWithBudget(promise, ms) {
+  let timer;
+  return Promise.race([
+    Promise.resolve(promise).catch(() => null),
+    new Promise((resolve) => {
+      timer = setTimeout(() => resolve(null), ms);
+    })
+  ]).finally(() => clearTimeout(timer));
+}
 
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://geopolitic.in").replace(/\/+$/, "");
 
@@ -88,48 +99,56 @@ export default async function CountryIntelligencePage({ params, searchParams }) 
   }
 
   let status = getIngestionStatus();
-  let allArticles = await fetchLatestArticles({ limit: 300 });
+  let allArticles = [];
+  let countryArticles = [];
 
-  if (allArticles.length === 0) {
-    if (status.isRunning) {
-      await waitForInitialIngestion();
-    } else if (!status.lastRunAt) {
-      await runNewsIngestion({ trigger: "country-page-cold-boot" });
+  try {
+    allArticles = await fetchLatestArticles({ limit: 300 });
+
+    if (allArticles.length === 0) {
+      if (status.isRunning) {
+        await raceWithBudget(waitForInitialIngestion(), 3000);
+      } else if (!status.lastRunAt) {
+        await raceWithBudget(runNewsIngestion({ trigger: "country-page-cold-boot" }), 3000);
+      }
+      allArticles = await fetchLatestArticles({ limit: 300 });
+      status = getIngestionStatus();
+    } else {
+      const latestRecordTs = allArticles[0]?.created_at || allArticles[0]?.published_at || null;
+      await ensureFreshNews({
+        latestRecordTs,
+        force: false,
+        background: true,
+        trigger: "country-page-auto-5m"
+      }).catch(() => {});
+      status = getIngestionStatus();
     }
-    allArticles = await fetchLatestArticles({ limit: 300 });
-    status = getIngestionStatus();
-  } else {
-    const latestRecordTs = allArticles[0]?.created_at || allArticles[0]?.published_at || null;
-    await ensureFreshNews({
-      latestRecordTs,
-      force: false,
-      background: true,
-      trigger: "country-page-auto-5m"
-    });
-    status = getIngestionStatus();
-  }
 
-  let countryArticles = allArticles
-    .filter((a) => articleMatchesCountry(a, profile.name))
-    .slice(0, 120);
-
-  // Only block SSR if zero articles exist for this nation; otherwise let SSE stream / background enrich progressively
-  if (countryArticles.length === 0) {
-    await ensureCountryCoverage(profile.name, { force: false });
-    allArticles = await fetchLatestArticles({ limit: 300 });
     countryArticles = allArticles
       .filter((a) => articleMatchesCountry(a, profile.name))
       .slice(0, 120);
-  } else if (countryArticles.length < 10) {
-    ensureCountryCoverage(profile.name, { force: false }).catch(() => {});
-  }
 
-  if (countryArticles.some((a) => !a.image_url || isLowValueImageUrl(a.image_url))) {
-    scheduleBackgroundImageEnrichment(
-      countryArticles.slice(0, 30),
-      (updated) => updateArticleImageUrls(getSupabaseClient({ serviceRole: true }), updated),
-      { maxToEnrich: 12, concurrency: 6, timeoutMs: 2800 }
-    );
+    // Tightly bound SSR country coverage wait (2.5s max) so slow feeds never trigger Vercel 504;
+    // the client SSE stream automatically enriches and updates the hub progressively.
+    if (countryArticles.length === 0) {
+      await raceWithBudget(ensureCountryCoverage(profile.name, { force: false }), 2500);
+      allArticles = await fetchLatestArticles({ limit: 300 });
+      countryArticles = allArticles
+        .filter((a) => articleMatchesCountry(a, profile.name))
+        .slice(0, 120);
+    } else if (countryArticles.length < 10) {
+      ensureCountryCoverage(profile.name, { force: false }).catch(() => {});
+    }
+
+    if (countryArticles.some((a) => !a.image_url || isLowValueImageUrl(a.image_url))) {
+      scheduleBackgroundImageEnrichment(
+        countryArticles.slice(0, 30),
+        (updated) => updateArticleImageUrls(getSupabaseClient({ serviceRole: true }), updated),
+        { maxToEnrich: 12, concurrency: 6, timeoutMs: 2800 }
+      );
+    }
+  } catch (err) {
+    console.error(`[SSR /country/${profile.slug}] Recoverable error:`, err?.message || err);
   }
 
   const summary = summarizeCountryArticles(profile, countryArticles);

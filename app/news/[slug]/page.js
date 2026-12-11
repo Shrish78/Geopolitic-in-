@@ -32,25 +32,41 @@ import { getArticleCountries } from "../../lib/countries";
 import ArticlePageClient from "../../components/ArticlePageClient";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 30;
+
+function raceWithBudget(promise, ms) {
+  let timer;
+  return Promise.race([
+    Promise.resolve(promise).catch(() => null),
+    new Promise((resolve) => {
+      timer = setTimeout(() => resolve(null), ms);
+    })
+  ]).finally(() => clearTimeout(timer));
+}
 
 // Deduplicate SSR lookup between generateMetadata and NewsArticlePage within a single request
 const resolveArticleRequest = cache(async (rawSlug) => {
   const slug = String(rawSlug || "").trim();
-  let { article, pool } = await findArticleBySlugInDatabase(slug);
+  try {
+    let { article, pool } = await findArticleBySlugInDatabase(slug);
 
-  if (!article && pool.length === 0) {
-    const status = getIngestionStatus();
-    if (status.isRunning) {
-      await waitForInitialIngestion();
-    } else if (!status.lastRunAt) {
-      await runNewsIngestion({ trigger: "news-article-cold-boot" });
+    if (!article && pool.length === 0) {
+      const status = getIngestionStatus();
+      if (status.isRunning) {
+        await raceWithBudget(waitForInitialIngestion(), 3000);
+      } else if (!status.lastRunAt) {
+        await raceWithBudget(runNewsIngestion({ trigger: "news-article-cold-boot" }), 3000);
+      }
+      const retried = await findArticleBySlugInDatabase(slug);
+      article = retried.article;
+      pool = retried.pool;
     }
-    const retried = await findArticleBySlugInDatabase(slug);
-    article = retried.article;
-    pool = retried.pool;
-  }
 
-  return { article, allArticles: pool };
+    return { article, allArticles: pool };
+  } catch (err) {
+    console.error("[SSR /news/[slug]] Article lookup error:", err?.message || err);
+    return { article: null, allArticles: [] };
+  }
 });
 
 export async function generateMetadata({ params }) {
@@ -122,7 +138,10 @@ export default async function NewsArticlePage({ params }) {
   if (canEnrichArticleUrl(articlePageUrl) && !article._pageMeta) {
     if (needsPhoto || needsSummary) {
       // Fast bounded wait (750ms max) only when the article actually lacks a photo or real summary
-      const pageMeta = await fetchArticleMetadataFromPage(articlePageUrl, { timeoutMs: 750 });
+      const pageMeta = await raceWithBudget(
+        fetchArticleMetadataFromPage(articlePageUrl, { timeoutMs: 750 }),
+        900
+      );
       if (pageMeta) {
         article._pageMeta = pageMeta;
         if (needsPhoto && pageMeta.imageUrl) {

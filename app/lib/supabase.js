@@ -311,6 +311,24 @@ export function invalidateArticlesCache() {
   cache.fetchedAt = 0;
 }
 
+const SUPABASE_FETCH_TIMEOUT_MS = 6500;
+
+function createTimedFetch(timeoutMs = SUPABASE_FETCH_TIMEOUT_MS) {
+  return async (input, init = {}) => {
+    // Respect caller's abort signal if already provided
+    if (init?.signal) {
+      return fetch(input, init);
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await fetch(input, { ...init, signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+}
+
 export function getSupabaseClient({ serviceRole = false } = {}) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
   const key = serviceRole
@@ -328,7 +346,10 @@ export function getSupabaseClient({ serviceRole = false } = {}) {
     const slot = serviceRole ? "service" : "anon";
     if (!pool[slot]) {
       pool[slot] = createClient(url, key, {
-        auth: { persistSession: typeof window !== "undefined" }
+        auth: { persistSession: typeof window !== "undefined" },
+        global: {
+          fetch: createTimedFetch(SUPABASE_FETCH_TIMEOUT_MS)
+        }
       });
     }
     return pool[slot];
@@ -358,6 +379,10 @@ async function fetchUncachedArticlesBatch(supabase, limit) {
     error = fallback.error;
   }
 
+  if (error) {
+    throw new Error(error.message || "Supabase articles query failed");
+  }
+
   const rows = Array.isArray(data)
     ? data.map((row) =>
         row?.title ? { ...row, title: stripPublisherSuffix(row.title) } : row
@@ -378,8 +403,8 @@ async function fetchUncachedArticlesBatch(supabase, limit) {
 /**
  * Fetches latest articles ordered by publication timestamp first (falling back
  * cleanly if `published_at` does not yet exist on an unmigrated Supabase table).
- * Uses a 45-second single-flight server read cache that is immediately invalidated
- * whenever new articles or backfilled images are written.
+ * Uses a 45-second single-flight server read cache with stale-on-error fallback
+ * so transient Supabase network blips or timeouts never crash SSR pages.
  */
 export async function fetchLatestArticles({
   limit = 120,
@@ -391,36 +416,45 @@ export async function fetchLatestArticles({
 
   // Fallback in-memory client is already local RAM — no network cache layer needed
   if (supabase.__isFallback) {
-    const queryLimit = country ? Math.min(Math.max(safeLimit * 4, 400), 500) : safeLimit;
-    const rows = await fetchUncachedArticlesBatch(supabase, queryLimit);
-    return country
-      ? rows.filter((a) => articleMatchesCountry(a, country)).slice(0, safeLimit)
-      : rows.slice(0, safeLimit);
+    try {
+      const queryLimit = country ? Math.min(Math.max(safeLimit * 4, 400), 500) : safeLimit;
+      const rows = await fetchUncachedArticlesBatch(supabase, queryLimit);
+      return country
+        ? rows.filter((a) => articleMatchesCountry(a, country)).slice(0, safeLimit)
+        : rows.slice(0, safeLimit);
+    } catch {
+      return [];
+    }
   }
 
   const cache = getArticlesCacheState();
   const now = Date.now();
   let rows = null;
 
-  if (!bypassCache && Array.isArray(cache.rows) && now - cache.fetchedAt < ARTICLES_CACHE_TTL_MS) {
-    rows = cache.rows;
-  } else if (!bypassCache && cache.inFlight) {
-    rows = await cache.inFlight;
-  } else {
-    const fetchPromise = fetchUncachedArticlesBatch(supabase, ARTICLES_CACHE_FETCH_SIZE)
-      .then((fetched) => {
-        cache.rows = fetched;
-        cache.fetchedAt = Date.now();
-        return fetched;
-      })
-      .finally(() => {
-        if (cache.inFlight === fetchPromise) {
-          cache.inFlight = null;
-        }
-      });
+  try {
+    if (!bypassCache && Array.isArray(cache.rows) && now - cache.fetchedAt < ARTICLES_CACHE_TTL_MS) {
+      rows = cache.rows;
+    } else if (!bypassCache && cache.inFlight) {
+      rows = await cache.inFlight;
+    } else {
+      const fetchPromise = fetchUncachedArticlesBatch(supabase, ARTICLES_CACHE_FETCH_SIZE)
+        .then((fetched) => {
+          cache.rows = fetched;
+          cache.fetchedAt = Date.now();
+          return fetched;
+        })
+        .finally(() => {
+          if (cache.inFlight === fetchPromise) {
+            cache.inFlight = null;
+          }
+        });
 
-    cache.inFlight = fetchPromise;
-    rows = await fetchPromise;
+      cache.inFlight = fetchPromise;
+      rows = await fetchPromise;
+    }
+  } catch (err) {
+    console.warn("[Supabase] fetchLatestArticles transient failure, using stale cache:", err?.message || err);
+    rows = Array.isArray(cache.rows) ? cache.rows : [];
   }
 
   if (country) {
@@ -432,7 +466,8 @@ export async function fetchLatestArticles({
 
 /**
  * Resolves ANY article by its URL slug reliably — checking the hot deduplicated pool first,
- * then falling back to direct ID lookup or wider DB scan so older/deep-feed articles never 404.
+ * then falling back to direct ID lookup or targeted title search so older articles open fast
+ * without triggering slow 5-second 800-row table scans.
  */
 export async function findArticleBySlugInDatabase(rawSlug, existingPool = null) {
   const slug = String(rawSlug || "").trim();
@@ -450,11 +485,15 @@ export async function findArticleBySlugInDatabase(rawSlug, existingPool = null) 
 
   const supabase = getSupabaseClient();
   if (supabase.__isFallback) {
-    const wider = await fetchUncachedArticlesBatch(supabase, 800);
-    return { article: findArticleBySlug(wider, slug), pool: pool.length > 0 ? pool : wider };
+    try {
+      const wider = await fetchUncachedArticlesBatch(supabase, 800);
+      return { article: findArticleBySlug(wider, slug), pool: pool.length > 0 ? pool : wider };
+    } catch {
+      return { article: null, pool };
+    }
   }
 
-  // Try direct lookup by trailing numeric/UUID token from slug (e.g. "headline-slug-1088" -> id 1088)
+  // 1. Try direct lookup by trailing numeric ID token from slug (e.g. "headline-slug-1088" -> id 1088)
   const parts = slug.split("-");
   const tail = parts[parts.length - 1] || "";
   if (/^\d+$/.test(tail)) {
@@ -465,21 +504,46 @@ export async function findArticleBySlugInDatabase(rawSlug, existingPool = null) 
         .eq("id", Number(tail))
         .maybeSingle();
       if (data) {
-        return { article: data, pool };
+        return {
+          article: data?.title ? { ...data, title: stripPublisherSuffix(data.title) } : data,
+          pool
+        };
       }
     } catch {
-      // fall through to wider scan
+      // fall through to targeted title lookup
     }
   }
 
-  // Wider DB fallback for older slugs without numeric ID match
-  try {
-    const wider = await fetchUncachedArticlesBatch(supabase, 800);
-    const match = findArticleBySlug(wider, slug);
-    return { article: match, pool: pool.length > 0 ? pool : wider.slice(0, 300) };
-  } catch {
-    return { article: null, pool };
+  // 2. Targeted fast title search using longest meaningful keywords from the slug (avoids 800-row full scan)
+  const slugWords = parts
+    .slice(0, -1)
+    .filter((w) => w.length >= 4 && !/^\d+$/.test(w))
+    .slice(0, 3);
+
+  if (slugWords.length >= 2) {
+    try {
+      const pattern = `%${slugWords.join("%")}%`;
+      const { data } = await supabase
+        .from("articles")
+        .select("*")
+        .ilike("title", pattern)
+        .order("created_at", { ascending: false })
+        .limit(20);
+      if (Array.isArray(data) && data.length > 0) {
+        const cleaned = data.map((row) =>
+          row?.title ? { ...row, title: stripPublisherSuffix(row.title) } : row
+        );
+        const match = findArticleBySlug(cleaned, slug);
+        if (match) {
+          return { article: match, pool };
+        }
+      }
+    } catch {
+      // fall through gracefully
+    }
   }
+
+  return { article: null, pool };
 }
 
 function getWriteLockState() {

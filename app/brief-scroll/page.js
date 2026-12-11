@@ -27,6 +27,17 @@ import {
 } from "../components/BriefMotionShell";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 30;
+
+function raceWithBudget(promise, ms) {
+  let timer;
+  return Promise.race([
+    Promise.resolve(promise).catch(() => null),
+    new Promise((resolve) => {
+      timer = setTimeout(() => resolve(null), ms);
+    })
+  ]).finally(() => clearTimeout(timer));
+}
 
 function formatDate(isoString) {
   if (!isoString) return "";
@@ -52,49 +63,74 @@ export default async function BriefScroll({ searchParams }) {
     ? normalizeCountryName(String(resolvedParams.country))
     : null;
 
-  let allPool = await fetchLatestArticles({ limit: 120 });
-  const status = getIngestionStatus();
+  const requestedLimit = Number(resolvedParams?.limit);
+  const pageLimit =
+    Number.isFinite(requestedLimit) && requestedLimit > 0
+      ? Math.min(Math.max(Math.floor(requestedLimit), 12), 25)
+      : 12;
 
-  if (allPool.length === 0) {
-    if (status.isRunning) {
-      await waitForInitialIngestion();
-    } else if (!status.lastRunAt) {
-      await runNewsIngestion({ trigger: "brief-scroll-cold-boot" });
-    }
+  let allPool = [];
+  let matchedPool = [];
+  let articles = [];
+
+  try {
     allPool = await fetchLatestArticles({ limit: 120 });
-  }
+    const status = getIngestionStatus();
 
-  let articles = activeCountry
-    ? await fetchLatestArticles({ limit: 30, country: activeCountry })
-    : allPool.slice(0, 25);
-
-  // 1. Synchronously apply any cached metadata/images (0ms)
-  applyCachedMetadataImages(articles);
-
-  // 2. Fast bounded metadata enrichment ONLY for top 4 Brief dispatches missing a photo or cached metadata;
-  //    remaining Brief cards enrich non-blocking in the background so /brief-scroll opens fast.
-  const topTargets = articles.slice(0, 4).filter((a) => !a._pageMeta && !a.image_url);
-  if (topTargets.length > 0) {
-    const updatedImgs = await enrichArticlesWithMetadataImages(topTargets, {
-      maxToEnrich: 4,
-      concurrency: 4,
-      timeoutMs: 950,
-      enrichText: true
-    });
-    if (updatedImgs.length > 0) {
-      updateArticleImageUrls(getSupabaseClient({ serviceRole: true }), updatedImgs).catch(() => {});
+    if (allPool.length === 0) {
+      if (status.isRunning) {
+        await raceWithBudget(waitForInitialIngestion(), 3000);
+      } else if (!status.lastRunAt) {
+        await raceWithBudget(runNewsIngestion({ trigger: "brief-scroll-cold-boot" }), 3000);
+      }
+      allPool = await fetchLatestArticles({ limit: 120 });
     }
+
+    matchedPool = activeCountry
+      ? await fetchLatestArticles({ limit: 30, country: activeCountry })
+      : allPool.slice(0, 25);
+
+    articles = matchedPool.slice(0, pageLimit);
+
+    // 1. Synchronously apply any cached metadata/images (0ms)
+    applyCachedMetadataImages(articles);
+
+    // 2. Fast bounded metadata enrichment ONLY for top 3 Brief dispatches missing a photo or cached metadata;
+    //    remaining Brief cards enrich non-blocking in the background so /brief-scroll opens fast.
+    const topTargets = articles.slice(0, 3).filter((a) => !a._pageMeta && !a.image_url);
+    if (topTargets.length > 0) {
+      const updatedImgs = await raceWithBudget(
+        enrichArticlesWithMetadataImages(topTargets, {
+          maxToEnrich: 3,
+          concurrency: 3,
+          timeoutMs: 900,
+          enrichText: true
+        }),
+        1100
+      );
+      if (Array.isArray(updatedImgs) && updatedImgs.length > 0) {
+        updateArticleImageUrls(getSupabaseClient({ serviceRole: true }), updatedImgs).catch(() => {});
+      }
+    }
+
+    // 3. Continue enriching remaining Brief cards non-blocking in the background
+    const backgroundTargets = articles.filter((a) => !a._pageMeta);
+    if (backgroundTargets.length > 0) {
+      scheduleBackgroundImageEnrichment(
+        backgroundTargets.slice(0, 10),
+        (updated) => updateArticleImageUrls(getSupabaseClient({ serviceRole: true }), updated),
+        { maxToEnrich: 10, concurrency: 6, timeoutMs: 2400 }
+      );
+    }
+  } catch (err) {
+    console.error("[SSR /brief-scroll] Recoverable error:", err?.message || err);
   }
 
-  // 3. Continue enriching remaining Brief cards non-blocking in the background
-  const backgroundTargets = articles.filter((a) => !a._pageMeta);
-  if (backgroundTargets.length > 0) {
-    scheduleBackgroundImageEnrichment(
-      backgroundTargets.slice(0, 12),
-      (updated) => updateArticleImageUrls(getSupabaseClient({ serviceRole: true }), updated),
-      { maxToEnrich: 12, concurrency: 6, timeoutMs: 2400 }
-    );
-  }
+  const hasMoreBriefs = matchedPool.length > articles.length && pageLimit < 25;
+  const nextLimit = Math.min(25, pageLimit + 12);
+  const loadMoreHref = activeCountry
+    ? `/brief-scroll?country=${encodeURIComponent(activeCountry)}&limit=${nextLimit}`
+    : `/brief-scroll?limit=${nextLimit}`;
 
   const waHost = ["https://api", "whatsapp", "com/send?text="].join(".");
 
@@ -176,6 +212,7 @@ export default async function BriefScroll({ searchParams }) {
                   {/* HERO PHOTOGRAPH — STRICTLY VERIFIED FOR THIS ARTICLE ONLY */}
                   <Link
                     href={itemHref}
+                    prefetch={false}
                     className={`w-full relative bg-[#080E15] block overflow-hidden ${
                       brief.heroImage ? "aspect-[16/9] max-h-[380px]" : "h-36 sm:h-40"
                     }`}
@@ -226,7 +263,7 @@ export default async function BriefScroll({ searchParams }) {
 
                     {/* 1. ORIGINAL HEADLINE */}
                     <h2 className="font-serif text-2xl sm:text-[26px] font-bold leading-snug text-[#F3F2ED]">
-                      <Link href={itemHref} className="hover:text-[#F2A64A] transition-colors">
+                      <Link href={itemHref} prefetch={false} className="hover:text-[#F2A64A] transition-colors">
                         {brief.headline}
                       </Link>
                     </h2>
@@ -340,6 +377,7 @@ export default async function BriefScroll({ searchParams }) {
                               <Link
                                 key={c.name}
                                 href={`/brief-scroll?country=${encodeURIComponent(c.name)}`}
+                                prefetch={false}
                                 className="font-mono text-[10.5px] font-semibold px-2.5 py-1 rounded bg-[#12313A] hover:border-[#E99A38] hover:text-[#F2A64A] border border-[#247C83]/45 text-[#F3F2ED] transition-colors inline-flex items-center gap-1.5"
                               >
                                 <span>{c.flag}</span>
@@ -457,6 +495,7 @@ export default async function BriefScroll({ searchParams }) {
                     <div className="pt-4 border-t border-[#1E2E3B] flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
                       <Link
                         href={itemHref}
+                        prefetch={false}
                         className="text-[#E99A38] hover:text-[#F2A64A] font-bold hover:underline"
                       >
                         Read Full Report →
@@ -477,6 +516,18 @@ export default async function BriefScroll({ searchParams }) {
                 </BriefAnimatedCard>
               );
             })}
+
+            {hasMoreBriefs && (
+              <div className="pt-2 pb-4 flex justify-center">
+                <Link
+                  href={loadMoreHref}
+                  prefetch={false}
+                  className="inline-flex items-center gap-2 bg-[#101923] hover:bg-[#12313A] text-[#E99A38] border border-[#E99A38]/50 font-mono text-xs font-bold uppercase tracking-wider px-5 py-2.5 rounded-md transition-colors"
+                >
+                  <span>Load More Briefs ({articles.length} of {matchedPool.length})</span>
+                </Link>
+              </div>
+            )}
           </div>
         )}
       </main>

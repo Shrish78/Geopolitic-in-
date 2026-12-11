@@ -302,20 +302,22 @@ const BUREAUS = [
   { city: "GENEVA", country: "Switzerland", desc: "Switzerland · Monetary Systems & Disarmament" }
 ];
 
-function formatPublishedTimestamp(isoString) {
+function formatPublishedTimestamp(isoString, nowMs = null) {
   if (!isoString) return "";
   const date = new Date(isoString);
   const ts = date.getTime();
   if (!Number.isFinite(ts)) return "";
 
-  const diffMs = Date.now() - ts;
   let relative = "";
-  if (diffMs >= 0 && diffMs < 60 * 1000) {
-    relative = "Just now";
-  } else if (diffMs >= 60 * 1000 && diffMs < 60 * 60 * 1000) {
-    relative = `${Math.floor(diffMs / 60000)}m ago`;
-  } else if (diffMs >= 60 * 60 * 1000 && diffMs < 24 * 60 * 60 * 1000) {
-    relative = `${Math.floor(diffMs / 3600000)}h ago`;
+  if (typeof nowMs === "number") {
+    const diffMs = nowMs - ts;
+    if (diffMs >= 0 && diffMs < 60 * 1000) {
+      relative = "Just now";
+    } else if (diffMs >= 60 * 1000 && diffMs < 60 * 60 * 1000) {
+      relative = `${Math.floor(diffMs / 60000)}m ago`;
+    } else if (diffMs >= 60 * 60 * 1000 && diffMs < 24 * 60 * 60 * 1000) {
+      relative = `${Math.floor(diffMs / 3600000)}h ago`;
+    }
   }
 
   const formatted =
@@ -331,11 +333,11 @@ function formatPublishedTimestamp(isoString) {
   return relative ? `${relative} · ${formatted}` : formatted;
 }
 
-function getRecencyTier(isoString) {
-  if (!isoString) return null;
+function getRecencyTier(isoString, nowMs = null) {
+  if (!isoString || typeof nowMs !== "number") return null;
   const ts = new Date(isoString).getTime();
   if (!Number.isFinite(ts)) return null;
-  const ageMs = Date.now() - ts;
+  const ageMs = nowMs - ts;
   if (ageMs >= 0 && ageMs < 2 * 60 * 60 * 1000) {
     return { label: "Breaking", tone: "text-[#C81E1E] dark:text-[#E99A38] font-bold" };
   }
@@ -496,9 +498,16 @@ export default function PortalClient({
   const [countryLoading, setCountryLoading] = useState("");
   const [refreshBanner, setRefreshBanner] = useState(null); // { tone: "info" | "warn", text: string }
   const [syncCycleKey, setSyncCycleKey] = useState(0);
+  const [clientNowMs, setClientNowMs] = useState(null);
   const isRefreshingRef = useRef(false);
-  const lastClientSyncRef = useRef(Date.now());
+  const lastClientSyncRef = useRef(0);
   const scrollBarRef = useRef(null);
+
+  useEffect(() => {
+    const now = Date.now();
+    lastClientSyncRef.current = now;
+    setClientNowMs(now);
+  }, []);
 
   const [darkMode, setDarkMode] = useState(false);
   const [marketQuotes, setMarketQuotes] = useState([]);
@@ -1332,9 +1341,10 @@ export default function PortalClient({
       ? HOTSPOTS
       : HOTSPOTS.filter((h) => h.type === hotspotFilter);
 
-  const lastUpdatedLabel = formatPublishedTimestamp(lastUpdated);
+  const lastUpdatedLabel = formatPublishedTimestamp(lastUpdated, clientNowMs);
   const latestStoryLabel = formatPublishedTimestamp(
-    latestPublishedAt || liveArticles[0]?.published_at || liveArticles[0]?.created_at
+    latestPublishedAt || liveArticles[0]?.published_at || liveArticles[0]?.created_at,
+    clientNowMs
   );
 
   const activeSectionHeading = myWireOnly
@@ -1484,7 +1494,7 @@ export default function PortalClient({
                 syncCycleKey={syncCycleKey}
                 nextScheduledUpdateTitle={
                   nextScheduledUpdate
-                    ? `Next 5-minute sync around ${formatPublishedTimestamp(nextScheduledUpdate)}`
+                    ? `Next 5-minute sync around ${formatPublishedTimestamp(nextScheduledUpdate, clientNowMs)}`
                     : "Automatic 5-minute refresh active"
                 }
               />
@@ -2397,14 +2407,14 @@ export default function PortalClient({
                 lead ? (() => {
                   const leadSlug = generateArticleSlug(lead);
                   const leadHref = `/news/${leadSlug}`;
-                  const leadRecency = getRecencyTier(lead.published_at || lead.created_at);
-                  const leadTime = formatPublishedTimestamp(lead.published_at || lead.created_at);
+                  const leadRecency = getRecencyTier(lead.published_at || lead.created_at, clientNowMs);
+                  const leadTime = formatPublishedTimestamp(lead.published_at || lead.created_at, clientNowMs);
                   const leadReadMin = estimateReadingMinutes([lead.title, lead.summary, ...(lead.takeaways || [])]);
                   const showLeadImg = Boolean(lead.image_url && !failedImages[lead.id]);
 
                   return (
                     <article className="border border-[#E5E7EB] dark:border-[#12313A] bg-white dark:bg-[#101923] overflow-hidden">
-                      <Link href={leadHref} className="block w-full overflow-hidden group">
+                      <Link href={leadHref} prefetch={false} className="block w-full overflow-hidden group">
                         <EditorialImage
                           src={showLeadImg ? lead.image_url : null}
                           alt={lead.title}
@@ -2463,6 +2473,7 @@ export default function PortalClient({
                         <h2 className="font-serif text-2xl sm:text-3xl font-extrabold leading-[1.18] text-[#111111] dark:text-[#F3F2ED] mb-3">
                           <Link
                             href={leadHref}
+                            prefetch={false}
                             className="hover:text-[#C81E1E] dark:hover:text-[#F2A64A] transition-colors"
                           >
                             <HighlightedHeadline text={lead.title} />
@@ -2478,6 +2489,7 @@ export default function PortalClient({
                         <div className="flex flex-wrap items-center justify-between gap-3 pt-3.5 border-t border-[#E5E7EB] dark:border-[#12313A] font-mono text-xs">
                           <Link
                             href={leadHref}
+                            prefetch={false}
                             className="inline-flex items-center gap-1.5 text-[#C81E1E] dark:text-[#E99A38] font-bold hover:underline"
                           >
                             <span>Read Full Geopolitic.in Report</span>
@@ -2530,7 +2542,7 @@ export default function PortalClient({
                 <section aria-label="Featured geopolitical dispatches" className="grid grid-cols-1 md:grid-cols-2 gap-5">
                   {spotlightPair.map((item, spotIdx) => {
                     const itemHref = `/news/${generateArticleSlug(item)}`;
-                    const pubTime = formatPublishedTimestamp(item.published_at || item.created_at);
+                    const pubTime = formatPublishedTimestamp(item.published_at || item.created_at, clientNowMs);
                     const readMin = estimateReadingMinutes([item.title, item.summary]);
                     const isSaved = savedIds.includes(item.id);
                     const showImg = Boolean(item.image_url && !failedImages[item.id]);
@@ -2544,7 +2556,7 @@ export default function PortalClient({
                         className="border border-[#E5E7EB] dark:border-[#12313A] bg-white dark:bg-[#101923] overflow-hidden flex flex-col justify-between"
                       >
                         <div>
-                          <Link href={itemHref} className="block w-full overflow-hidden">
+                          <Link href={itemHref} prefetch={false} className="block w-full overflow-hidden">
                             <EditorialImage
                               src={showImg ? item.image_url : null}
                               alt={item.title}
@@ -2587,6 +2599,7 @@ export default function PortalClient({
                             <h3 className="font-serif text-lg sm:text-xl font-bold leading-snug text-[#111111] dark:text-[#F3F2ED] mb-2.5">
                               <Link
                                 href={itemHref}
+                                prefetch={false}
                                 className="hover:text-[#C81E1E] dark:hover:text-[#F2A64A] transition-colors"
                               >
                                 {item.title}
@@ -2609,6 +2622,7 @@ export default function PortalClient({
                           </span>
                           <Link
                             href={itemHref}
+                            prefetch={false}
                             className="text-[#C81E1E] dark:text-[#E99A38] font-bold hover:underline shrink-0"
                           >
                             Read →
@@ -2665,10 +2679,12 @@ export default function PortalClient({
                       const itemSlug = generateArticleSlug(item);
                       const itemHref = `/news/${itemSlug}`;
                       const pubTime = formatPublishedTimestamp(
-                        item.published_at || item.created_at
+                        item.published_at || item.created_at,
+                        clientNowMs
                       );
                       const recency = getRecencyTier(
-                        item.published_at || item.created_at
+                        item.published_at || item.created_at,
+                        clientNowMs
                       );
                       const readMin = estimateReadingMinutes([item.title, item.summary]);
                       const isSaved = savedIds.includes(item.id);
@@ -2688,6 +2704,7 @@ export default function PortalClient({
                             {showImg && (
                               <Link
                                 href={itemHref}
+                                prefetch={false}
                                 className="w-full sm:w-48 sm:h-36 shrink-0 block overflow-hidden border border-[#E5E7EB] dark:border-[#12313A] bg-[#F8F8F7] dark:bg-[#080E15]"
                               >
                                 <EditorialImage
@@ -2749,6 +2766,7 @@ export default function PortalClient({
                                 <h4 className="font-serif text-lg sm:text-[19px] font-bold leading-snug text-[#111111] dark:text-[#F3F2ED] mb-2.5">
                                   <Link
                                     href={itemHref}
+                                    prefetch={false}
                                     className="hover:text-[#C81E1E] dark:hover:text-[#F2A64A] transition-colors"
                                   >
                                     {item.title}
@@ -2811,6 +2829,7 @@ export default function PortalClient({
                                 <div className="flex items-center gap-3.5">
                                   <Link
                                     href={itemHref}
+                                    prefetch={false}
                                     className="text-[#C81E1E] dark:text-[#E99A38] font-bold hover:underline"
                                   >
                                     Read Full Report →
